@@ -1,0 +1,36 @@
+namespace chill.local
+
+/// Who everyone is until there is a server to ask Google.
+const SOMEBODY: str = "diachkospecial@gmail.com"
+
+/// Logs you in at once, without asking anyone, and remembers it in a file in `folder`.
+pub layer PretendGoogle(folder: str): chill.Auth needs { std.sys.Fs } {
+    fn account() -> Option<chill.Account> fails { chill.Problem } { read(folder)? }
+    fn login() -> chill.Account fails { chill.Problem } {
+        write(folder, SOMEBODY)?
+        chill.Account { email: SOMEBODY }
+    }
+    fn logout() fails { chill.Problem } { write(folder, "")? }
+}
+
+priv fn file(folder: str) -> str { std.path.join(folder, "account") }
+
+/// An empty file is nobody, like none.
+priv fn read(folder: str) -> Option<chill.Account> needs { std.sys.Fs } fails { chill.Problem } {
+    let text = std.sys.Fs.read_text(file(folder)) catch {
+        std.sys.IoError { kind, .. } if kind is .NotFound => return .None
+        std.sys.IoError { kind, .. } => fail unusable(kind.message())
+        std.Malformed { .. } => fail unusable("it is not text")
+    }
+    let email = text.trim()
+    if email.is_empty() { .None } else { .Some(chill.Account { email }) }
+}
+
+priv fn write(folder: str, email: str) needs { std.sys.Fs } fails { chill.Problem } {
+    try {
+        std.sys.Fs.make_dir_all(folder)?
+        std.sys.write_text(file(folder), email)?
+    } catch { std.sys.IoError { kind, .. } => fail unusable(kind.message()) }
+}
+
+priv fn unusable(reason: str) -> chill.Problem { chill.Problem { kind: .Unavailable("could not read or write who is logged in: $reason") } }

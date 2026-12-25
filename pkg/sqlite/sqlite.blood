@@ -1,0 +1,106 @@
+namespace chill.sqlite
+
+/// Each one takes a file from the version of its position to the next. Never edit one that was released, only add.
+const UPGRADES: [str; 1] = [
+    """
+    CREATE TABLE items (
+      id        INTEGER PRIMARY KEY AUTOINCREMENT,  -- never used twice, so an old id can't hit a new item
+      text      TEXT    NOT NULL,
+      due       INTEGER,           -- days since 1970-01-01, in no time zone
+      at        INTEGER,           -- minutes since midnight, none for the time in the settings
+      repeat    TEXT,              -- as `Repeat.text` writes it
+      reminded  INTEGER,           -- the last day it did, like `due`
+      archived  INTEGER NOT NULL CHECK (archived IN (0, 1)),
+      revision  INTEGER NOT NULL   -- what `state.version` became with its last change
+    ) STRICT;
+    CREATE INDEX items_by_revision ON items (archived, revision DESC);
+    CREATE TABLE state (
+      only_row  INTEGER PRIMARY KEY CHECK (only_row = 1),
+      version   INTEGER NOT NULL,
+      remind_at INTEGER NOT NULL
+    ) STRICT;
+    INSERT INTO state VALUES (1, 1, 540);
+    """
+]
+
+priv fn number(db: Db, sql: str) -> i64 needs { Sqlite3 } fails { chill.Problem } {
+    let s = prepare(db, sql)?
+    defer finish(move s)
+    let _ = step(s)?
+    int(s, 0)
+}
+
+/// Creates or upgrades the file, and answers its path.
+priv fn ready(path: str) -> str needs { Sqlite3, std.sys.Fs } fails { chill.Problem } {
+    let folder = std.path.parent(path) ?? "/"
+    std.sys.Fs.make_dir_all(folder) catch { std.sys.IoError { kind, .. } => fail unusable("$folder: ${kind.message()}") }
+    let db = open(path)?
+    defer close(move db)
+    if missing(db)? > 0 { upgrade(db)? }
+    path.clone()
+}
+
+/// How many upgrades the file still needs.
+priv fn missing(db: Db) -> u64 needs { Sqlite3 } fails { chill.Problem } {
+    let version = number(db, "PRAGMA user_version")?
+    if version < 0 { fail unusable("the file is not from chill") }
+    if version.to_u64() > UPGRADES.len() { fail unusable("the file is from a newer version of chill, update the app to open it") }
+    UPGRADES.len() - version.to_u64()
+}
+
+priv fn upgrade(db: Db) needs { Sqlite3 } fails { chill.Problem } {
+    begin(db)?
+    errdefer rollback(db)
+    // Asked again, since another process may have upgraded it while this one waited for the lock.
+    let left = missing(db)?
+    if left == UPGRADES.len() && number(db, "SELECT count(*) FROM sqlite_schema")? > 0 { fail unusable("the file is not from chill") }
+    for i in UPGRADES.len() - left..UPGRADES.len() { run(db, UPGRADES[i])? }
+    run(db, "PRAGMA user_version = ${UPGRADES.len()}")?
+    commit(db)?
+}
+
+/// Every call opens the file for itself, which takes well under a millisecond. So threads can call it at once.
+pub layer Sqlite(path: str): chill.Storage needs { Sqlite3, std.sys.Fs } fails { chill.Problem } {
+    let file: str = ready(path)?
+
+    fn version() -> u64 fails { chill.Problem } {
+        let db = open(file)?
+        defer close(move db)
+        number(db, "SELECT version FROM state")?.to_u64()
+    }
+    fn items(archived: bool) -> Vec<chill.Item> fails { chill.Problem } {
+        let db = open(file)?
+        defer close(move db)
+        items(db, archived)?
+    }
+    fn item(id: u64) -> Option<chill.Item> fails { chill.Problem } {
+        let db = open(file)?
+        defer close(move db)
+        item(db, id)?
+    }
+    fn insert(item: chill.Item) -> u64 fails { chill.Problem } {
+        let db = open(file)?
+        defer close(move db)
+        insert(db, item)?
+    }
+    fn save(item: chill.Item) -> bool fails { chill.Problem } {
+        let db = open(file)?
+        defer close(move db)
+        save(db, item)?
+    }
+    fn delete(id: u64) -> bool fails { chill.Problem } {
+        let db = open(file)?
+        defer close(move db)
+        delete(db, id)?
+    }
+    fn settings() -> chill.Settings fails { chill.Problem } {
+        let db = open(file)?
+        defer close(move db)
+        settings(db)?
+    }
+    fn save_settings(settings: chill.Settings) fails { chill.Problem } {
+        let db = open(file)?
+        defer close(move db)
+        save_settings(db, settings)?
+    }
+}

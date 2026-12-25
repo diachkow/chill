@@ -1,0 +1,5 @@
+/// Runs the built programs the way a person or an agent would. `mise run test` builds them and says where they are.
+Package {
+    name: "chill.app_tests"
+    test_caps: [.Clock, .Env, .Fs, .Process, .Scheduler]
+}

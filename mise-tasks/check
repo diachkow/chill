@@ -8,3 +8,4 @@ for folder in pkg apps tests; do [ ! -d "$folder" ] || folders+=("$folder"); don
 found=$(blood lint "${folders[@]}" 2>&1)
 echo "$found"
 grep -q '^ok: 0 lint findings' <<< "$found"
+mise run test

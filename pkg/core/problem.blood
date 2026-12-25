@@ -1,0 +1,27 @@
+namespace chill
+
+/// Why something could not be done. Every service here fails with it, so an implementation that asks a server fits in too.
+@derive(Eq)
+pub struct Problem { pub kind: Problem.Kind }
+
+@derive(Eq)
+pub enum Problem.Kind {
+    NoSuchItem
+    Empty
+    TooLong
+    TooMany
+    LoggedOut
+    /// What the service needs didn't work: the disk, or later the network.
+    Unavailable(str)
+}
+
+pub fn Problem.message(p: Problem) -> str {
+    match p.kind {
+        .NoSuchItem => "there is no such item"
+        .Empty => "write something first"
+        .TooLong => "that is longer than $MAX_TEXT characters"
+        .TooMany => "there are already $MAX_ACTIVE items, finish some first"
+        .LoggedOut => "log in first"
+        .Unavailable(reason) => reason.clone()
+    }
+}

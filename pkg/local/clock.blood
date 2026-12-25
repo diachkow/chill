@@ -1,0 +1,25 @@
+namespace chill.local
+
+/// How many nanoseconds a development build's clock is ahead, so that `CHILL_NOW`, such as `2027-01-05 14:30`, is now.
+pub fn clock_ahead() -> i64 needs { std.sys.Clock, std.sys.Env } fails { chill.Problem } {
+    let .Some(wanted) = std.sys.Env.var("CHILL_NOW") else { return 0 }
+    let real = chill.now()?
+    let refused = chill.Problem { kind: .Unavailable("CHILL_NOW must look like 2027-01-05 14:30") }
+    let parts = wanted.split(" ")
+    if parts.len() != 2 { fail refused }
+    let day = std.time.parse_date(parts[0]) catch { _bad => fail refused }
+    let .Some(minute) = chill.Minute.parse(parts[1]) else { fail refused }
+    (minutes(chill.Moment { day, minute }) - minutes(real)) * 60_000_000_000
+}
+
+priv fn minutes(at: chill.Moment) -> i64 { std.time.days_from_civil(at.day) * 1440 + at.minute.to_i64() }
+
+/// The real clock, moved. Summer time stays as it is at the real time, so that `CHILL_NOW` is exact.
+pub layer MovedClock(ahead: i64): std.sys.Clock needs { std.sys.Clock } {
+    fn now() -> u64 { std.sys.Clock.now() }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: std.sys.Clock.wall().ns + ahead } }
+    fn zone_offset(t: std.time.Timestamp) -> i64 fails { std.sys.IoError } {
+        std.sys.Clock.zone_offset(std.time.Timestamp { ns: t.ns - ahead })?
+    }
+    fn sleep(d: std.time.Duration) { std.sys.Clock.sleep(d) }
+}

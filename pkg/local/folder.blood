@@ -1,0 +1,22 @@
+namespace chill.local
+
+/// The folder of an installed version. Nothing named `CHILL_*` can change it.
+pub fn folder() -> str needs { std.sys.Env } fails { chill.Problem } {
+    // The XDG specification says to ignore a relative path.
+    if std.sys.Env.var("XDG_DATA_HOME") is .Some(data) && std.path.is_abs(data) { return std.path.join(data, "chill") }
+    let .Some(home) = std.sys.home_dir() else { fail chill.Problem { kind: .Unavailable("could not find your home folder") } }
+    std.path.join(home, ".local/share/chill")
+}
+
+/// The only folder a development build may use.
+pub fn sandbox() -> str needs { std.sys.Env } fails { chill.Problem } {
+    let root = std.sys.Env.var("CHILL_SANDBOX") ?? ""
+    if !std.path.is_abs(root) {
+        fail chill.Problem {
+            kind: .Unavailable("this is a development build, set CHILL_SANDBOX to the full path of a throwaway folder")
+        }
+    }
+    std.path.join(root, "data/chill")
+}
+
+pub fn items_file(folder: str) -> str { std.path.join(folder, "items.db") }

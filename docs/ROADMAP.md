@@ -18,20 +18,28 @@ What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.
 
 *Done when each has worked once, or the spec says what we do instead.*
 
-### 1. The rules, from the command line
+### 1. Version 0.1: on this Mac only
 
-- [ ] `pkg/core`, `apps/server` and `apps/cli`: add, list, edit, done, archive, restore, delete
-- [ ] Reminders and every way to repeat
-- [ ] The `test` task: builds everything, starts the server on this Mac, and runs the CLI against it
+- [x] The rules and the CLI, on a file. Every rule in the spec has a test that uses the CLI
+- [ ] The window: login, the list, adding, changing, the archive, settings
+- [ ] The menu bar icon with its panel, and the quick window, opened from Raycast
+- [ ] Reminders, with Done on the notification
+- [ ] An app you can install
 
-*Done when every rule in the spec has a test that uses the CLI.*
+Storage, login and everything else from outside are services, so that the next steps replace them without touching the app.
 
-### 2. Login
+### 2. The server
+
+- [ ] `apps/server`: the same rules, on Cloudflare's local runtime
+- [ ] A layer for `Items` that asks it, and live changes in the Mac app
+- [ ] The tests run against it
+
+### 3. Login
 
 - [ ] Login with Google, sessions, logout, for the CLI first
 - [ ] A test that one account can't reach another's items
 
-### 3. On Cloudflare
+### 4. On Cloudflare
 
 - [ ] `infra` with Thermite, pinned in `mise.toml`, and a task that shows the plan and then deploys. It runs only when you ask for it
 - [ ] Deploy twice with items in between: they have to survive an update
@@ -42,19 +50,13 @@ What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.
 
 **Needs you:** a Cloudflare account with an API token, and a Google Cloud project with a login client.
 
-### 4. Android
+### 5. Android
 
 - [ ] Login, the list, adding, changing, the archive, settings
-- [ ] Reminders, with Done on the notification
+- [ ] Reminders, with Done on the notification, and on only one device at a time
 - [ ] A signing key of its own, before the app goes on your phone. If it gets lost, you have to uninstall the app to update it
 
 **Needs you:** your phone, to see how it feels and whether its battery saver stops reminders. And a safe place for the key.
-
-### 5. macOS
-
-- [ ] Login, the list, adding, changing, the archive, settings, live changes
-- [ ] The menu bar icon and the quick window, opened from Raycast
-- [ ] Reminders, on only one device at a time
 
 ## Later
 

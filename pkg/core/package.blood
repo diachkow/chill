@@ -1,0 +1,2 @@
+/// The rules, and the services the outside world provides.
+Package { name: "chill" }

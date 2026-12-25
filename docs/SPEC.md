@@ -6,6 +6,8 @@ Google Tasks, TickTick, Todoist and Tasks.org all do more than is wanted here, a
 
 There is a phone app, a Mac app and a command line for agents. All three show the same list, which lives on a server.
 
+**0.1 is this without a server:** the Mac app and the CLI on one Mac, sharing a file, with a login that only pretends. What needs a server or a phone says so below. The order of things is in [ROADMAP.md](ROADMAP.md).
+
 **In the first version**
 
 - Android app, macOS app with a menu bar icon and a quick window, and a CLI
@@ -112,9 +114,11 @@ chill done <id>
 chill archive [<id>]             without an id, lists the archive
 chill restore <id>
 chill delete <id>                gone for good, without asking
+chill remind                     shows what should remind you now, and counts as the reminder
+chill settings [--remind-at 8:30]
 
 when:  --on 2027-01-05  --at 14:30  --no-reminder
-       --every "3 days"
+       --every "3 days" | never
        --every "week on mon,thu"
        --every "month on 1" | "month on last" | "2 months on second tue"
        --every "year on 02-29"
@@ -146,34 +150,34 @@ apps/cli ────── macOS's HTTPS ───┘    host.mjs     Blood (We
 ### Contracts
 
 ```blood
-/// A time of day, in minutes since midnight.
-pub type Minute = u16 where self < 1440
-
-pub struct Item {
-    pub id: u64
-    pub text: str
-    pub remind: Option<Remind>
+/// Everything the apps can do with the items of whoever is logged in.
+pub shareable service Items {
+    fn version() -> u64;                       // grows with every change, so asking again is cheap
+    fn active() -> Vec<Item>;
+    fn archive() -> Vec<Item>;
+    fn add(draft: Draft, now: Moment) -> Item;
+    fn change(id: u64, draft: Draft, now: Moment) -> Item;
+    fn finish(id: u64, today: std.time.Date) -> Item;
+    fn put_away(id: u64) -> Item;
+    fn restore(id: u64) -> Item;
+    fn delete(id: u64);
+    fn claim(id: u64, now: Moment) -> Option<Item>;    // "may I remind?"
+    fn settings() -> Settings;
+    fn save_settings(settings: Settings);
 }
-
-pub struct Remind {
-    pub due: std.time.Date
-    pub at: Option<Minute> // none: the time from settings
-    pub repeat: Option<Repeat>
-}
-
-/// `every` counts from `due`, so every second week stays on its own weeks.
-pub enum Repeat {
-    Days { every: u16 }
-    Weeks { every: u16, on: Vec<std.time.Weekday> }
-    Months { every: u16, on: MonthDay }
-    Years { every: u16, month: u8, day: u8 }
-}
-
-pub enum MonthDay { Day(u8), Last, Nth { week: u8, day: std.time.Weekday } }
-
-/// The first scheduled day after both `due` and `today`.
-pub fn next(repeat: Repeat, due: std.time.Date, today: std.time.Date) -> std.time.Date
+pub shareable service Storage { ... }          // rows, without any rules
+pub shareable service Auth { fn account() -> Option<Account>; fn login() -> Account; fn logout(); }
+pub shareable service Notices { fn show(item: Item); fn keep_only(ids: Vec<u64>); }
 ```
+
+All but `Notices` can fail with `Problem`. These are the places where an implementation can be swapped:
+
+| Service | 0.1, on this Mac | With the server |
+|---|---|---|
+| `Items` | `Items.Local`: the rules, on `Storage` | in the apps, a layer that sends each call as a request. On the server, `Items.Local` again |
+| `Storage` | `chill.sqlite.Sqlite`: a file | on the server, the SQLite of the Durable Object |
+| `Auth` | `chill.local.PretendGoogle`: logs you in at once | the browser and Google |
+| `Notices` | macOS, or printed by the CLI | the same |
 
 | Request | |
 |---|---|
@@ -229,6 +233,8 @@ If something here fails on the real Cloudflare, the fallback is `wrangler deploy
 
 ```
 pkg/core       chill            items, repeating, what is due, the format of requests
+pkg/sqlite     chill.sqlite     `Storage` in a file
+pkg/local      chill.local      what stands in for the server until there is one: the pretend login, the folder
 pkg/client     chill.client     talks to the server from a Mac: HTTPS, live changes, Keychain
 apps/server    chill_server     the core on Cloudflare, and host.mjs
 infra                           what runs on Cloudflare, for Thermite
@@ -239,11 +245,11 @@ apps/desktop   chill_desktop
 
 ### Testing
 
-Tests run the built CLI against the real server, in Cloudflare's local runtime, with its data in a temporary folder. A small stand-in for Google answers the login, so no test skips it. Development builds only ever talk to a server on this Mac.
+Tests run the built CLI, on data in a temporary folder. Once there is a server, they run it against the real one, in Cloudflare's local runtime. A small stand-in for Google answers the login, so no test skips it. Development builds only ever talk to a server on this Mac.
 
 ## Accepted for now
 
 - No connection, no changes.
 - A closed phone learns of changes late.
 - Everyone who logs in shares your free plan. If strangers use up a day's limit, it stops for you too.
-- Blood and Thermite are both very young, and their versions break things. The server has the only copy of the items, but Cloudflare can take a database back to any moment of the last 30 days. We try that in step 3 of the roadmap, before real use.
+- Blood and Thermite are both very young, and their versions break things. The server has the only copy of the items, but Cloudflare can take a database back to any moment of the last 30 days. We try that in step 4 of the roadmap, before real use.

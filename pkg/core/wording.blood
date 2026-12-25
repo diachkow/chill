@@ -1,0 +1,65 @@
+/// Dates and repeats the way a person says them.
+namespace chill
+
+/// `yesterday`, `today 14:30`, `Monday`, `5 Jan · every week`. The time only if the item has its own.
+pub fn Remind.wording(r: Remind, today: std.time.Date) -> str {
+    let said = day_wording(r.due, today)
+    if r.at is .Some(at) { said.push(" ${at.text()}") }
+    if r.repeat is .Some(repeat) { said.push(" · ${repeat.wording()}") }
+    said
+}
+
+/// The day as seen from `today`.
+pub fn day_wording(day: std.time.Date, today: std.time.Date) -> str {
+    let away = number(day) - number(today)
+    if away == -1 { return "yesterday" }
+    if away == 0 { return "today" }
+    if away == 1 { return "tomorrow" }
+    if away > 1 && away < 7 { return std.time.weekday_long(std.time.weekday(day)) }
+    let short = "${day.day.to_u64()} ${std.time.month_short(day.month)}"
+    if day.year == today.year { short } else { "$short ${day.year}" }
+}
+
+/// `every day`, `every 2 weeks on Mon, Thu`, `every month on the last day`.
+pub fn Repeat.wording(r: Repeat) -> str {
+    match r {
+        .Days { every } => rhythm(every, "day")
+        .Weeks { every, on } => {
+            if every.to_u64() == 1 && on.len() == 1 { return "every ${std.time.weekday_long(on[0])}" }
+            if every.to_u64() == 1 && on.len() == 7 { return "every day" }
+            "${rhythm(every, "week")} on ${std.text.join([std.time.weekday_short(day) for day in on], ", ")}"
+        }
+        .Months { every, on } => "${rhythm(every, "month")} on the ${on.wording()}"
+        .Years { every, month, day } => "${rhythm(every, "year")} on ${day.to_u64()} ${std.time.month_short(month)}"
+    }
+}
+
+priv fn rhythm(every: Every, unit: str) -> str {
+    let count = every.to_u64()
+    if count == 1 { "every $unit" } else { "every $count ${unit}s" }
+}
+
+priv fn MonthDay.wording(on: MonthDay) -> str {
+    match on {
+        .Day(day) => ordinal(day.to_u64())
+        .Last => "last day"
+        .Nth { week, day } => {
+            let which = match week {
+                .First => "first"
+                .Second => "second"
+                .Third => "third"
+                .Fourth => "fourth"
+                .Last => "last"
+            }
+            "$which ${std.time.weekday_long(day)}"
+        }
+    }
+}
+
+/// `1st`, `22nd`, `13th`.
+priv fn ordinal(n: u64) -> str {
+    let ending = if n / 10 == 1 { "th" } else {
+        match n % 10 { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" }
+    }
+    "$n$ending"
+}

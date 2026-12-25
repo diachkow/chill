@@ -1,0 +1,67 @@
+namespace chill_cli
+
+@derive(std.Json)
+priv struct Shown { id: u64, text: str, due: Option<str>, at: Option<str>, repeat: Option<str>, archived: bool }
+
+@derive(std.Json)
+priv struct ShownSettings { remind_at: str }
+
+@derive(std.Json)
+priv struct ShownAccount { email: str }
+
+pub fn Shown.of(item: chill.Item) -> Shown {
+    let shown = Shown { id: item.id, text: item.text.clone(), due: .None, at: .None, repeat: .None, archived: item.archived }
+    if item.remind is .Some(remind) {
+        shown.due = .Some(std.time.format_date(remind.due))
+        if remind.at is .Some(at) { shown.at = .Some(at.text()) }
+        if remind.repeat is .Some(repeat) { shown.repeat = .Some(repeat.text()) }
+    }
+    shown
+}
+
+priv fn print(line: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out("$line\n")? }
+
+/// `12  Call mum · today 14:30`, with only the first line of the text.
+priv fn line(item: chill.Item, now: chill.Moment) -> str {
+    let lines = item.text.lines()
+    let said = "${item.id}  ${lines[0]}"
+    if lines.len() > 1 { said.push(" …") }
+    if item.remind is .Some(remind) { said.push(" · ${remind.wording(now.day)}") }
+    said
+}
+
+priv fn print_item(item: chill.Item, now: chill.Moment, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    print(if json { std.json.encode(Shown.of(item)) } else { line(item, now) })?
+}
+
+priv fn print_items(items: Vec<chill.Item>, now: chill.Moment, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if json { print(std.json.encode([Shown.of(item) for item in items]))? } else { for item in items { print(line(item, now))? } }
+}
+
+priv fn print_list(now: chill.Moment, json: bool)
+    needs { chill.Items, std.sys.Stdio }
+    fails { chill.Problem, std.sys.IoError } {
+    let groups = chill.Groups.of(chill.Items.active()?, now.day, chill.Items.settings()?)
+    let shown: Vec<chill.Item> = []
+    for group in [groups.now.clone(), groups.later.clone(), groups.undated.clone()] {
+        for item in group { shown.push(item.clone()) }
+    }
+    print_items(shown, now, json)?
+}
+
+priv fn print_settings(settings: chill.Settings, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let time = settings.remind_at.text()
+    print(if json { std.json.encode(ShownSettings { remind_at: time }) } else { "remind at $time" })?
+}
+
+priv fn print_account(account: chill.Account, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    print(if json { std.json.encode(ShownAccount { email: account.email.clone() }) } else { account.email })?
+}
+
+/// Reminds you by printing, one item per line. Nothing stays on the screen to be taken away later.
+priv layer Printed(json: bool, now: chill.Moment): chill.Notices needs { std.sys.Stdio } {
+    fn show(item: chill.Item) {
+        print_item(item, now, json) catch { std.sys.IoError { .. } => std.sys.Stdio.eprintln("chill: could not print a reminder") }
+    }
+    fn keep_only(ids: Vec<u64>) { let _ = ids.len() }
+}

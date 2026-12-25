@@ -1,0 +1,21 @@
+namespace chill
+
+/// The reminders on the screen of this device.
+pub shareable service Notices {
+    fn show(item: Item);
+    /// Takes away those of every other item.
+    fn keep_only(ids: Vec<u64>);
+}
+
+/// Reminds you of what is due, unless another device was faster. Call it every now and then.
+pub fn remind(now: Moment) needs { Items, Notices } fails { Problem } {
+    let settings = Items.settings()?
+    let standing: Vec<u64> = []
+    for item in Items.active()? {
+        if item.is_due(now, settings) && Items.claim(item.id, now)? is .Some(current) {
+            Notices.show(current)
+            standing.push(current.id)
+        } else if item.remind is .Some(remind) && remind.due <= now.day { standing.push(item.id) }
+    }
+    Notices.keep_only(standing)
+}

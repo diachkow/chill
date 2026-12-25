@@ -1,0 +1,88 @@
+namespace chill_cli
+
+/// Things you don't want to forget, and when to remind you of them
+@derive(cli.Command)
+@cli.Command(name: "chill", version: "chill 0.1.0")
+pub enum Command {
+    @cli.Command(help: "Log in with Google")
+    Login { @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Log out")
+    Logout { @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Show what is active: due, then later, then without a date")
+    List { @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Add an item and print its id: `chill add 'Call mum' --on 2027-01-05 --at 14:30`")
+    Add {
+        @cli.Command(positional: true, help: "The text, or - to read it from standard input") text: str
+        when: When
+        @cli.Command(help: "Print JSON") json: bool
+    }
+    @cli.Command(help: "Change the text or the reminder of an item. What you leave out stays")
+    Edit {
+        @cli.Command(positional: true) id: u64
+        @cli.Command(positional: true, help: "The text, or - to read it from standard input") text: Option<str>
+        when: When
+        @cli.Command(long: "no-reminder", help: "Never remind") no_reminder: bool
+        @cli.Command(help: "Print JSON") json: bool
+    }
+    @cli.Command(help: "Finish an item. One that repeats moves to its next day")
+    Done { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Archive an item, even if it repeats. Without an id, show the archive")
+    Archive { @cli.Command(positional: true) id: Option<u64>, @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Bring an item back from the archive")
+    Restore { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Delete an item for good, without asking")
+    Delete { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Show what should remind you right now. It counts as reminded, so no device does it again today")
+    Remind { @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Show the settings, or change them")
+    Settings {
+        @cli.Command(long: "remind-at", help: "When items without a time remind you, such as 9:00") remind_at: Option<Time>
+        @cli.Command(help: "Print JSON") json: bool
+    }
+}
+
+@derive(cli.Command)
+pub struct When {
+    @cli.Command(help: "The day, such as 2027-01-05") on: Option<Day>
+    @cli.Command(help: "The time, such as 14:30") at: Option<Time>
+    @cli.Command(help: "`3 days`, `week on mon,thu`, `month on 1`, `2 months on second tue`, `month on last`, `year on 02-29`, or `never`")
+    every: Option<Rhythm>
+}
+
+@derive(Copy)
+pub struct Day { pub date: std.time.Date }
+
+@derive(Copy)
+pub struct Time { pub minute: chill.Minute }
+
+/// None is `never`.
+pub struct Rhythm { pub repeat: Option<chill.Repeat> }
+
+impl cli.Value for Day {
+    fn kind() -> cli.Kind { .One }
+    fn choices() -> Vec<str> { [] }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        Day { date: std.time.parse_date(texts[0]) catch { _bad => fail refused(texts[0], "it is not a date like 2027-01-05") } }
+    }
+}
+
+impl cli.Value for Time {
+    fn kind() -> cli.Kind { .One }
+    fn choices() -> Vec<str> { [] }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let .Some(minute) = chill.Minute.parse(texts[0]) else { fail refused(texts[0], "it is not a time like 14:30") }
+        Time { minute }
+    }
+}
+
+impl cli.Value for Rhythm {
+    fn kind() -> cli.Kind { .One }
+    fn choices() -> Vec<str> { [] }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        if texts[0] == "never" { return Rhythm { repeat: .None } }
+        let .Some(repeat) = chill.Repeat.parse(texts[0]) else { fail refused(texts[0], "it is not a repeat like `week on mon,thu`") }
+        Rhythm { repeat: .Some(repeat) }
+    }
+}
+
+priv fn refused(text: str, detail: str) -> cli.ValueError { cli.ValueError { text: text.clone(), detail: detail.clone() } }

@@ -1,0 +1,19 @@
+namespace chill_cli_dev
+
+/// The same as `chill_cli.main`, except that everything has to be inside `CHILL_SANDBOX`, and `CHILL_NOW` can move the clock.
+pub fn main() -> u8 {
+    provide { std.sys.Host, chill.sqlite.Sqlite3 } {
+        try {
+            let folder = chill.local.sandbox()?
+            let ahead = chill.local.clock_ahead()?
+            provide { chill.local.MovedClock(ahead) } {
+                let command = cli.parse<chill_cli.Command>(std.os.args()) catch { usage => return cli.report(move usage) }
+                provide {
+                    chill.local.PretendGoogle(folder)
+                    chill.sqlite.Sqlite(chill.local.items_file(folder))
+                    chill.Items.Local
+                } { chill_cli.run(command) }
+            }
+        } catch { problem => chill_cli.complain(problem, false) }
+    }
+}

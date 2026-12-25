@@ -1,0 +1,13 @@
+namespace chill
+
+/// Whose items these are.
+@derive(Eq)
+pub struct Account { pub email: str }
+
+/// Who is logged in.
+pub shareable service Auth {
+    fn account() -> Option<Account> fails { Problem };
+    /// "Continue with Google". Returns once that is done, which may take as long as you need in the browser.
+    fn login() -> Account fails { Problem };
+    fn logout() fails { Problem };
+}

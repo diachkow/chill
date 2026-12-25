@@ -1,0 +1,18 @@
+namespace chill
+
+/// Where one account's items are kept. SQLite on this Mac now, and on a server later. It knows no rules.
+pub shareable service Storage {
+    /// Grows with every change, whichever program made it.
+    fn version() -> u64 fails { Problem };
+    /// The last one to change first.
+    fn items(archived: bool) -> Vec<Item> fails { Problem };
+    fn item(id: u64) -> Option<Item> fails { Problem };
+    /// Ignores the id and the revision of `item`, and answers its new id.
+    fn insert(item: Item) -> u64 fails { Problem };
+    /// False if it was changed or deleted since it was read. Check and write are one atomic step.
+    fn save(item: Item) -> bool fails { Problem };
+    /// False if there was none.
+    fn delete(id: u64) -> bool fails { Problem };
+    fn settings() -> Settings fails { Problem };
+    fn save_settings(settings: Settings) fails { Problem };
+}

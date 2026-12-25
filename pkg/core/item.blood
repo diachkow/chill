@@ -1,0 +1,125 @@
+namespace chill
+
+/// Characters in an item.
+pub const MAX_TEXT: u64 = 10_000
+/// Items of one account that are not in the archive.
+pub const MAX_ACTIVE: u64 = 1_000
+
+@derive(Eq)
+pub struct Item {
+    pub id: u64
+    pub text: str
+    pub remind: Option<Remind>
+    pub archived: bool = false
+    /// The last day it reminded you.
+    pub reminded: Option<std.time.Date> = .None
+    /// Grows with every change to any item, so the largest is the one that changed last.
+    pub revision: u64 = 0
+}
+
+/// From `due` on, an item reminds you once a day until you are done with it.
+@derive(Eq)
+pub struct Remind {
+    pub due: std.time.Date
+    /// None for the time in the settings.
+    pub at: Option<Minute> = .None
+    pub repeat: Option<Repeat> = .None
+}
+
+/// What you write: a new item, or what an old one should become.
+@derive(Eq)
+pub struct Draft { pub text: str, pub remind: Option<Remind> = .None }
+
+@derive(Copy, Eq)
+pub struct Settings {
+    /// When items without a time remind you.
+    pub remind_at: Minute = Minute(540)
+}
+
+/// Active items in the order in which they are shown.
+pub struct Groups {
+    /// Overdue and due today, the oldest first.
+    pub now: Vec<Item>
+    /// The nearest first.
+    pub later: Vec<Item>
+    /// Without a date, the newest first.
+    pub undated: Vec<Item>
+}
+
+pub fn Groups.of(items: Vec<Item>, today: std.time.Date, settings: Settings) -> Groups {
+    let now: Vec<Item> = []
+    let later: Vec<Item> = []
+    let undated: Vec<Item> = []
+    for item in items {
+        match item.remind {
+            .Some(remind) if remind.due <= today => now.push(item.clone())
+            .Some(_) => later.push(item.clone())
+            .None => undated.push(item.clone())
+        }
+    }
+    now.sort_by { (a: Item, b: Item) -> Ordering => compare(a, b, settings) }
+    later.sort_by { (a: Item, b: Item) -> Ordering => compare(a, b, settings) }
+    undated.sort_by { (a: Item, b: Item) -> Ordering => b.id.cmp(a.id) }
+    Groups { now, later, undated }
+}
+
+/// By date, then time, then age.
+priv fn compare(a: Item, b: Item, settings: Settings) -> Ordering {
+    let .Some(one) = a.remind else { return .Equal }
+    let .Some(two) = b.remind else { return .Equal }
+    if one.due != two.due { return one.due.cmp(two.due) }
+    let (first, second) = (one.time(settings).to_u64(), two.time(settings).to_u64())
+    if first != second { return first.cmp(second) }
+    a.id.cmp(b.id)
+}
+
+/// The few items worth a look right now: what is due, then the newest without a date.
+pub fn Groups.first(g: Groups, count: u64) -> Vec<Item> {
+    let shown: Vec<Item> = []
+    for item in g.now { if shown.len() < count { shown.push(item.clone()) } }
+    for item in g.undated { if shown.len() < count { shown.push(item.clone()) } }
+    shown
+}
+
+pub fn Remind.time(r: Remind, settings: Settings) -> Minute { r.at ?? settings.remind_at }
+
+/// Whether the item should remind you now.
+pub fn Item.is_due(item: Item, now: Moment, settings: Settings) -> bool {
+    let .Some(remind) = item.remind else { return false }
+    if item.archived || remind.due > now.day { return false }
+    if item.reminded is .Some(day) && day >= now.day { return false }
+    remind.time(settings).to_u64() <= now.minute.to_u64()
+}
+
+/// Takes over what you wrote. A time that has already passed today reminds you tomorrow, not the moment you save.
+priv fn take(mut item: Item, draft: Draft, now: Moment, settings: Settings) {
+    item.text = draft.text.trim()
+    if item.remind == draft.remind { return }
+    item.remind = draft.remind.clone()
+    item.reminded = .None
+    if item.is_due(now, settings) { item.reminded = .Some(now.day) }
+}
+
+/// Into the archive, or on to its next day.
+priv fn finish(mut item: Item, today: std.time.Date) {
+    if item.archived { return }
+    if item.remind is .Some(remind) && remind.repeat is .Some(repeat) {
+        let due = repeat.next(remind.due, today)
+        item.remind = .Some(Remind { due, at: remind.at, repeat: .Some(repeat.clone()) })
+        item.reminded = .None
+    } else {
+        item.archived = true
+    }
+}
+
+/// The draft as it can be saved: trimmed, and with a date that is on its own schedule.
+priv fn ready(d: Draft) -> Draft fails { Problem } {
+    let text = d.text.trim()
+    if text.is_empty() { fail Problem { kind: .Empty } }
+    let count: u64 = 0
+    for _ in text.chars() { count += 1 }
+    if count > MAX_TEXT { fail Problem { kind: .TooLong } }
+    let .Some(remind) = d.remind else { return Draft { text } }
+    let due = if remind.repeat is .Some(repeat) { repeat.first(remind.due) } else { remind.due }
+    Draft { text, remind: .Some(Remind { due, at: remind.at, repeat: remind.repeat.clone() }) }
+}

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Build every program and run the tests on them: all, or those you name with `-k <text>`"
+set -euo pipefail
+mkdir -p build
+blood build --dev chill_cli_dev.main -o build/chill-dev
+blood build chill_cli.main -o build/chill
+CHILL_DEV=$PWD/build/chill-dev CHILL_RELEASE=$PWD/build/chill exec blood test "$@"

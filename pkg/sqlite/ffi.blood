@@ -1,0 +1,121 @@
+/// The part of SQLite's C API that chill uses, and the only file that calls it.
+/// Every call that can fail does so as a `chill.Problem` with SQLite's own message.
+namespace chill.sqlite
+
+pub shareable extern service Sqlite3 {
+    priv fn open_v2(path: std.ffi.CStr, mut db: u64, flags: i32, vfs: u64) -> i32 = "sqlite3_open_v2";
+    priv fn close_v2(db: u64) -> i32 = "sqlite3_close_v2";
+    priv fn busy_timeout(db: u64, ms: i32) -> i32 = "sqlite3_busy_timeout";
+    priv fn exec(db: u64, sql: std.ffi.CStr, callback: u64, arg: u64, errmsg: u64) -> i32 = "sqlite3_exec";
+    priv fn prepare_v2(db: u64, sql: [u8], mut stmt: u64, tail: u64) -> i32 = "sqlite3_prepare_v2";
+    priv fn bind_int64(stmt: u64, at: i32, value: i64) -> i32 = "sqlite3_bind_int64";
+    priv fn bind_text(stmt: u64, at: i32, value: [u8], destructor: i64) -> i32 = "sqlite3_bind_text";
+    priv fn step(stmt: u64) -> i32 = "sqlite3_step";
+    priv fn column_int64(stmt: u64, at: i32) -> i64 = "sqlite3_column_int64";
+    priv fn column_type(stmt: u64, at: i32) -> i32 = "sqlite3_column_type";
+    priv fn last_insert_rowid(db: u64) -> i64 = "sqlite3_last_insert_rowid";
+    priv fn changes(db: u64) -> i32 = "sqlite3_changes";
+    priv fn column_text(stmt: u64, at: i32) -> Option<std.ffi.CStr> = "sqlite3_column_text";
+    priv fn finalize(stmt: u64) -> i32 = "sqlite3_finalize";
+    priv fn errmsg(db: u64) -> Option<std.ffi.CStr> = "sqlite3_errmsg";
+}
+
+const OK: i32 = 0
+const ROW: i32 = 100
+const DONE: i32 = 101
+const NULL: i32 = 5
+/// READWRITE | CREATE | FULLMUTEX
+const OPEN_FLAGS: i32 = 0x10006
+const BUSY_MS: i32 = 5000
+/// SQLITE_TRANSIENT: SQLite copies the text before the call returns.
+const TRANSIENT: i64 = -1
+
+/// An open database. Has to be closed exactly once.
+priv linear struct Db { raw: u64 }
+
+/// A prepared statement. Has to be finished exactly once.
+priv linear struct Stmt { raw: u64, db: u64 }
+
+/// Everything that goes wrong here.
+priv fn unusable(reason: str) -> chill.Problem {
+    chill.Problem { kind: .Unavailable("could not read or write your items: $reason") }
+}
+
+priv fn failure(raw: u64) -> chill.Problem needs { Sqlite3 } {
+    let reason = if Sqlite3.errmsg(raw) is .Some(message) { message.to_str() ?? "unreadable" } else { "out of memory" }
+    unusable(reason)
+}
+
+priv fn open(path: str) -> Db needs { Sqlite3 } fails { chill.Problem } {
+    let raw: u64 = 0
+    let code: i32 = provide { std.mem.Arena } {
+        let name = std.ffi.CStr.from_str(path) catch { _nul => fail unusable("the path has a NUL in it") }
+        Sqlite3.open_v2(name, mut raw, OPEN_FLAGS, 0)
+    }
+    let db = Db { raw }
+    errdefer close(move db)
+    if code != OK { fail failure(raw) }
+    let _ = Sqlite3.busy_timeout(raw, BUSY_MS)
+    db
+}
+
+priv fn close(move db: Db) needs { Sqlite3 } {
+    let Db { raw } = move db
+    let _ = Sqlite3.close_v2(raw)
+}
+
+/// Runs statements that take nothing and answer nothing.
+priv fn run(db: Db, sql: str) needs { Sqlite3 } fails { chill.Problem } {
+    provide { std.mem.Arena } {
+        let text = std.ffi.CStr.from_str(sql) catch { _nul => fail unusable("the SQL has a NUL in it") }
+        if Sqlite3.exec(db.raw, text, 0, 0, 0) != OK { fail failure(db.raw) }
+    }
+}
+
+/// Starts a transaction that no other process can write next to. Pair it with `errdefer rollback(db)`.
+priv fn begin(db: Db) needs { Sqlite3 } fails { chill.Problem } { run(db, "BEGIN IMMEDIATE")? }
+
+priv fn commit(db: Db) needs { Sqlite3 } fails { chill.Problem } { run(db, "COMMIT")? }
+
+/// Can't fail, because it runs while another failure is on its way.
+priv fn rollback(db: Db) needs { Sqlite3 } {
+    let _ = Sqlite3.exec(db.raw, c"ROLLBACK", 0, 0, 0)
+}
+
+priv fn prepare(db: Db, sql: str) -> Stmt needs { Sqlite3 } fails { chill.Problem } {
+    let raw: u64 = 0
+    if Sqlite3.prepare_v2(db.raw, sql, mut raw, 0) != OK { fail failure(db.raw) }
+    Stmt { raw, db: db.raw }
+}
+
+priv fn finish(move s: Stmt) needs { Sqlite3 } {
+    let Stmt { raw, .. } = move s
+    let _ = Sqlite3.finalize(raw)
+}
+
+/// Parameters and columns: `?1` is 1, but the first column is 0.
+priv fn bind_int(s: Stmt, at: i32, value: i64) needs { Sqlite3 } fails { chill.Problem } {
+    if Sqlite3.bind_int64(s.raw, at, value) != OK { fail failure(s.db) }
+}
+
+priv fn bind_text(s: Stmt, at: i32, value: str) needs { Sqlite3 } fails { chill.Problem } {
+    if Sqlite3.bind_text(s.raw, at, value, TRANSIENT) != OK { fail failure(s.db) }
+}
+
+/// Whether there is a row to read.
+priv fn step(s: Stmt) -> bool needs { Sqlite3 } fails { chill.Problem } {
+    match Sqlite3.step(s.raw) {
+        ROW => true
+        DONE => false
+        _ => fail failure(s.db)
+    }
+}
+
+priv fn int(s: Stmt, at: i32) -> i64 needs { Sqlite3 } { Sqlite3.column_int64(s.raw, at) }
+
+priv fn is_null(s: Stmt, at: i32) -> bool needs { Sqlite3 } { Sqlite3.column_type(s.raw, at) == NULL }
+
+priv fn text(s: Stmt, at: i32) -> str needs { Sqlite3 } fails { chill.Problem } {
+    let .Some(value) = Sqlite3.column_text(s.raw, at) else { fail unusable("column $at has no text") }
+    value.to_str() catch { std.Malformed { .. } => fail unusable("column $at is not UTF-8") }
+}

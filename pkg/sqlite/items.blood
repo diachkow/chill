@@ -1,0 +1,124 @@
+namespace chill.sqlite
+
+const COLUMNS: str = "id, text, due, at, repeat, reminded, archived, revision"
+
+/// Call it in a transaction, before the change that it counts.
+priv fn count_change(db: Db) needs { Sqlite3 } fails { chill.Problem } { run(db, "UPDATE state SET version = version + 1")? }
+
+priv fn items(db: Db, archived: bool) -> Vec<chill.Item> needs { Sqlite3 } fails { chill.Problem } {
+    let s = prepare(db, "SELECT $COLUMNS FROM items WHERE archived = ?1 ORDER BY revision DESC")?
+    defer finish(move s)
+    bind_int(s, 1, if archived { 1 } else { 0 })?
+    let found: Vec<chill.Item> = []
+    while step(s)? { found.push(read(s)?) }
+    found
+}
+
+priv fn item(db: Db, id: u64) -> Option<chill.Item> needs { Sqlite3 } fails { chill.Problem } {
+    let s = prepare(db, "SELECT $COLUMNS FROM items WHERE id = ?1")?
+    defer finish(move s)
+    bind_int(s, 1, id.to_i64())?
+    if step(s)? { .Some(read(s)?) } else { .None }
+}
+
+priv fn read(s: Stmt) -> chill.Item needs { Sqlite3 } fails { chill.Problem } {
+    chill.Item {
+        id: int(s, 0).to_u64()
+        text: text(s, 1)?
+        remind: read_remind(s)?
+        reminded: day(s, 5)?
+        archived: int(s, 6) != 0
+        revision: int(s, 7).to_u64()
+    }
+}
+
+priv fn read_remind(s: Stmt) -> Option<chill.Remind> needs { Sqlite3 } fails { chill.Problem } {
+    let .Some(due) = day(s, 2)? else { return .None }
+    let at: Option<chill.Minute> = if is_null(s, 3) { .None } else { .Some(minute(s, 3)?) }
+    let repeat: Option<chill.Repeat> = .None
+    if !is_null(s, 4) {
+        let words = text(s, 4)?
+        let .Some(known) = chill.Repeat.parse(words) else { fail unusable("unknown repeat `$words`") }
+        repeat = .Some(known)
+    }
+    .Some(chill.Remind { due, at, repeat })
+}
+
+priv fn day(s: Stmt, at: i32) -> Option<std.time.Date> needs { Sqlite3 } fails { chill.Problem } {
+    if is_null(s, at) { return .None }
+    let count = int(s, at)
+    if count < std.time.CIVIL_MIN_DAY || count > std.time.CIVIL_MAX_DAY { fail unusable("a date is out of range") }
+    .Some(std.time.civil_from_days(count))
+}
+
+priv fn minute(s: Stmt, at: i32) -> chill.Minute needs { Sqlite3 } fails { chill.Problem } {
+    let .Some(found) = chill.Minute.check(std.num.clamp(int(s, at), 0, 1440).to_u16()) else { fail unusable("a time is out of range") }
+    found
+}
+
+/// Binds everything but the id and the revision, from `?1` to `?6`. What isn't bound is NULL.
+priv fn bind(s: Stmt, item: chill.Item) needs { Sqlite3 } fails { chill.Problem } {
+    bind_text(s, 1, item.text)?
+    if item.remind is .Some(remind) {
+        bind_int(s, 2, std.time.days_from_civil(remind.due))?
+        if remind.at is .Some(at) { bind_int(s, 3, at.to_i64())? }
+        if remind.repeat is .Some(repeat) { bind_text(s, 4, repeat.text())? }
+    }
+    if item.reminded is .Some(day) { bind_int(s, 5, std.time.days_from_civil(day))? }
+    bind_int(s, 6, if item.archived { 1 } else { 0 })?
+}
+
+priv fn insert(db: Db, item: chill.Item) -> u64 needs { Sqlite3 } fails { chill.Problem } {
+    begin(db)?
+    errdefer rollback(db)
+    count_change(db)?
+    write(db, """
+        INSERT INTO items (text, due, at, repeat, reminded, archived, revision)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT version FROM state))
+        """, item)?
+    let id = Sqlite3.last_insert_rowid(db.raw)
+    commit(db)?
+    id.to_u64()
+}
+
+priv fn save(db: Db, item: chill.Item) -> bool needs { Sqlite3 } fails { chill.Problem } {
+    begin(db)?
+    errdefer rollback(db)
+    count_change(db)?
+    write(db, """
+        UPDATE items SET text = ?1, due = ?2, at = ?3, repeat = ?4, reminded = ?5, archived = ?6,
+          revision = (SELECT version FROM state)
+        WHERE id = ${item.id} AND revision = ${item.revision}
+        """, item)?
+    let saved = Sqlite3.changes(db.raw) == 1
+    if saved { commit(db)? } else { rollback(db) }
+    saved
+}
+
+priv fn write(db: Db, sql: str, item: chill.Item) needs { Sqlite3 } fails { chill.Problem } {
+    let s = prepare(db, sql)?
+    defer finish(move s)
+    bind(s, item)?
+    let _ = step(s)?
+}
+
+priv fn delete(db: Db, id: u64) -> bool needs { Sqlite3 } fails { chill.Problem } {
+    begin(db)?
+    errdefer rollback(db)
+    count_change(db)?
+    run(db, "DELETE FROM items WHERE id = $id")?
+    let deleted = Sqlite3.changes(db.raw) == 1
+    commit(db)?
+    deleted
+}
+
+priv fn settings(db: Db) -> chill.Settings needs { Sqlite3 } fails { chill.Problem } {
+    let s = prepare(db, "SELECT remind_at FROM state")?
+    defer finish(move s)
+    let _ = step(s)?
+    chill.Settings { remind_at: minute(s, 0)? }
+}
+
+priv fn save_settings(db: Db, settings: chill.Settings) needs { Sqlite3 } fails { chill.Problem } {
+    run(db, "UPDATE state SET remind_at = ${settings.remind_at.to_u64()}, version = version + 1")?
+}

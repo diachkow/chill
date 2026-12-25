@@ -164,7 +164,9 @@ Most were found in Kasa, on Blood 0.0.20. If one is gone in our version, remove 
 | `expected std.text.Char` for `' '` | it is a type with a rule | `std.text.Char(' ')` |
 | `unsupported construct: field_default` | a tuple can't be a default | use a small struct |
 | no `impl` of a trait for a type, both from elsewhere | one of them must be ours | wrap the type in a struct |
-| `==` missing on `std.time.Date` | | compare `std.time.days_from_civil(date)` |
+| `no method .x on T` for a method you can see | a `priv` method is private to its file, a `priv` function is not | make it a function, or `pub` |
+| `its type has no Eq impl` on `Option<Minute>` | a type with a rule gets no `Eq` of its own | write the `impl std.Eq` |
+| `its state is not Shareable` | an open database in the layer of a `shareable service` | open it in every call, as `pkg/sqlite` |
 | `trim()` leaves a no-break space | it knows only ASCII | replace `\u{a0}` and `\u{202f}` first |
 | `use_after_free` when reading a buffer C filled | a `CStr` can't point into an arena | `std.text.from_utf8_lossy(out[0..len])` |
 | `/* */` is refused | only `//` and `///` exist | |

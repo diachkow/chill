@@ -1,0 +1,48 @@
+namespace chill
+
+/// A time of day, in minutes since midnight.
+pub type Minute = u16 where self < 1440
+
+impl std.Eq for Minute { fn eq(a: Minute, b: Minute) -> bool { a.to_u64() == b.to_u64() } }
+
+/// What the clock on the wall says. Reminders are about this, and not about an instant: 9:00 is 9:00 wherever you are.
+@derive(Copy, Eq)
+pub struct Moment { pub day: std.time.Date, pub minute: Minute }
+
+pub fn now() -> Moment needs { std.sys.Clock } fails { Problem } {
+    let at = std.time.local(std.sys.Clock.wall()) catch {
+        std.sys.IoError { .. } => fail Problem { kind: .Unavailable("could not find out the time zone") }
+    }
+    Moment { day: at.date, minute: minute_of(at.time.hour.to_u16() * 60 + at.time.minute.to_u16()) }
+}
+
+/// The caller knows that `count` is less than a day.
+priv fn minute_of(count: u16) -> Minute { Minute.check(count) ?? Minute(0) }
+
+/// Reads `9:00` and `14:30`.
+pub fn Minute.parse(text: str) -> Option<Minute> {
+    let parts = text.split(":")
+    if parts.len() != 2 || parts[0].is_empty() || parts[0].len() > 2 || parts[1].len() != 2 { return .None }
+    let hours = digits(parts[0])?
+    let minutes = digits(parts[1])?
+    if hours > 23 || minutes > 59 { return .None }
+    Minute.check((hours * 60 + minutes).to_u16())
+}
+
+pub fn Minute.text(m: Minute) -> str {
+    let count = m.to_u64()
+    let minutes = count % 60
+    "${count / 60}:${if minutes < 10 { "0" } else { "" }}$minutes"
+}
+
+/// A short number without a sign.
+priv fn digits(text: str) -> Option<u64> {
+    if text.is_empty() || text.len() > 4 { return .None }
+    let value: u64 = 0
+    for i in 0..text.len() {
+        let digit = text.byte(i)
+        if digit < '0' || digit > '9' { return .None }
+        value = value * 10 + (digit - '0').to_u64()
+    }
+    .Some(value)
+}

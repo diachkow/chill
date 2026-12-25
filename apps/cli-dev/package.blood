@@ -1,0 +1,11 @@
+/// The same `chill` on throwaway data, for the tests and for trying things out. Never installed.
+Package {
+    name: "chill-cli-dev"
+    entry: "chill_cli_dev.main"
+    deps: [
+        Dep { name: "chill", source: .Path { path: "../../pkg/core" } }
+        Dep { name: "chill-cli", source: .Path { path: "../cli" }, allow_ffi: true }
+        Dep { name: "chill.local", source: .Path { path: "../../pkg/local" } }
+        Dep { name: "chill.sqlite", source: .Path { path: "../../pkg/sqlite" }, allow_ffi: true }
+    ]
+}
