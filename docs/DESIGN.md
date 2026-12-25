@@ -1,6 +1,6 @@
 # chill: design
 
-What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look below is what is built, and it is being replaced** by one of two proposals: `sketches/4-final.html`, folders with one colour each, or `sketches/5-final.html`, a stack of cards where only what is due is blue. The numbered pages before them show how they came about. No serif in the new one.
+What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look below is what is built, and it is being replaced** by one of two proposals: `sketches/4-final.html`, folders with one colour each, or `sketches/5-final.html`, a stack of cards where only what is due is blue. `sketches/6-android.html` is the second one on the phone. The numbered pages before them show how they came about. No serif in the new one.
 
 ## Idea
 
