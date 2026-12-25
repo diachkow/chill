@@ -24,6 +24,8 @@ What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.
 - [x] The window: login, the list, adding, changing, the archive, settings
 - [x] The menu bar icon with its panel, and the quick window
 - [x] An app you can install: `mise run install`
+- [ ] The new look, as in `sketches/5-final.html`
+- [ ] "Use without an account" in place of the login that only pretends. The Google button comes with step 3, when it works
 - [ ] To check on the installed app, since a test may not show anything on your screen: the icon and where the panel opens, notifications and their Done button, `chill://add` from Raycast, opening at login
 
 Storage, login and everything else from outside are services, so that the next steps replace them without touching the app.
@@ -38,6 +40,7 @@ Storage, login and everything else from outside are services, so that the next s
 
 - [ ] Login with Google, sessions, logout, for the CLI first
 - [ ] Proof that one account can't reach another's items
+- [ ] Moving the items of a device into an account, without losing or doubling any, also if the connection breaks halfway
 
 ### 4. On Cloudflare
 

@@ -14,6 +14,7 @@ There is a phone app, a Mac app and a command line for agents. All three show th
 - Items: a piece of plain text, with a reminder or without
 - Reminders on a date or on a repeating schedule, which come back every day until you are done
 - Google login. Anyone can log in, and sees only their own items
+- Or no account at all: then everything stays on that one device
 - A server on Cloudflare, written in Blood
 
 **Not in the first version:** see "Later" in [ROADMAP.md](ROADMAP.md). The main ones are working offline and instant changes on a closed phone.
@@ -41,7 +42,7 @@ If two devices change the same item, the later change wins.
 2. **Later:** with a date after today, the nearest first
 3. **Any time:** without a date, the newest first
 
-The menu bar shows the first 3 items out of "Now" followed by "Any time".
+The menu bar shows only the first item of this order.
 
 ## Reminders
 
@@ -99,7 +100,9 @@ So a reminder you set on the Mac for the next few minutes may reach the phone la
 
 "Continue with Google" opens the browser, and then returns to the app. chill asks Google only for who you are, not for access to anything. You stay logged in until you log out.
 
-The server can read the items. They are encrypted on the way and by Cloudflare on disk, but not end to end.
+**Without an account,** the items stay in a file on that device, and the server is never asked. Two devices without an account know nothing of each other. You can log in later in the settings, and the items you have move to the account. They are removed from the device's own file only once the server has all of them.
+
+The server can read the items of an account. They are encrypted on the way and by Cloudflare on disk, but not end to end.
 
 ## CLI
 
@@ -132,7 +135,7 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 ## Mac app
 
 - A normal window with the list, the archive and the settings
-- A menu bar icon. Clicking it shows up to 3 items and a button for a new one
+- A menu bar icon. Clicking it shows the most important item and a button for a new one
 - A quick window for adding, which floats over whatever you are doing, as Raycast does
 - `chill://add` opens the quick window. In Raycast, that is a Quicklink with a hotkey, so no extension is needed
 - It starts at login if you want, and then shows only the icon. Closing the window leaves the icon running. Without that, the Mac can't remind you
