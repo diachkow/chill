@@ -1,19 +1,23 @@
 # chill: design
 
-What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look below is what is built, and it is being replaced** by `sketches/5-final.html`: a stack of cards that get narrower towards the back, where only what is due is blue. `sketches/6-android.html` is the same on the phone. The other pages show how it came about. No serif in the new one.
+What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look is in two pages you can click through,** and this file says why it is like that:
+
+- [sketches/mac.html](sketches/mac.html): the window, the menu bar and the quick window
+- [sketches/android.html](sketches/android.html): the phone
+
+Open them in a browser on this Mac. Where an app and its page differ, the page is right, unless this file says otherwise. `sketches/archive` has the ideas that were not chosen. Don't build from it.
 
 ## Idea
 
-**The ice cube is time.** What is due now is solid ice, what comes later is thin, and what has no date is only an outline. Finishing an item melts its cube.
+**A stack of cards, with what matters now in front.** One item is large and close. The others stand behind it, each with its name and its time in sight. Finish the front one, and the next takes its place.
 
-- **Nearness is size.** What is due is set large, the rest is smaller. That is all the ordering and emphasis there is: no red, no badges, no counters.
-- **What you wrote is in a serif, what the app says is in the system's font.** So your words stand out without a box around them.
-- **One field of ice per window,** from edge to edge. It is always the one thing to do there: write something down, save, log in.
-- **Choices are words.** The chosen one is in full ink over a bar of ice. No pills, no boxes, no filled buttons.
-- **Flat.** One ground, one ink, one ice. No gradients, no shadows, no glass. Space separates things, not lines.
-- **🧊 is the symbol of the app:** in the menu bar, in the Dock, on the login, and in the panel for the main window. It is the only emoji.
+- **Blue is due, and only that.** The front card is the deepest blue, and every one behind it is paler. So you see how much there is to do before you read a word. What can wait is white, grey or black. When nothing is due, there is no blue card at all.
+- **Further away is narrower and paler.** Never smaller text: names and times stay in straight columns, all the way up.
+- **Cards are only for your items.** Settings and login use the usual controls of the system, and look like them: a switch, a field, a button. Nothing there is a card.
+- **Late is not an alarm.** No red, no badge, no counter. It says "Since yesterday".
+- **No serif.** One typeface, the system's.
 
-When something new needs a place, look for it among these first. A second accent, a card, a filled button or a third typeface means that something else is wrong.
+When something new needs a place, look for it among these first. Another colour, a second size of card or a new kind of button means that something else is wrong.
 
 ## Look
 
@@ -21,113 +25,85 @@ The colours are in `apps/desktop/palette.blood`, by role. Light and dark follow 
 
 | | Light | Dark | For |
 |---|---|---|---|
-| ground | `#f5f8fa` | `#121518` | everything stands on it |
-| ink | `#14212b` | `#e9eff3` | your words, and what is chosen |
-| quiet | `#566570` | `#97a3ad` | what can wait. Always readable |
-| ice | `#7cbce2` | `#9accea` | cubes that are due, the chosen day, the bar under a word |
-| thin ice | `#cde5f3` | `#34586f` | cubes that have time |
-| field | `#c3e0f1` | `#21475e` | the one thing to do |
-| accent | `#24688f` | `#9accea` | ice that has to be read: today, the ring of the keyboard |
-| danger | `#a93226` | `#f0958a` | what can't be undone, and what went wrong |
+| ground | `#e6e7e9` | `#101112` | the window |
+| ink, quiet | `#17181a`, `#5a5d62` | `#f1f2f3`, `#9b9ea3` | words, and words that can wait |
+| due | `#1a5bab`, then `#8fb9e8` to `#e4eefa` | `#86baf5`, then `#27568c` to `#152b45` | cards that are due, front to back |
+| waits | `#17181a`, then `#ffffff` to `#e6e7e9` | `#f1f2f3`, then `#303236` to `#141516` | the others, front to back |
+| danger | `#b3261a` | `#ff8573` | deleting for good, and what went wrong |
 
-- **Type:** New York, Apple's serif, at 32 for a title, 28 while you write, 20 for what is due and 16 for the rest. The system's font at 15 for choices and 13 for notes. Both know Ukrainian. The phone needs another serif, since New York is only for Apple's devices.
-- **One margin** of 24 points. Titles, cubes, words and numbers all begin on it. A row under the mouse is coloured from edge to edge.
-- **A cube** is 18 points, with a darker lower edge, and light on it if it is due.
-- **Movement:** a cube takes 0.4 seconds to melt, while the words fade. It is already saved by then. With Reduce Motion it is gone at once. Nothing else moves.
-- Everything works from the keyboard, with a ring in the accent, and with a screen reader.
+- **Type:** 46 for the front card, 32 while you write, 27 in the menu bar, 15.5 for the cards behind. A long text on the front card gets smaller, and shows up to six lines.
+- **The stack:** 18 points from the edge of the window. The cards behind are 7.5, 13, 17, 20, 22 and 23 points narrower on each side. Each shows 42 points of itself. All words begin on one line, 31 points inside the front card.
+- **The quick window looks the same by day and by night:** dark around, light where you write. Blue is only an accent there: the caret, the chosen day, and ↩.
+- **Movement:** a card slides to its new place in about a third of a second. Nothing else moves. With Reduce Motion, nothing does.
+- Everything works from the keyboard, with a ring around what it acts on, and with a screen reader.
 
-## The list
+## The window
 
 ```
-╭──────────────────────────────╮
-│ ● ● ●                    ▤ ⚙ │   archive, settings
-│                              │
-│ Tuesday  5 January           │   32
-│                              │
-│ ■ Pay for the internet       │   20
-│   Yesterday                  │
-│ ■ Call mum                   │
-│   14:30                      │
-│                              │
-│ Later                        │
-│ ▨ Water the plants  ↻ Monday │   16
-│                              │
-│ Any time                     │
-│ □ The wine was Saperavi 2021 │
-│                              │
-│██ Write something down ██ ⌘N █│   the field of ice
-╰──────────────────────────────╯
+╭──────────────────────────────────╮
+│ ● ● ●  All Today Later Any time ▤ ⚙ │
+│      ╭────────────────────────╮  │
+│      │ 3 any time             │  │   what doesn't fit shares the last card
+│     ╭┴────────────────────────┴╮ │
+│     │ Rent               1 Feb │ │
+│    ╭┴──────────────────────────┴╮│
+│    │ Call mum             14:30 ││   due: blue
+│   ╭┴────────────────────────────┴╮
+│   │ Pay for the internet         │   the front card: 46
+│   │ Since yesterday              │
+│   │ Done                Tomorrow │
+│   ╰──────────────────────────────╯
+│     New                       ⌘N │
+╰──────────────────────────────────╯
 ```
 
-- The cube finishes an item. Pressing the text opens it in the quick window.
-- The title is the day, so what is due today says only its time, and what is overdue says since when.
-- What is due shows up to 3 lines, the rest one. Of a text with several lines, it is the first.
-- An empty group isn't shown. A day without anything due says "Nothing to do today".
-- Archive and settings take the place of the list, and pressing them again, or esc, leads back.
-- When something fails, one line under the title says why.
+- **Order:** by time, the front card first. Pressing a card brings it to the front, without changing the order. It goes back when you finish it, put it off, or filter.
+- **Done** finishes the front card, **Tomorrow** puts it off. An item without a date, or one that is for tomorrow already, has only Done.
+- Pressing the large words opens the item in the quick window.
+- Up to six cards stand behind the front one. More share the last card: "3 any time" leads to that filter, "8 more" opens the whole stack, which then scrolls.
+- The filters are words in the title bar. Archive and settings replace the stack, and pressing them again, or esc, leads back.
+- When something fails, one line above the stack says why.
 
 ## Writing
 
-One editor adds and changes. On the Mac it is the quick window: floating, without a title bar, in the upper middle of the screen, over any app. On the phone it opens above the keyboard.
-
-```
-╭────────────────────────────────────────────────────╮
-│ Water the plants                                   │   28
-│                                                    │
-│ Any time   Today   Tomorrow   Mon 11 Jan   Archive │
-│                               ▔▔▔▔▔▔▔▔▔▔           │
-│ January 2027      ‹ ›     At       9:00            │
-│ Mo Tu We Th Fr Sa Su      Repeat   Never Day Week… │
-│              1  2  3      Every    − +  2 weeks    │
-│ 4  5  6  7  8  9 10       On       Mo Tu We Th …   │
-│ ■  12 13 …                         ▔▔              │
-│                                                    │
-│██ Every 2 weeks on Mon at 9:00 from 11 Jan, then… ↩│
-╰────────────────────────────────────────────────────╯
-```
+One editor adds and changes items. It is a floating window in the upper middle of the screen, over any app.
 
 - It opens small, with only the text and the days, on "Any time". Type, press ↩, done. "Another day" adds the calendar, the time and the repeat.
-- **The field of ice says what will happen,** and pressing it does it. If it can't, it says why.
+- **The line under the text says what will happen.** If it can't be saved, it says why.
 - A repeat starts from the day you picked: every week on that weekday, every month on that date, the last day, or a weekday such as the second Tuesday.
 - "Archive" is only there when you change an item.
-- It closes when you save, press esc or click elsewhere. What you wrote is still there the next time, until you save it or log out.
+- It closes when you save, press esc or click elsewhere. What you wrote is still there the next time, until you save it.
 - The text has one line, and shows a line break as ⏎.
-
-| Key | On the Mac |
-|---|---|
-| ↩ | save and close |
-| ⇧↩ | line break |
-| ⌘1 ⌘2 ⌘3 ⌘4 | any time, today, tomorrow, the calendar |
-| arrows | move through the days, once you are in the calendar |
-| ⇥ | from one control to the next |
-| esc | close |
-| ⌘N ⌘, | new item, settings, in every window |
 
 ## Menu bar
 
-A 🧊, without a number. Clicking it opens a panel. **There is nothing to type in it.** The field of ice is at the top, where the mouse already is:
+A small stack as the icon, in the colour of the menu bar, without a number. Clicking it shows **only the front card**, with Done, and the commands: New, Open app, Settings, Quit. There is nothing to type in it.
 
-```
-╭──────────────────────────╮
-│██ Write something down ⌘N│   opens the quick window
-│                          │
-│ ■ Pay for the…  Yesterday│
-│ ■ Call mum          14:30│
-│ □ The wine was Saperavi… │
-│                          │
-│ 🧊                    ⌘O │   opens the main window
-│ Settings              ⌘, │
-│ Quit                  ⌘Q │
-╰──────────────────────────╯
-```
+## Settings, login, archive
 
-When you are logged out, the field says "Continue with Google".
+- **Settings:** what it is on the left, the control on the right, in small groups. A change counts at once, so there is no Save.
+- **Login:** the icon, the name, and one button for each way in. Google's button has to look the way Google asks for.
+- **Archive:** one line per item, the last one first. Each can be brought back or deleted, and deleting asks once.
 
-## Archive and settings
+## Keys
 
-- **Archive:** one quiet line per item, the last one archived first. Each can be brought back or deleted, and deleting asks once, because nothing undoes it.
-- **Settings:** when to remind you, whether to open at login, and logging out. Each is a small question with its answer below.
-- **Login:** one large 🧊 and the field of ice.
+| Key | In the window |
+|---|---|
+| 1 2 3 4 | All, Today, Later, Any time |
+| space | done |
+| → | tomorrow |
+| ↩ | open the front card |
+| ⌘N ⌘, | new item, settings, in every window |
+| esc | back, or close |
+
+| Key | While you write |
+|---|---|
+| ↩ | save and close |
+| ⇧↩ | line break |
+| ⌘1 ⌘2 ⌘3 ⌘4 | any time, today, tomorrow, another day |
+| arrows | move through the days, once you are in the calendar |
+| ⇥ | from one control to the next |
+| esc | close |
 
 ## Notifications
 
