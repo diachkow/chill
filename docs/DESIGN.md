@@ -1,6 +1,6 @@
 # chill: design
 
-What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look below is what is built, and it is being replaced** by folders: the most important item is the cover, the others stick out behind it. The proposal is `sketches/4-final.html`, waiting for a yes. The numbered pages before it show how it came about. No serif in the new one.
+What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look below is what is built, and it is being replaced** by folders: the most important item is large, in the colour of its folder, and the others are plain lines next to it. The proposal is `sketches/4-final.html`, waiting for a yes. The numbered pages before it show how it came about. No serif in the new one.
 
 ## Idea
 
