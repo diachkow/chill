@@ -1,6 +1,6 @@
 # chill: design
 
-What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look below is what is built, and it is being replaced** by `sketches/5-final.html`: a stack of cards that get narrower towards the back, where only what is due is blue. `sketches/6-android.html` is the same on the phone, still with the earlier login and settings. The other pages show how it came about. No serif in the new one.
+What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look below is what is built, and it is being replaced** by `sketches/5-final.html`: a stack of cards that get narrower towards the back, where only what is due is blue. `sketches/6-android.html` is the same on the phone. The other pages show how it came about. No serif in the new one.
 
 ## Idea
 
