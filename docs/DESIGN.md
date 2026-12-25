@@ -79,6 +79,8 @@ One editor adds and changes items. It is a floating window in the upper middle o
 
 A small stack as the icon, in the colour of the menu bar, without a number. Clicking it shows **only the front card**, with Done, and the commands: New, Open app, Settings, Quit. There is nothing to type in it.
 
+**Only this Quit ends the app.** ⌘Q in a window and Quit in the Dock close the windows and leave the icon, so that reminders keep coming.
+
 ## Settings, login, archive
 
 - **Settings:** what it is on the left, the control on the right, in small groups. A change counts at once, so there is no Save.

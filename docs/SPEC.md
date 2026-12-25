@@ -140,7 +140,7 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 - A menu bar icon. Clicking it shows the most important item and a button for a new one
 - A quick window for adding, which floats over whatever you are doing, as Raycast does
 - `chill://add` opens the quick window. In Raycast, that is a Quicklink with a hotkey, so no extension is needed
-- It starts at login if you want, and then shows only the icon. Closing the window leaves the icon running. Without that, the Mac can't remind you
+- It starts at login if you want, and then shows only the icon. Closing the window or quitting from it leaves the icon running. Without that, the Mac can't remind you. Quit in the icon's panel ends it for good
 - Changes made by the CLI show up within 2 seconds
 
 ## How it works

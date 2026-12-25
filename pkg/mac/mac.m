@@ -64,9 +64,12 @@ bool chill_mac_next(uint32_t *what, uint64_t *item) {
     (void)sender;
     chill_mac_tell(CHILL_QUIT, 0);
 }
+// From the Dock, or because the Mac shuts down, restarts or logs you out. Only then does it come with a reason.
 - (void)quit:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply {
-    (void)event; (void)reply;
-    chill_mac_tell(CHILL_QUIT, 0);
+    (void)reply;
+    // Apple's header calls it a parameter, but senders set it as an attribute. Missing it would keep the Mac from shutting down.
+    bool reason = [event attributeDescriptorForKeyword:kAEQuitReason] || [event paramDescriptorForKeyword:kAEQuitReason];
+    chill_mac_tell(reason ? CHILL_SHUTDOWN : CHILL_QUIT, 0);
 }
 @end
 

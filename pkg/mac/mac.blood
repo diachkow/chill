@@ -34,8 +34,10 @@ pub enum Event {
     Away
     /// You opened the app although it was running.
     Reopen
-    /// From the menu, or because macOS shuts down.
+    /// From the menu or the Dock.
     Quit
+    /// The Mac shuts down, restarts or logs you out, and waits until the app is gone.
+    ShutDown
 }
 
 /// Every event since the last call.
@@ -52,6 +54,7 @@ pub fn events() -> Vec<Event> needs { Mac } {
             5 => found.push(.Away)
             6 => found.push(.Reopen)
             7 => found.push(.Quit)
+            8 => found.push(.ShutDown)
             _ => {}
         }
     }

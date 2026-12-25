@@ -280,7 +280,13 @@ priv fn react(mut s: State, event: chill.mac.Event, mut cmds: ui.Cmds<Msg>) need
             close(mut s, .Quick)
         }
         .Reopen => open_main(mut s, .Stack)
-        .Quit => cmds.quit()
+        // Only the panel quits for good, or nothing would remind you any more. Its own Cmd+Q arrives here too, since the menu
+        // takes that key first.
+        .Quit => if s.panel_open { cmds.quit() } else {
+            close(mut s, .Main)
+            close(mut s, .Quick)
+        }
+        .ShutDown => cmds.quit()
     }
 }
 
