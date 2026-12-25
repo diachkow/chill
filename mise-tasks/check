@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Type check and lint. Run it before every commit"
+set -euo pipefail
+blood check
+folders=()
+for folder in pkg apps tests; do [ ! -d "$folder" ] || folders+=("$folder"); done
+# The lint exits with 0 even when it has advice.
+found=$(blood lint "${folders[@]}" 2>&1)
+echo "$found"
+grep -q '^ok: 0 lint findings' <<< "$found"

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+#MISE description="Build the Android app into build/android/chill.apk (--release for an optimised one)"
+# No Gradle: Google's own tools do each step. Everything is signed with the debug key in .android.
+set -euo pipefail
+app=apps/android
+out=build/android
+jar=$ANDROID_HOME/platforms/android-36/android.jar
+mode=--dev
+[ "${1:-}" != --release ] || mode=--release
+
+# Blood wants the C code of its Android host inside our package, and the Java next to ours. Both are copied from the
+# locked version of Blood's packages each time, and are not in git.
+fetched() { blood pkg info "$1" | awk '$1 == "cached:" { print $2 }'; }
+ui=$(fetched ui)
+host=$(fetched ui.android)
+[ -d "$ui" ] && [ -d "$host" ] || { echo "apk: Blood's packages are missing, run: blood pkg fetch" >&2; exit 1; }
+mkdir -p "$app/android" "$app/mac"
+rsync -a --delete "$host/host" "$host/AndroidApp.h" "$app/android/"
+rsync -a "$ui"/ui_host_abi.h "$ui"/ui_host_abi_gen.h "$ui"/ui_clips.h "$ui"/ui_icons.h "$app/"
+rsync -a "$ui/mac/ui_types.h" "$app/mac/"
+
+rm -rf "$out"
+mkdir -p "$out/lib/arm64-v8a" "$out/classes" "$out/dex"
+blood build chill_android --emit cdylib --target android-arm64 "$mode" -o "$out/lib/arm64-v8a/libchill.so"
+
+[ ! -d "$app/res" ] || aapt2 compile --dir "$app/res" -o "$out/res.zip"
+aapt2 link -I "$jar" --manifest "$app/AndroidManifest.xml" --min-sdk-version 28 --target-sdk-version 36 \
+  --java "$out/gen" -o "$out/unsigned.apk" $([ ! -f "$out/res.zip" ] || echo "$out/res.zip")
+
+find "$app/java" "$host/java" "$out/gen" -name '*.java' 2>/dev/null > "$out/sources"
+javac --release 17 -XDsuppressNotes -classpath "$jar" -d "$out/classes" @"$out/sources"
+find "$out/classes" -name '*.class' > "$out/compiled"
+d8 "${mode/--dev/--debug}" --min-api 28 --lib "$jar" --output "$out/dex" @"$out/compiled"
+
+(cd "$out" && zip -q -0 unsigned.apk lib/arm64-v8a/libchill.so && cd dex && zip -q ../unsigned.apk classes*.dex)
+zipalign -f -P 16 4 "$out/unsigned.apk" "$out/chill.apk"
+
+key=$ANDROID_USER_HOME/debug.keystore
+[ -f "$key" ] || keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey \
+  -keyalg RSA -validity 10000 -dname "CN=Android Debug" 2>/dev/null
+apksigner -J-enable-native-access=ALL-UNNAMED sign --ks "$key" --ks-pass pass:android "$out/chill.apk"
+echo "$PWD/$out/chill.apk"

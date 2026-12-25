@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Install the Android SDK and create the emulated phone (once, 6.5 GB)"
+# Google's tools ask you to accept their licences the first time. Running it again only adds what is missing.
+set -euo pipefail
+
+packages=(
+  platform-tools                              # adb
+  emulator
+  "platforms;android-36"                      # what the Java is compiled against
+  "build-tools;36.0.0"                        # aapt2, d8, zipalign, apksigner
+  "ndk;28.2.13676358"                         # Blood links Android code with its clang
+  "system-images;android-36;default;arm64-v8a" # the phone's Android, without Google's apps
+)
+sdkmanager --install "${packages[@]}"
+
+if [ ! -d "$ANDROID_AVD_HOME/chill.avd" ]; then
+  mkdir -p "$ANDROID_AVD_HOME"
+  # It complains that it can't load a devices.xml, and creates the phone all the same.
+  echo no | avdmanager create avd --name chill --package "system-images;android-36;default;arm64-v8a" --device pixel_8
+fi

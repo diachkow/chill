@@ -1,0 +1,12 @@
+/// Lets `mise run desktop` drive a window that nobody sees. Only `-dev` apps may depend on it.
+Package {
+    name: "chill.drive"
+    ffi: Ffi {
+        symbols: ["chill_drive_*"]
+        macos: Link {
+            c_sources: ["drive.m"]
+            c_flags: ["-fobjc-arc", "-Wall", "-Wextra", "-Werror"]
+            frameworks: ["AppKit", "QuartzCore"]
+        }
+    }
+}

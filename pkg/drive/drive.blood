@@ -1,0 +1,14 @@
+namespace chill.drive
+
+/// `drive.m`: hides the window under the wallpaper, keeps it from taking anything from the user, and reads what to do
+/// from a pipe.
+pub extern service Drive { priv fn begin(pipe: std.ffi.CStr) -> bool = "chill_drive_start"; }
+
+/// Call first in `main`, before anything touches AppKit. False if `CHILL_DRIVE` names no pipe: then end without opening a
+/// window, or it would open in front of the user.
+pub fn start() -> bool needs { Drive, std.sys.Env } {
+    let .Some(pipe) = std.sys.Env.var("CHILL_DRIVE") else { return false }
+    provide { std.mem.Arena } {
+        Drive.begin(std.ffi.CStr.from_str(pipe) catch { std.Malformed { .. } => return false })
+    }
+}

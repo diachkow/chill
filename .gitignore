@@ -1,0 +1,8 @@
+/.android/
+/.blood/
+/build/
+.DS_Store
+# Copied from Blood's packages by `mise run apk`
+/apps/android/android/
+/apps/android/mac/
+/apps/android/ui_*.h

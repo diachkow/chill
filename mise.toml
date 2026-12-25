@@ -1,0 +1,12 @@
+# Everything this project needs, apart from Xcode. After `mise install`, run `mise run setup` once for the
+# parts of Android that mise can't install itself. `mise tasks` lists the rest.
+
+[tools]
+"github:anomalyco/blood" = "0.0.22" # the same as `toolchain` in workspace.blood
+java = "temurin-25.0.5+8.0.LTS"     # runs Android's own tools and compiles the Java next to the Blood
+android-sdk = "22.0"                # sdkmanager. What it installs is listed in mise-tasks/setup
+
+[env]
+# The emulated phone and the debug signing key stay in this folder.
+ANDROID_USER_HOME = "{{config_root}}/.android"
+ANDROID_AVD_HOME = "{{config_root}}/.android/avd"

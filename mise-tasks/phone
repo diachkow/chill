@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+#MISE description="Drive the app on the emulated phone, which has no window and no sound"
+#MISE raw=true
+#
+#   mise run phone start              build and install the app, then open it. Starts the phone if it is off
+#   mise run phone shot <name>        save build/phone/shots/<name>.png and print its path
+#   mise run phone tree               print what a screen reader sees, with positions
+#   mise run phone tap <x> <y>        in pixels of the screenshot. Also: hold <x> <y>
+#   mise run phone swipe <x> <y> <x> <y> [ms]
+#   mise run phone type <text>        ASCII only, into the focused field
+#   mise run phone press <key...>     back, home, enter, del, app_switch, ... as in Android's KEYCODE_*
+#   mise run phone look <light|dark>
+#   mise run phone log                what the app and Android said about it since it started
+#   mise run phone reset              forget the app's data and permissions
+#   mise run phone adb <args...>      anything else
+#   mise run phone stop               switch the phone off
+set -euo pipefail
+app=dev.diachkow.chill
+run=build/phone
+export ANDROID_SERIAL=emulator-5580 # its own port, so a real phone on a cable is never touched
+mkdir -p "$run/shots"
+
+die() { echo "phone: $*" >&2; exit 1; }
+on() { [ "$(adb get-state 2>/dev/null)" = device ]; }
+boot() {
+  on && return
+  # -gpu host: without a window the emulator would draw on the CPU, which is slow and loud.
+  nohup emulator -avd chill -port 5580 -no-window -no-audio -no-boot-anim -no-metrics -gpu host > "$run/log" 2>&1 &
+  for _ in $(seq 240); do
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && return
+    kill -0 $! 2>/dev/null || die "the emulator ended, see $run/log"
+    sleep 0.5
+  done
+  die "the phone did not start in 2 minutes, see $run/log"
+}
+
+command=${1:-help}
+[ $# -eq 0 ] || shift
+case $command in start | stop | help) ;; *) on || die "the phone is off, run: mise run phone start" ;; esac
+case $command in
+  start)
+    apk=$(mise run -q apk | tail -1)
+    boot
+    adb install -r "$apk" > "$run/install" 2>&1 || die "$(cat "$run/install")"
+    adb logcat -c
+    adb shell am force-stop "$app"
+    adb shell am start -W -n "$app/.MainActivity" | grep -E '^(Status|Error|TotalTime)'
+    sleep 1
+    adb shell pidof "$app" > /dev/null || { "$0" log >&2; die "the app ended during startup"; }
+    ;;
+  shot)
+    out=$PWD/$run/shots/${1:?shot needs a name}.png
+    sleep 0.6 # let animations finish
+    adb exec-out screencap -p > "$out"
+    echo "$out"
+    ;;
+  tree)
+    adb shell uiautomator dump /sdcard/tree.xml > /dev/null
+    adb exec-out cat /sdcard/tree.xml | xmllint --format - | grep '<node' |
+      sed -E 's/ (index|package|instance|drawing-order|hint|display-id)="[^"]*"//g; s/ [a-z-]+="(false)?"//g'
+    ;;
+  tap) adb shell input tap "$1" "$2" ;;
+  hold) adb shell input swipe "$1" "$2" "$1" "$2" 800 ;;
+  swipe) adb shell input swipe "$@" ;;
+  type) text=$*; adb shell input text "$(printf %q "${text// /%s}")" ;;
+  press) for key in "$@"; do adb shell input keyevent "KEYCODE_$(tr '[:lower:]' '[:upper:]' <<< "$key")"; done ;;
+  look) adb shell cmd uimode night "$([ "$1" = dark ] && echo yes || echo no)" > /dev/null ;;
+  log) adb logcat -d -v brief --uid "$(adb shell pm list packages -U "$app" | sed 's/.*uid://')" ;;
+  reset) adb shell pm clear "$app" > /dev/null ;;
+  adb) adb "$@" ;;
+  stop)
+    ! on || adb emu kill > /dev/null
+    while on; do sleep 0.2; done
+    ;;
+  *) sed -n '4,/^set /{/^set /d;s/^# \{0,1\}//;p;}' "$0" ;;
+esac

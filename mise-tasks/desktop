@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+#MISE description="Drive the macOS app in a window that is never visible"
+#MISE raw=true
+#
+#   mise run desktop start            build and launch on throwaway data
+#   mise run desktop shot <name>      save build/desktop/shots/<name>.png and print its path
+#   mise run desktop tree             print what VoiceOver sees
+#   mise run desktop press <key...>   press keys in order: l  g g  ?  enter  escape  ctrl+d  shift+tab  cmd+q
+#   mise run desktop type <text>      type text exactly
+#   mise run desktop paste <text>     paste text, from a clipboard of its own
+#   mise run desktop click <x> <y>    click a point of the window, from its top left corner
+#   mise run desktop resize <w> <h>   resize the window, in points
+#   mise run desktop focus            leave the window and come back to it
+#   mise run desktop look <light|dark> [less-motion] [less-transparency]
+#   mise run desktop reset            stop and wipe the throwaway data
+#   mise run desktop stop
+set -euo pipefail
+root=$PWD
+run=$root/build/desktop
+# Before XDG_* move: mise and its shims look for their tools and settings there.
+export MISE_DATA_DIR=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
+export MISE_CONFIG_DIR=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
+export CHILL_SANDBOX=$run CHILL_DRIVE=$run/drive XDG_CONFIG_HOME=$run/config XDG_DATA_HOME=$run/data
+mkdir -p "$run/shots"
+
+die() { echo "desktop: $*" >&2; exit 1; }
+running() { [ -f "$run/pid" ] && kill -0 "$(cat "$run/pid")" 2>/dev/null; }
+tell() {
+  running || die "the app is not running, see $run/log"
+  echo "$*" > "$CHILL_DRIVE"
+  sleep 0.1
+}
+tool() { # builds tools/<name>.swift once
+  mkdir -p build/tools
+  if [ "tools/$1.swift" -nt "build/tools/$1" ]; then swiftc -O "tools/$1.swift" -o "build/tools/$1"; fi
+  echo "build/tools/$1"
+}
+stop() {
+  if running; then kill "$(cat "$run/pid")"; fi
+  rm -f "$run/pid" "$CHILL_DRIVE"
+}
+
+command=${1:-help}
+[ $# -eq 0 ] || shift
+case $command in
+  start)
+    stop
+    mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+    blood build --dev chill_desktop_dev.main -o build/chill-desktop-dev > /dev/null
+    mkfifo "$CHILL_DRIVE"
+    nohup build/chill-desktop-dev > "$run/log" 2>&1 &
+    echo $! > "$run/pid"
+    sleep 1.5
+    running || { cat "$run/log" >&2; die "the app exited during startup"; }
+    "$0" focus # it never comes to the front, so tell it that it is
+    ;;
+  press) for key in "$@"; do tell press "$key"; done ;; # one a frame, as a person would
+  type) # pkg/ui drops what comes after 16 characters at once
+    text=$*
+    while [ -n "$text" ]; do tell type "${text:0:16}"; text=${text:16}; done
+    ;;
+  paste | click | resize | look) tell "$command" "$@" ;;
+  focus) tell focus; sleep 0.2 ;;
+  tree) running || die "the app is not running"; "$(tool tree)" "$(cat "$run/pid")" ;;
+  shot)
+    running || die "the app is not running"
+    out=$run/shots/${1:?shot needs a name}.png
+    sleep 0.6 # let animations finish
+    "$(tool capture)" "$(cat "$run/pid")" "$out"
+    echo "$out"
+    ;;
+  reset) stop; rm -rf "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" ;;
+  stop) stop ;;
+  *) sed -n '4,/^set /{/^set /d;s/^# \{0,1\}//;p;}' "$0" ;;
+esac
