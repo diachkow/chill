@@ -5,20 +5,17 @@ namespace chill_desktop
 pub enum Ask {
     /// Remind of what is due, and see whether something changed, here or in another program.
     Look
-    Login
-    Logout
+    Enter
+    Leave
     Save { id: Option<u64>, draft: chill.Draft }
-    Finish(u64)
-    PutAway(u64)
-    Restore(u64)
-    Delete(u64)
+    Act { id: u64, deed: chill.Deed }
     RemindAt(chill.Minute)
 }
 
 /// Everything there is to show, as of `now`.
 pub struct News {
-    /// None when nobody is logged in, and then there are no items either.
-    pub account: Option<chill.Account>
+    /// None before you came in, and then there are no items either.
+    pub user: Option<chill.User>
     pub active: Vec<chill.Item>
     pub archive: Vec<chill.Item>
     pub settings: chill.Settings
@@ -36,7 +33,7 @@ pub struct Answer {
 
 /// Tells one `Look` from the next.
 @derive(Eq)
-priv struct Seen { version: u64, account: Option<chill.Account>, now: chill.Moment }
+priv struct Seen { version: u64, user: Option<chill.User>, now: chill.Moment }
 
 /// Answers until there is nobody left to ask.
 priv fn work(asks: std.sync.Channel<Ask>, answers: std.sync.Channel<Answer>)
@@ -59,15 +56,13 @@ priv fn work(asks: std.sync.Channel<Ask>, answers: std.sync.Channel<Answer>)
 priv fn obey(ask: Ask) needs { chill.Auth, chill.Items, std.sys.Clock } fails { chill.Problem } {
     match ask {
         .Look => {}
-        .Login => { let _ = chill.Auth.login()? }
-        .Logout => chill.Auth.logout()?
+        .Enter => { let _ = chill.Auth.enter()? }
+        .Leave => chill.Auth.leave()?
         .Save { id, draft } => {
-            let _ = if id is .Some(old) { chill.Items.change(old, draft, chill.now()?)? } else { chill.Items.add(draft, chill.now()?)? }
+            let now = chill.now()?
+            let _ = if id is .Some(old) { chill.Items.act(old, .Change(draft.clone()), now)? } else { chill.Items.add(draft, now)? }
         }
-        .Finish(id) => { let _ = chill.Items.finish(id, chill.now()?.day)? }
-        .PutAway(id) => { let _ = chill.Items.put_away(id)? }
-        .Restore(id) => { let _ = chill.Items.restore(id)? }
-        .Delete(id) => chill.Items.delete(id)?
+        .Act { id, deed } => { let _ = chill.Items.act(id, deed, chill.now()?)? }
         .RemindAt(minute) => chill.Items.save_settings(chill.Settings { remind_at: minute })?
     }
 }
@@ -76,16 +71,17 @@ priv fn obey(ask: Ask) needs { chill.Auth, chill.Items, std.sys.Clock } fails { 
 priv fn look(mut seen: Option<Seen>) -> Option<News>
     needs { chill.Auth, chill.Items, chill.Notices, std.sys.Clock }
     fails { chill.Problem } {
-    let account = chill.Auth.account()?
+    let user = chill.Auth.user()?
     let now = chill.now()?
-    if account is .None {
-        let is_new = !(seen is .Some(last) && last.account is .None)
-        seen = .Some(Seen { version: 0, account: .None, now })
+    if user is .None {
+        let is_new = !(seen is .Some(last) && last.user is .None)
+        seen = .Some(Seen { version: 0, user: .None, now })
         chill.Notices.keep_only([])
-        return if is_new { .Some(News { account, active: [], archive: [], settings: chill.Settings {}, now }) } else { .None }
+        return if is_new { .Some(News { user, active: [], archive: [], settings: chill.Settings {}, now }) } else { .None }
     }
-    if seen == .Some(Seen { version: chill.Items.version()?, account: account.clone(), now }) { return .None }
+    if seen == .Some(Seen { version: chill.Items.version()?, user: user.clone(), now }) { return .None }
     chill.remind(now)?
-    seen = .Some(Seen { version: chill.Items.version()?, account: account.clone(), now })
-    .Some(News { account, active: chill.Items.active()?, archive: chill.Items.archive()?, settings: chill.Items.settings()?, now })
+    let chill.Current { version, active, settings } = chill.Items.current()?
+    seen = .Some(Seen { version, user: user.clone(), now })
+    .Some(News { user, active, archive: chill.Items.archive()?, settings, now })
 }

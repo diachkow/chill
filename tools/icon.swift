@@ -1,6 +1,10 @@
-// Draws the app's icon in every size macOS wants: 🧊 on a pale rounded square.
+// Draws the app's icon in every size macOS wants: three cards on a soft square. The app draws the same in `emblem`.
 // Usage: icon <folder.iconset>
 import AppKit
+
+func color(_ hex: Int) -> NSColor {
+  NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+}
 
 let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 for points in [16, 32, 128, 256, 512] {
@@ -13,12 +17,15 @@ for points in [16, 32, 128, 256, 512] {
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
     // Apple's grid: the square takes 824 of 1024, with corners of 185.
     let square = NSRect(x: 0, y: 0, width: side, height: side).insetBy(dx: side * 100 / 1024, dy: side * 100 / 1024)
-    let shape = NSBezierPath(roundedRect: square, xRadius: side * 185 / 1024, yRadius: side * 185 / 1024)
-    NSGradient(starting: NSColor(srgbRed: 0.98, green: 0.99, blue: 1, alpha: 1), ending: NSColor(srgbRed: 0.84, green: 0.91, blue: 0.95, alpha: 1))!
-      .draw(in: shape, angle: -90)
-    let cube = NSAttributedString(string: "🧊", attributes: [.font: NSFont.systemFont(ofSize: side * 0.5)])
-    let size = cube.size()
-    cube.draw(at: NSPoint(x: (side - size.width) / 2, y: (side - size.height) / 2))
+    color(0xd9dbde).set()
+    NSBezierPath(roundedRect: square, xRadius: side * 185 / 1024, yRadius: side * 185 / 1024).fill()
+    // The cards on a square of 64, from the back to the front, counted from the top.
+    let one = square.width / 64
+    for (top, high, hex) in [(11.0, 24.0, 0xffffff), (18.5, 24.0, 0x8fb9e8), (26.0, 28.0, 0x1a5bab)] {
+      color(hex).set()
+      let card = NSRect(x: square.minX + 11 * one, y: square.maxY - (top + high) * one, width: 42 * one, height: high * one)
+      NSBezierPath(roundedRect: card, xRadius: 6 * one, yRadius: 6 * one).fill()
+    }
     let name = "icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"
     try image.representation(using: .png, properties: [:])!.write(to: folder.appendingPathComponent(name))
   }

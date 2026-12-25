@@ -113,6 +113,20 @@ int32_t chill_mac_start(void) {
     return g_pipe[0];
 }
 
+// A card with the edges of two others behind it. macOS gives it the colour of the menu bar.
+static NSImage *stack_icon(void) {
+    NSImage *image = [NSImage imageWithSize:NSMakeSize(18, 18) flipped:YES drawingHandler:^BOOL(NSRect all) {
+        (void)all;
+        [NSColor.blackColor set];
+        [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(4.5, 2.25, 9, 1.5) xRadius:0.75 yRadius:0.75] fill];
+        [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(3.25, 5, 11.5, 1.5) xRadius:0.75 yRadius:0.75] fill];
+        [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(2, 7.75, 14, 8) xRadius:2.25 yRadius:2.25] fill];
+        return YES;
+    }];
+    image.template = YES;
+    return image;
+}
+
 // Call once the app runs: AppKit and pkg/ui put their own handlers and menu in place while it starts. For pkg/ui, quitting
 // only closes the windows, and it would keep macOS from shutting down.
 void chill_mac_show_icon(void) {
@@ -123,7 +137,7 @@ void chill_mac_show_icon(void) {
     quit.target = g_watcher;
     quit.action = @selector(quit:);
     g_icon = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
-    g_icon.button.title = @"🧊";
+    g_icon.button.image = stack_icon();
     g_icon.button.accessibilityLabel = @"chill";
     g_icon.button.target = g_watcher;
     g_icon.button.action = @selector(pressed:);
@@ -163,7 +177,7 @@ void chill_mac_dress(const uint8_t *title, size_t length) {
     for (NSWindow *window in NSApp.windows) {
         if (![window.title isEqual:wanted]) continue;
         CALayer *layer = window.contentView.layer;
-        layer.cornerRadius = 12;
+        layer.cornerRadius = 14;
         layer.cornerCurve = kCACornerCurveContinuous;
         layer.masksToBounds = YES;
         window.animationBehavior = NSWindowAnimationBehaviorUtilityWindow;

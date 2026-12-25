@@ -1,68 +1,53 @@
-/// The panel under the icon in the menu bar: a way to write something down, and the few items that matter now.
+/// The panel under the icon in the menu bar: the one thing that matters most, and the commands.
 namespace chill_desktop
 
 const PANEL_TITLE: str = "chill panel"
-const PANEL_WIDTH: f32 = 360.0
-const PANEL_ITEMS: u64 = 3
-const PANEL_ITEM: f32 = 36.0
-const COMMAND: f32 = 30.0
-
-priv fn shown(s: State) -> Vec<chill.Item> { s.groups().first(PANEL_ITEMS) }
+const PANEL_WIDTH: f32 = 340.0
+const PANEL_EDGE: f32 = 14.0
+const PANEL_WORDS: f32 = 22.0
+const PANEL_CARD: f32 = 128.0
+const COMMAND: f32 = 29.0
 
 priv fn panel_height(s: State) -> f32 {
-    let items = shown(s).len().to_f32()
-    let list = if items > 0.0 { items * PANEL_ITEM + 22.0 } else { 10.0 }
-    FIELD + list + 3.0 * COMMAND + 12.0
+    let card = if s.first() is .Some(_) { PANEL_EDGE + PANEL_CARD } else { 0.0 }
+    let commands: f32 = if s.is_in() { 4.0 } else { 2.0 }
+    card + 10.0 + commands * COMMAND + 10.0
 }
 
 pub fn draw_panel(s: State, mut v: ui.View<Msg>) {
     let p = Palette.of(s.looks)
     v.col("root", ui.Box { style: v.style(ui.Style { bg: .Some(p.ground) }), w: .Fill, h: .Fill }) { mut v =>
-        if s.is_logged_in() {
-            field(s, p, Field { key: "new", label: "Write something down", keys: "⌘N", wide: PANEL_WIDTH }, .New, mut v)
-        } else {
-            field(s, p, Field { key: "google", label: "Continue with Google", keys: "", wide: PANEL_WIDTH }, .Login, mut v)
+        if s.first() is .Some(item) {
+            v.col("card", ui.Box { pad: sides(0.0, PANEL_EDGE, 0.0, 0.0) }) { mut v =>
+                let paper = if is_due(item, s.today()) { p.due(0) } else { p.waits(0) }
+                let room = Room { edge: PANEL_EDGE, words: PANEL_WORDS, wide: PANEL_WIDTH - 2.0 * PANEL_EDGE, high: PANEL_CARD }
+                front_card(s, item, paper, room, .Panel, mut v)
+            }
         }
-        let items = shown(s)
-        v.col("items", ui.Box { pad: ui.Insets.xy(0.0, if items.is_empty() { 5.0 } else { 11.0 }) }) { mut v =>
-            for item in items { panel_item(s, p, item, mut v) }
-        }
-        command(s, p, Command { words: LOGO, said: "Open chill", keys: "⌘O" }, .OpenMain(.List), mut v)
-        command(s, p, Command { words: "Settings", said: "Settings", keys: "⌘," }, .OpenMain(.Settings), mut v)
-        command(s, p, Command { words: "Quit", said: "Quit", keys: "⌘Q" }, .Quit, mut v)
+        v.rect("gap", ui.Box { h: .Fixed { pt: 10.0 } })
+        if s.is_in() { command(s, p, "New", "⌘N", true, .New, mut v) }
+        command(s, p, "Open app", "⌘O", false, .OpenMain(.Stack), mut v)
+        if s.is_in() { command(s, p, "Settings", "⌘,", false, .OpenMain(.Settings), mut v) }
+        command(s, p, "Quit", "⌘Q", false, .Quit, mut v)
     }
     let held = ui.Mods { cmd: true }
     v.key(.Escape, ui.Mods {}, .Close(.Panel))
     v.key(.Char { ch: 'n' }, held, .New)
-    v.key(.Char { ch: 'o' }, held, .OpenMain(.List))
+    v.key(.Char { ch: 'o' }, held, .OpenMain(.Stack))
     v.key(.Char { ch: ',' }, held, .OpenMain(.Settings))
     v.key(.Char { ch: 'q' }, held, .Quit)
 }
 
-priv fn panel_item(s: State, p: Palette, item: chill.Item, mut v: ui.View<Msg>) {
-    let when = panel_when(item, s.today())
-    let cold: Cold = if item.remind is .Some(_) { .Now } else { .Undated }
-    row(s, p, item, cold, 3.0, "${item.text} $when", PANEL_WIDTH, mut v) { mut v => line(p, item, when, false, PANEL_WIDTH, mut v) }
-}
-
-/// Everything with a date here is due, so today needs no word, only its time.
-priv fn panel_when(item: chill.Item, today: std.time.Date) -> str {
-    let .Some(remind) = item.remind else { return "" }
-    if remind.due != today { return chill.sentence(chill.day_wording(remind.due, today)) }
-    if remind.at is .Some(at) { at.text() } else { "" }
-}
-
-/// `said` is for whoever can't see the `words`.
-priv struct Command { words: str, said: str, keys: str }
-
-priv fn command(s: State, p: Palette, c: Command, move msg: Msg, mut v: ui.View<Msg>) {
-    let style = v.style(ui.Style { hover_bg: .Some(p.hover), pressed_bg: .Some(p.hover) })
-    v.row(c.said, ui.Box { style, h: .Fixed { pt: COMMAND }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
+priv fn command(s: State, p: Palette, words: str, keys: str, is_first: bool, move msg: Msg, mut v: ui.View<Msg>) {
+    v.row(words, ui.Box { h: .Fixed { pt: COMMAND }, align: .Center, pad: ui.Insets.xy(PANEL_EDGE + PANEL_WORDS, 0.0) }) { mut v =>
         v.on_click(move msg)
-        v.describe(0, c.said)
-        ring(s, p, v.scope_id(), PANEL_WIDTH, COMMAND, 0.0, -2.0, mut v)
-        text(mut v, "words", c.words, CHOICE, PLAIN, p.ink)
+        v.describe(0, words)
+        let id = v.scope_id()
+        let at = ui.Rect.new(PANEL_EDGE, 0.0, PANEL_WIDTH - 2.0 * PANEL_EDGE, COMMAND)
+        if v.is_hovered(id) { paint(mut v, at, p.ground.mix_srgb(p.ink, 0.09), 7.0) }
+        if s.ring == id { ring_at(at, p.ink, mut v) }
+        text(mut v, "words", words, TEXT, if is_first { BOLD } else { PLAIN }, p.ink)
         v.space()
-        text(mut v, "keys", c.keys, SMALL, PLAIN, p.quiet)
+        text(mut v, "keys", keys, TEXT, if is_first { BOLD } else { PLAIN }, if is_first { p.ink } else { p.quiet })
     }
 }

@@ -24,6 +24,9 @@ pub struct Remind {
     /// None for the time in the settings.
     pub at: Option<Minute> = .None
     pub repeat: Option<Repeat> = .None
+    /// The day on the schedule that it was put off from, which the next one counts from. Without it, putting off "every second
+    /// Sunday" by a day would move it to other weeks for good.
+    pub planned: Option<std.time.Date> = .None
 }
 
 /// What you write: a new item, or what an old one should become.
@@ -73,12 +76,18 @@ priv fn compare(a: Item, b: Item, settings: Settings) -> Ordering {
     a.id.cmp(b.id)
 }
 
-/// The few items worth a look right now: what is due, then the newest without a date.
-pub fn Groups.first(g: Groups, count: u64) -> Vec<Item> {
-    let shown: Vec<Item> = []
-    for item in g.now { if shown.len() < count { shown.push(item.clone()) } }
-    for item in g.undated { if shown.len() < count { shown.push(item.clone()) } }
-    shown
+/// The one order there is: what matters most first.
+pub fn Groups.in_order(g: Groups) -> Vec<Item> {
+    let all: Vec<Item> = []
+    for item in g.now { all.push(item.clone()) }
+    for item in g.later { all.push(item.clone()) }
+    for item in g.undated { all.push(item.clone()) }
+    all
+}
+
+/// The first day it is for.
+pub fn Remind.first(r: Remind) -> std.time.Date {
+    if r.repeat is .Some(repeat) && r.planned is .None { repeat.first(r.due) } else { r.due }
 }
 
 pub fn Remind.time(r: Remind, settings: Settings) -> Minute { r.at ?? settings.remind_at }
@@ -104,7 +113,7 @@ priv fn take(mut item: Item, draft: Draft, now: Moment, settings: Settings) {
 priv fn finish(mut item: Item, today: std.time.Date) {
     if item.archived { return }
     if item.remind is .Some(remind) && remind.repeat is .Some(repeat) {
-        let due = repeat.next(remind.due, today)
+        let due = repeat.next(remind.planned ?? remind.due, today)
         item.remind = .Some(Remind { due, at: remind.at, repeat: .Some(repeat.clone()) })
         item.reminded = .None
     } else {
@@ -112,7 +121,20 @@ priv fn finish(mut item: Item, today: std.time.Date) {
     }
 }
 
-/// The draft as it can be saved: trimmed, and with a date that is on its own schedule.
+/// Only this once: the time and the schedule stay.
+priv fn put_off(mut item: Item, today: std.time.Date) {
+    if item.archived { return }
+    let put = Remind { due: std.time.add_days(today, 1) }
+    if item.remind is .Some(remind) {
+        put.at = remind.at
+        put.repeat = remind.repeat.clone()
+        if remind.repeat is .Some(_) { put.planned = .Some(remind.planned ?? remind.due) }
+    }
+    item.remind = .Some(put)
+    item.reminded = .None
+}
+
+/// The draft as it can be saved: trimmed, and with a date that is on its own schedule, unless it was put off.
 priv fn ready(d: Draft) -> Draft fails { Problem } {
     let text = d.text.trim()
     if text.is_empty() { fail Problem { kind: .Empty } }
@@ -120,6 +142,5 @@ priv fn ready(d: Draft) -> Draft fails { Problem } {
     for _ in text.chars() { count += 1 }
     if count > MAX_TEXT { fail Problem { kind: .TooLong } }
     let .Some(remind) = d.remind else { return Draft { text } }
-    let due = if remind.repeat is .Some(repeat) { repeat.first(remind.due) } else { remind.due }
-    Draft { text, remind: .Some(Remind { due, at: remind.at, repeat: remind.repeat.clone() }) }
+    Draft { text, remind: .Some(Remind { due: remind.first(), at: remind.at, repeat: remind.repeat.clone(), planned: remind.planned }) }
 }

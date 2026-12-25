@@ -27,7 +27,7 @@ pub fn Command.wants_json(c: Command) -> bool {
     match c {
         .Login { json } | .Logout { json } | .List { json } | .Remind { json } => json
         .Add { json, .. } | .Edit { json, .. } | .Settings { json, .. } | .Archive { json, .. } => json
-        .Done { json, .. } | .Restore { json, .. } | .Delete { json, .. } => json
+        .Done { json, .. } | .Tomorrow { json, .. } | .Restore { json, .. } | .Delete { json, .. } => json
     }
 }
 
@@ -36,15 +36,15 @@ priv fn obey(command: Command, json: bool)
     fails { chill.Problem, std.Malformed, std.sys.IoError } {
     match command {
         .Login { .. } => {
-            print_account(chill.Auth.login()?, json)?
+            print_user(chill.Auth.enter()?, json)?
             return
         }
         .Logout { .. } => {
-            chill.Auth.logout()?
+            chill.Auth.leave()?
             if json { print("{}")? }
             return
         }
-        _ => if chill.Auth.account()? is .None { fail chill.Problem { kind: .LoggedOut } }
+        _ => if chill.Auth.user()? is .None { fail chill.Problem { kind: .LoggedOut } }
     }
     let now = chill.now()?
     match command {
@@ -60,30 +60,31 @@ priv fn obey(command: Command, json: bool)
                 text: if text is .Some(given) { read_text(given)? } else { was.text.clone() }
                 remind: if no_reminder { .None } else { when.over(was.remind, now.day) }
             }
-            print_item(chill.Items.change(id, draft, now)?, now, json)?
+            print_item(chill.Items.act(id, .Change(draft), now)?, now, json)?
         }
-        .Done { id, .. } => print_item(chill.Items.finish(id, now.day)?, now, json)?
+        .Done { id, .. } => print_item(chill.Items.act(id, .Finish, now)?, now, json)?
+        .Tomorrow { id, .. } => print_item(chill.Items.act(id, .PutOff, now)?, now, json)?
         .Archive { id, .. } => if id is .Some(one) {
-            print_item(chill.Items.put_away(one)?, now, json)?
+            print_item(chill.Items.act(one, .PutAway, now)?, now, json)?
         } else {
             print_items(chill.Items.archive()?, now, json)?
         }
-        .Restore { id, .. } => print_item(chill.Items.restore(id)?, now, json)?
+        .Restore { id, .. } => print_item(chill.Items.act(id, .Restore, now)?, now, json)?
         .Delete { id, .. } => {
-            chill.Items.delete(id)?
+            let _ = chill.Items.act(id, .Delete, now)?
             if json { print("{}")? }
         }
         .Remind { .. } => provide { Printed(json, now) } { chill.remind(now)? }
         .Settings { remind_at, .. } => {
             if remind_at is .Some(time) { chill.Items.save_settings(chill.Settings { remind_at: time.minute })? }
-            print_settings(chill.Items.settings()?, json)?
+            print_settings(chill.Items.current()?.settings, json)?
         }
     }
 }
 
 /// One of the active or archived items.
 priv fn find(id: u64) -> chill.Item needs { chill.Items } fails { chill.Problem } {
-    for item in chill.Items.active()? { if item.id == id { return item.clone() } }
+    for item in chill.Items.current()?.active { if item.id == id { return item.clone() } }
     for item in chill.Items.archive()? { if item.id == id { return item.clone() } }
     fail chill.Problem { kind: .NoSuchItem }
 }
@@ -99,6 +100,8 @@ priv fn read_text(given: str) -> str needs { std.sys.Stdio } fails { std.Malform
 priv fn When.over(when: When, was: Option<chill.Remind>, today: std.time.Date) -> Option<chill.Remind> {
     if when.on is .None && when.at is .None && when.every is .None { return was.clone() }
     let remind = if was is .Some(old) { old.clone() } else { chill.Remind { due: today } }
+    // A new date or a new schedule: what it was put off from no longer counts.
+    if when.on is .Some(_) || when.every is .Some(_) { remind.planned = .None }
     if when.on is .Some(day) { remind.due = day.date }
     if when.at is .Some(time) { remind.at = .Some(time.minute) }
     if when.every is .Some(rhythm) { remind.repeat = rhythm.repeat.clone() }

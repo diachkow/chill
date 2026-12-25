@@ -90,6 +90,7 @@ priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<Ask>, answers: std.
         }
         for ask in std.mem.take(mut s.asks) { let _ = asks.try_send(ask.clone()) }
         move_keyboard(mut s, mut r)
+        show_nearest(mut s, mut r)
     }
     r.close()
     0
@@ -103,8 +104,10 @@ priv fn move_keyboard(mut s: State, mut r: ui.app.Runner<Place, Msg>) needs { ch
         let has = slot.session.scene.focused()
         let ring = if slot.session.scene.focus_visible() { has } else { ui.Id.none() }
         r.restore_slot(at, move slot)
-        if !ring.is_none() && ring != s.ring {
+        // No window clears the ring of another.
+        if ring != s.ring && (!ring.is_none() || s.ring_in == place) {
             s.ring = ring
+            s.ring_in = place
             r.invalidate(place)
         }
         if s.wish is .Some(wish) && wish.place == place {
@@ -122,6 +125,18 @@ priv fn move_keyboard(mut s: State, mut r: ui.app.Runner<Place, Msg>) needs { ch
     }
 }
 
+/// Scrolls a stack that was just spread to its lower end. pkg/ui has no command for that.
+priv fn show_nearest(mut s: State, mut r: ui.app.Runner<Place, Msg>) needs { ui.WindowHost } {
+    if !s.is_new_spread { return }
+    s.is_new_spread = false
+    let .Some(at) = r.find_slot(.Main) else { return }
+    let .Some(slot) = r.take_slot(at) else { return }
+    // Far beyond it: the next layout brings it back to the end.
+    let _ = slot.session.scene.eph.scroll_by(behind_id(), 1_000_000.0, 1_000_000.0, slot.session.scene.now_ns)
+    r.restore_slot(at, move slot)
+    r.invalidate(.Main)
+}
+
 priv fn theme(s: State) -> ui.tokens.Theme { if s.looks.dark { .Dark } else { .Light } }
 
 priv fn motion(s: State) -> ui.MotionPref { if s.looks.less_motion { .Reduced } else { .Full } }
@@ -129,7 +144,7 @@ priv fn motion(s: State) -> ui.MotionPref { if s.looks.less_motion { .Reduced } 
 priv fn main_window(s: State) -> ui.app.WindowSpec {
     ui.app.WindowSpec {
         kind: .Standard {
-            initial_size: ui.app.Size.new(440.0, 680.0), min: .Some(ui.app.Size.new(360.0, 400.0)), toolbar: .Unified, close: .Ask
+            initial_size: ui.app.Size.new(420.0, 660.0), min: .Some(ui.app.Size.new(400.0, 420.0)), toolbar: .Unified, close: .Ask
             visible: s.main_open
         }
         theme: theme(s)
@@ -145,7 +160,7 @@ priv fn quick_window(s: State) -> ui.app.WindowSpec {
             size: ui.app.Size.new(QUICK_WIDTH, height), origin: .Some(ui.app.Point.new(s.quick_at.x, s.quick_at.top - height))
             close: .Ask, visible: s.quick_open
         }
-        theme: theme(s)
+        theme: .Dark
         motion: motion(s)
         capacity: 512
     }
@@ -166,7 +181,8 @@ priv fn panel_window(s: State) -> ui.app.WindowSpec {
 priv fn fonts() -> ui.app.FontSet {
     let set = ui.app.FontSet.new()
     set.add(PLAIN, ".AppleSystemUIFont", 0)
+    set.add(MEDIUM, ".AppleSystemUIFont", 1)
     set.add(STRONG, ".AppleSystemUIFont", 2)
-    set.add(SERIF, ".AppleSystemUIFontSerif", 0)
+    set.add(BOLD, ".AppleSystemUIFont", 3)
     set
 }

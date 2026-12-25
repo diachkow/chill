@@ -5,7 +5,6 @@ app=$PWD/build/bundle/chill.app
 icon=build/bundle/chill.iconset
 rm -rf build/bundle
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icon"
-# Drawn from the system's own emoji, so that Apple's picture isn't in the repository.
 swift tools/icon.swift "$icon"
 iconutil --convert icns "$icon" --output "$app/Contents/Resources/chill.icns"
 blood build chill_desktop.main -o "$app/Contents/MacOS/chill-desktop" >&2

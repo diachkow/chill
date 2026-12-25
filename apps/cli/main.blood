@@ -7,7 +7,7 @@ pub fn main() -> u8 {
         try {
             let folder = chill.local.folder()?
             provide {
-                chill.local.PretendGoogle(folder)
+                chill.local.NoAccount(folder)
                 chill.sqlite.Sqlite(chill.local.items_file(folder))
                 chill.Items.Local
             } { run(command) }

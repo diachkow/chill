@@ -9,7 +9,7 @@ pub fn main() -> u8 {
             provide { chill.local.MovedClock(ahead) } {
                 let command = cli.parse<chill_cli.Command>(std.os.args()) catch { usage => return cli.report(move usage) }
                 provide {
-                    chill.local.PretendGoogle(folder)
+                    chill.local.NoAccount(folder)
                     chill.sqlite.Sqlite(chill.local.items_file(folder))
                     chill.Items.Local
                 } { chill_cli.run(command) }

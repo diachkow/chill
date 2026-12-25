@@ -6,7 +6,13 @@ pub enum Place { Main, Quick, Panel }
 
 /// What the main window shows.
 @derive(Copy, Eq)
-pub enum Page { List, Archive, Settings }
+pub enum Page { Stack, Archive, Settings }
+
+/// Which items are in the stack.
+@derive(Copy, Eq)
+pub enum Filter { All, Today, Later, AnyTime }
+
+pub const FILTERS: [(Filter, str); 4] = [(.All, "All"), (.Today, "Today"), (.Later, "Later"), (.AnyTime, "Any time")]
 
 pub struct State {
     /// None until the first answer.
@@ -15,7 +21,14 @@ pub struct State {
     pub problem: str = ""
     priv started: chill.Moment
     pub looks: chill.mac.Looks
-    pub page: Page = .List
+    pub page: Page = .Stack
+    pub filter: Filter = .All
+    /// The item you pressed, which stands in front until you are done with it.
+    priv raised: Option<u64> = .None
+    /// Whether the whole stack is there to scroll, however long it is.
+    pub is_spread: bool = false
+    /// Whether it still has to scroll to its lower end, where the nearest cards are.
+    pub is_new_spread: bool = false
     pub main_open: bool
     /// The quick window writes a new item, or changes `old` if there is one. A text you haven't saved stays in either.
     pub quick_open: bool = false
@@ -35,15 +48,14 @@ pub struct State {
     /// The time in the settings, as typed.
     pub remind_at: ui.TextField = ui.TextField {}
     pub opens_at_login: bool
-    /// The items whose cubes are melting. Until they are gone, `next` waits.
-    priv melting: Vec<u64> = []
-    priv next: Option<News> = .None
     /// What the worker still has to be asked.
     pub asks: Vec<Ask> = []
     /// Where the keyboard is on its way to.
     pub wish: Option<Wish> = .None
     /// What the keyboard acts on, if it is worth a ring.
     pub ring: ui.Id = ui.Id.none()
+    /// The window it is in.
+    pub ring_in: Place = .Main
 }
 
 /// `held` once the keyboard was there, since pkg/ui may still take it to an older wish in the next frame.
@@ -62,20 +74,28 @@ pub enum Msg {
     Refocus(ui.Id)
     OpenMain(Page)
     Quit
-    Login
-    Logout
+    /// Leaves the archive or the settings.
+    Back
+    Show(Filter)
+    /// To the front.
+    Raise(u64)
+    /// Shows the cards that have no room.
+    Spread
+    Enter
+    Leave
     New
     Open(u64)
     Edit(Edit)
     Save
     PutAway
     Finish(u64)
-    Melted(u64)
-    Restore(u64)
-    /// Asks first.
+    PutOff(u64)
+    Act { id: u64, deed: chill.Deed }
+    /// Asks first, or no longer.
     Delete(u64)
-    ReallyDelete(u64)
     RemindAt(ui.FieldChange)
+    /// By so many minutes.
+    StepTime(i64)
     AtLogin(bool)
 }
 
@@ -85,9 +105,8 @@ pub fn State.new(looks: chill.mac.Looks, now: chill.Moment) -> State needs { chi
     State { looks, main_open: !opens_at_login, fresh: Editor.blank(now.day), started: now, opens_at_login, asks: [.Look] }
 }
 
-pub fn State.account(s: State) -> Option<chill.Account> { if s.news is .Some(news) { news.account.clone() } else { .None } }
-
-pub fn State.is_logged_in(s: State) -> bool { s.account() is .Some(_) }
+/// Whether somebody uses it, with an account or without.
+pub fn State.is_in(s: State) -> bool { s.news is .Some(news) && news.user is .Some(_) }
 
 pub fn State.settings(s: State) -> chill.Settings { if s.news is .Some(news) { news.settings } else { chill.Settings {} } }
 
@@ -104,15 +123,28 @@ pub fn State.groups(s: State) -> chill.Groups {
 /// What the quick window is about.
 pub fn State.editor(s: State) -> Editor { if s.old is .Some(old) { old.clone() } else { s.fresh.clone() } }
 
-/// Shows the news that waited for a cube.
-priv fn catch_up(mut s: State) {
-    if s.next is .Some(_) { s.news = std.mem.replace(mut s.next, .None) }
+/// What the filter lets through, the front one first.
+pub fn State.stack(s: State) -> Vec<chill.Item> {
+    let groups = s.groups()
+    let items = match s.filter {
+        .All => groups.in_order()
+        .Today => groups.now.clone()
+        .Later => groups.later.clone()
+        .AnyTime => groups.undated.clone()
+    }
+    let front = [item.clone() for item in items if s.raised == .Some(item.id)]
+    if front.is_empty() { return items }
+    for item in items { if s.raised != .Some(item.id) { front.push(item.clone()) } }
+    front
 }
 
-pub fn State.is_melting(s: State, id: u64) -> bool { s.melting.contains(id) }
+pub fn State.front(s: State) -> Option<chill.Item> { first_of(s.stack()) }
 
-/// How long a cube takes to melt, in milliseconds.
-const MELT_MS: i64 = 420
+/// What matters most of all, whatever the window shows.
+pub fn State.first(s: State) -> Option<chill.Item> { first_of(s.groups().in_order()) }
+
+priv fn first_of(items: Vec<chill.Item>) -> Option<chill.Item> { if items.is_empty() { .None } else { .Some(items[0].clone()) } }
+
 /// How long to wait for a control that isn't drawn yet, in nanoseconds.
 const PATIENCE: u64 = 1_000_000_000
 /// The longest a click takes, in nanoseconds.
@@ -134,11 +166,30 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
         .Refocus(id) => cmds.focus(id)
         .OpenMain(page) => open_main(mut s, page)
         .Quit => cmds.quit()
-        .Login => s.asks.push(.Login)
-        .Logout => {
-            s.asks.push(.Logout)
-            s.page = .List
-            // What you were writing is not for whoever logs in next.
+        .Back => {
+            s.page = .Stack
+            s.is_spread = false
+            s.deleting = .None
+        }
+        .Show(filter) => {
+            s.page = .Stack
+            s.filter = filter
+            s.is_spread = false
+            s.raised = .None
+        }
+        .Raise(id) => {
+            s.raised = .Some(id)
+            s.is_spread = false
+        }
+        .Spread => {
+            s.is_spread = true
+            s.is_new_spread = true
+        }
+        .Enter => s.asks.push(.Enter)
+        .Leave => {
+            s.asks.push(.Leave)
+            s.page = .Stack
+            // What you were writing is not for whoever comes next.
             s.old = .None
             s.fresh = Editor.blank(s.today())
             close(mut s, .Quick)
@@ -151,32 +202,22 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
         .Edit(edit) => change(mut s, edit)
         .Save => save(mut s)
         .PutAway => if s.old is .Some(old) && old.id is .Some(id) {
-            s.asks.push(.PutAway(id))
+            s.asks.push(.Act { id, deed: .PutAway })
             s.old = .None
             close(mut s, .Quick)
         }
-        .Finish(id) => if !s.melting.contains(id) {
-            // Saved at once. Only what you see takes its time.
-            s.asks.push(.Finish(id))
-            if s.looks.less_motion { return }
-            s.melting.push(id)
-            cmds.after(std.time.millis(MELT_MS), .Melted(id))
-        }
-        .Melted(id) => {
-            s.melting.retain { each => each != id }
-            if s.melting.is_empty() { catch_up(mut s) }
-        }
-        .Restore(id) => s.asks.push(.Restore(id))
+        .Finish(id) => act(mut s, id, .Finish)
+        .PutOff(id) => act(mut s, id, .PutOff)
+        .Act { id, deed } => act(mut s, id, move deed)
         .Delete(id) => s.deleting = if s.deleting == .Some(id) { .None } else { .Some(id) }
-        .ReallyDelete(id) => {
-            s.deleting = .None
-            s.asks.push(.Delete(id))
-        }
         .RemindAt(change) => {
             let _ = s.remind_at.apply_change(change)
-            if chill.Minute.parse(s.remind_at.value.trim()) is .Some(minute) && minute != s.settings().remind_at {
-                s.asks.push(.RemindAt(minute))
-            }
+            save_time(mut s)
+        }
+        .StepTime(by) => {
+            let shown = chill.Minute.parse(s.remind_at.value.trim()) ?? s.settings().remind_at
+            if chill.Minute.check(((shown.to_i64() + by + 1440) % 1440).to_u16()) is .Some(minute) { s.remind_at.set(minute.text()) }
+            save_time(mut s)
         }
         .AtLogin(on) => {
             chill.mac.AtLogin.set(on)
@@ -184,6 +225,18 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
             s.opens_at_login = chill.mac.AtLogin.is_on()
         }
     }
+}
+
+/// The front goes back to what matters most.
+priv fn act(mut s: State, id: u64, move deed: chill.Deed) {
+    if s.raised == .Some(id) { s.raised = .None }
+    if deed is .Delete { s.deleting = .None }
+    s.asks.push(.Act { id, deed })
+}
+
+/// Once what is typed is a time.
+priv fn save_time(mut s: State) {
+    if chill.Minute.parse(s.remind_at.value.trim()) is .Some(minute) && minute != s.settings().remind_at { s.asks.push(.RemindAt(minute)) }
 }
 
 priv fn receive(mut s: State, move answer: Answer) {
@@ -203,7 +256,7 @@ priv fn receive(mut s: State, move answer: Answer) {
     s.problem = if is_save { "" } else { problem }
     if news is .Some(latest) {
         if s.news is .None { s.remind_at.set(latest.settings.remind_at.text()) }
-        if s.melting.is_empty() { s.news = .Some(move latest) } else { s.next = .Some(move latest) }
+        s.news = .Some(move latest)
     }
 }
 
@@ -221,12 +274,12 @@ priv fn react(mut s: State, event: chill.mac.Event, mut cmds: ui.Cmds<Msg>) need
             open_quick(mut s)
         }
         .Open(id) => open_item(mut s, id)
-        .Done(id) => s.asks.push(.Finish(id))
+        .Done(id) => act(mut s, id, .Finish)
         .Away => {
             close(mut s, .Panel)
             close(mut s, .Quick)
         }
-        .Reopen => open_main(mut s, .List)
+        .Reopen => open_main(mut s, .Stack)
         .Quit => cmds.quit()
     }
 }
@@ -248,12 +301,7 @@ priv fn close(mut s: State, place: Place) {
             s.deleting = .None
         }
         .Quick => s.quick_open = false
-        .Panel => {
-            s.panel_open = false
-            // Its window can't tell any more that they have melted.
-            s.melting.clear()
-            catch_up(mut s)
-        }
+        .Panel => s.panel_open = false
     }
 }
 
@@ -265,11 +313,11 @@ priv fn open_main(mut s: State, page: Page) {
     s.remind_at.set(s.settings().remind_at.text())
 }
 
-/// Writing needs an account, so without one this leads to the login.
+/// Before you came in, this leads there.
 priv fn open_quick(mut s: State) needs { chill.mac.Mac, std.sys.Clock } {
     close(mut s, .Panel)
-    if s.news is .Some(_) && !s.is_logged_in() {
-        open_main(mut s, .List)
+    if s.news is .Some(_) && !s.is_in() {
+        open_main(mut s, .Stack)
         return
     }
     if !s.quick_open {

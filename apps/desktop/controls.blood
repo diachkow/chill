@@ -1,21 +1,14 @@
-/// What the views share.
+/// What the views share: words, the ring of the keyboard, and the usual controls.
 namespace chill_desktop
 
-/// The symbol of the app, here, in the menu bar and in the Dock.
-const LOGO: str = "🧊"
-
-/// Everything in a window starts here, and ends as far from the other side.
-const MARGIN: f32 = 24.0
 /// What pkg/ui puts left and right of the words in a text field.
 const FIELD_MARGIN: f32 = 8.0
-/// The field of ice at the edge of a window.
-const FIELD: f32 = 54.0
-
-/// What the app says.
 const SMALL: f32 = 13.0
-const CHOICE: f32 = 15.0
+const TEXT: f32 = 15.0
 
 priv fn font(size: f32, face: u8) -> ui.Font { ui.Font.sized(size, face) }
+
+priv fn sides(left: f32, top: f32, right: f32, bottom: f32) -> ui.Insets { ui.Insets { left, top, right, bottom, specified: true } }
 
 priv fn text(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, color: ui.Color) {
     v.text(key, words, v.style(ui.Style { font: font(size, face), color: .Some(color) }))
@@ -23,11 +16,10 @@ priv fn text(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, col
 
 /// Words that may need several lines. pkg/ui counts them a little too low and cuts off the lower end of the last one. So an
 /// invisible copy decides the height, and the real one gets a few points more.
-priv fn paragraph(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, color: ui.Color) {
-    let used = font(size, face)
+priv fn paragraph(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, color: ui.Color, align: ui.TextAlign) {
+    let used = ui.Font.aligned(size, face, align)
     v.stack(key, ui.Box {}) { mut v =>
-        let below = ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 3.0, specified: true }
-        v.text("height", words, v.style(ui.Style { font: used, opacity: 0.0, pad: below }))
+        v.text("height", words, v.style(ui.Style { font: used, opacity: 0.0, pad: sides(0.0, 0.0, 0.0, size * 0.12) }))
         v.decorative()
         v.text_box("words", words, .Fill, .Fill, v.style(ui.Style { font: used, color: .Some(color) }))
     }
@@ -46,121 +38,103 @@ priv fn cut(mut v: ui.View<Msg>, words: str, size: f32, face: u8, room: f32) -> 
     "${kept.trim()}…"
 }
 
-/// The ring around what the keyboard acts on. Call it first in a container of that size. `outset` below 0 is inside.
-priv fn ring(s: State, p: Palette, id: ui.Id, w: f32, h: f32, radius: f32, outset: f32, mut v: ui.View<Msg>) {
-    if s.ring != id { return }
-    let at = ui.Rect.new(-outset, -outset, w + 2.0 * outset, h + 2.0 * outset)
-    let _ = v.paint_rect(ui.PaintRect { at, fill: ui.Color.clear(), radius, border_w: 2.0, border_color: p.accent })
+/// Paints on the container that is open, before anything is in it.
+priv fn paint(mut v: ui.View<Msg>, at: ui.Rect, fill: ui.Color, radius: f32, edge: Option<ui.Color> = .None) {
+    let border_w: f32 = if edge is .Some(_) { 1.0 } else { 0.0 }
+    let _ = v.paint_rect(ui.PaintRect { at, fill, radius, border_w, border_color: edge ?? ui.Color.clear() })
 }
 
-/// A choice or a command as a plain word. The chosen one is in full ink, over a bar of ice.
-priv struct Word { key: str, label: str, on: bool = false, ink: Option<ui.Color> = .None }
+/// The ring around what the keyboard acts on. Call it first in a container of that size. `outset` below 0 is inside.
+priv fn ring(s: State, id: ui.Id, color: ui.Color, w: f32, h: f32, radius: f32, outset: f32, mut v: ui.View<Msg>) {
+    if s.ring != id { return }
+    let at = ui.Rect.new(-outset, -outset, w + 2.0 * outset, h + 2.0 * outset)
+    let _ = v.paint_rect(ui.PaintRect { at, fill: ui.Color.clear(), radius, border_w: 2.5, border_color: color })
+}
 
-const WORD: f32 = 30.0
+/// A choice or a command as a plain word, as high as `high`. The chosen one is `ink`.
+priv struct Word {
+    key: str
+    label: str
+    on: bool = false
+    ink: ui.Color
+    quiet: ui.Color
+    size: f32 = TEXT
+    high: f32 = 30.0
+}
 
-priv fn word(s: State, p: Palette, w: Word, move msg: Msg, mut v: ui.View<Msg>) {
-    let wide = v.measure_text(w.label, font(CHOICE, PLAIN)) + 2.0
-    v.row(w.key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: WORD }, align: .Center }) { mut v =>
+priv fn word(s: State, w: Word, move msg: Msg, mut v: ui.View<Msg>) {
+    // As wide as when it is chosen, so that nothing moves.
+    let wide = v.measure_text(w.label, font(w.size, BOLD)) + 2.0
+    v.row(w.key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: w.high }, align: .Center }) { mut v =>
         v.on_click(move msg)
         v.describe(ui.SELECTABLE | (if w.on { ui.SELECTED } else { 0u8 }), w.label)
-        ring(s, p, v.scope_id(), wide, WORD, 4.0, 4.0, mut v)
-        if w.on {
-            let at = ui.Rect.new(0.0, WORD - 4.0, wide - 2.0, 3.0)
-            let _ = v.paint_rect(ui.PaintRect { at, fill: p.ice, radius: 0.0, border_w: 0.0, border_color: ui.Color.clear() })
-        }
-        let ink = w.ink ?? (if w.on { p.ink } else { p.quiet })
-        let style = ui.Style { font: font(CHOICE, PLAIN), color: .Some(ink), hover_color: .Some(p.ink), inherit_hover: true }
+        ring(s, v.scope_id(), w.ink, wide, w.high, 6.0, 4.0, mut v)
+        let color = if w.on { w.ink } else { w.quiet }
+        let style = ui.Style { font: font(w.size, if w.on { BOLD } else { PLAIN }), color: .Some(color), hover_color: .Some(w.ink), inherit_hover: true }
         v.text("label", w.label, v.style(style))
         v.decorative()
     }
 }
 
-/// The field of ice, from edge to edge: the one thing to do in a window. `keys` is how to do it without the mouse.
-priv struct Field { key: str, label: str, keys: str, wide: f32 }
-
-priv fn field(s: State, p: Palette, f: Field, move msg: Msg, mut v: ui.View<Msg>) {
-    let style = v.style(ui.Style { bg: .Some(p.field), hover_bg: .Some(p.field_hover), pressed_bg: .Some(p.field_hover) })
-    let box = ui.Box { style, h: .Fixed { pt: FIELD }, align: .Center, gap: 12.0, pad: ui.Insets.xy(MARGIN, 0.0) }
-    v.row(f.key, box) { mut v =>
-        v.on_click(move msg)
-        v.describe(0, f.label)
-        // Far enough inside for the round corners of the window.
-        ring(s, p, v.scope_id(), f.wide, FIELD, 8.0, -8.0, mut v)
-        let room = f.wide - 2.0 * MARGIN - v.measure_text(f.keys, font(CHOICE, PLAIN)) - 14.0
-        text(mut v, "label", cut(mut v, f.label, CHOICE, PLAIN, room), CHOICE, PLAIN, p.on_field)
-        v.space()
-        text(mut v, "keys", f.keys, CHOICE, PLAIN, p.on_field)
-    }
-}
-
 /// A button with one of Apple's symbols, called `label` for whoever can't see it.
-priv fn symbol(s: State, p: Palette, key: str, name: str, label: str, on: bool, move msg: Msg, mut v: ui.View<Msg>) {
-    v.row(key, ui.Box { w: .Fixed { pt: 30.0 }, h: .Fixed { pt: 30.0 }, align: .Center, justify: .Center }) { mut v =>
+priv struct Symbol { key: str, name: str, label: str, on: bool = false, ink: ui.Color, quiet: ui.Color }
+
+priv fn symbol(s: State, b: Symbol, move msg: Msg, mut v: ui.View<Msg>) {
+    v.row(b.key, ui.Box { w: .Fixed { pt: 30.0 }, h: .Fixed { pt: 30.0 }, align: .Center, justify: .Center }) { mut v =>
         v.on_click(move msg)
-        v.describe(ui.SELECTABLE | (if on { ui.SELECTED } else { 0u8 }), label)
-        ring(s, p, v.scope_id(), 30.0, 30.0, 4.0, 0.0, mut v)
-        let style = ui.Style { color: .Some(if on { p.accent } else { p.quiet }), hover_color: .Some(p.ink), inherit_hover: true }
-        v.icon_styled("icon", name, ui.Size { w: 16.0, h: 16.0 }, ui.IconSpec {}, v.style(style))
+        v.describe(ui.SELECTABLE | (if b.on { ui.SELECTED } else { 0u8 }), b.label)
+        ring(s, v.scope_id(), b.ink, 30.0, 30.0, 7.0, 0.0, mut v)
+        let style = ui.Style { color: .Some(if b.on { b.ink } else { b.quiet }), hover_color: .Some(b.ink), inherit_hover: true }
+        v.icon_styled("icon", b.name, ui.Size { w: 17.0, h: 17.0 }, ui.IconSpec {}, v.style(style))
         v.decorative()
     }
 }
 
-/// How soon an item is due, which is how solid its cube is.
-@derive(Copy, Eq)
-priv enum Cold { Now, Later, Undated }
+/// A button that looks like one. `wide` is 0 for as wide as its words.
+priv fn button(s: State, p: Palette, key: str, label: str, wide: f32, high: f32, move msg: Msg, mut v: ui.View<Msg>) {
+    let size: f32 = if high > 30.0 { 14.0 } else { 13.5 }
+    let w = if wide > 0.0 { wide } else { v.measure_text(label, font(size, MEDIUM)) + 26.0 }
+    let radius: f32 = if high > 30.0 { 9.0 } else { 7.0 }
+    let under = p.button.mix_srgb(p.ink, 0.07)
+    let look = v.style(ui.Style {
+        bg: .Some(p.button), hover_bg: .Some(under), pressed_bg: .Some(p.button.mix_srgb(p.ink, 0.16)), border_w: 1.0, border: .Some(p.edge)
+        radius, shadow_blur: 2.0, shadow_dy: 1.0, shadow_alpha: 0.1
+    })
+    v.row(key, ui.Box { style: look, w: .Fixed { pt: w }, h: .Fixed { pt: high }, align: .Center, justify: .Center }) { mut v =>
+        v.on_click(move msg)
+        v.describe(0, label)
+        ring(s, v.scope_id(), p.on, w, high, radius + 3.0, 3.0, mut v)
+        text(mut v, "label", label, size, MEDIUM, p.ink)
+        v.decorative()
+    }
+}
 
-/// The hit area of a cube, and the cube in the middle of it.
-const CUBE_BOX: f32 = 30.0
-const CUBE: f32 = 18.0
+/// On or off, as in the settings of the Mac.
+priv fn switch(s: State, p: Palette, key: str, label: str, on: bool, move msg: Msg, mut v: ui.View<Msg>) {
+    v.row(key, ui.Box { w: .Fixed { pt: 38.0 }, h: .Fixed { pt: 22.0 } }) { mut v =>
+        v.on_click(move msg)
+        v.describe(0, label)
+        v.describe_switch(on)
+        ring(s, v.scope_id(), p.on, 38.0, 22.0, 14.0, 3.0, mut v)
+        let moved = v.spring("on", if on { 1.0 } else { 0.0 }, ui.motion.REFLOW)
+        paint(mut v, ui.Rect.new(0.0, 0.0, 38.0, 22.0), p.off.mix_srgb(p.on, moved), 11.0)
+        paint(mut v, ui.Rect.new(2.0 + 16.0 * moved, 2.0, 18.0, 18.0), ui.Color.from_rgb(0xffffff, 1.0), 9.0)
+    }
+}
 
-/// The ice cube that finishes an item. It melts when you press it.
-priv fn cube(s: State, p: Palette, item: chill.Item, cold: Cold, mut v: ui.View<Msg>) {
-    v.row("done", ui.Box { w: .Fixed { pt: CUBE_BOX }, h: .Fixed { pt: CUBE_BOX } }) { mut v =>
-        v.on_click(.Finish(item.id))
-        v.describe(0, "Done: ${first_line(item)}")
-        ring(s, p, v.scope_id(), CUBE_BOX, CUBE_BOX, 7.0, 0.0, mut v)
-        let melted = v.spring("melt", if s.is_melting(item.id) { 1.0 } else { 0.0 }, ui.motion.REFLOW)
-        // It gets flatter and wider, and stays on the ground.
-        let wide = CUBE + 6.0 * melted
-        let high = CUBE - 14.0 * melted
-        let at = ui.Rect.new((CUBE_BOX - wide) / 2.0, (CUBE_BOX + CUBE) / 2.0 - high, wide, high)
-        match cold {
-            .Now => ice(at, p.ice, p.ice_shade, .Some(p.glint), mut v)
-            .Later => ice(at, p.thin_ice, p.thin_shade, .None, mut v)
-            .Undated => {
-                let radius = std.num.min(5.0, high / 2.0)
-                let _ = v.paint_rect(ui.PaintRect { at, fill: ui.Color.clear(), radius, border_w: 1.5, border_color: p.edge })
-            }
+/// The icon of the app: three cards on a soft square. The same as in `tools/icon.swift`.
+priv fn emblem(mut v: ui.View<Msg>, side: f32) {
+    let one = side / 64.0
+    v.row("emblem", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side } }) { mut v =>
+        paint(mut v, ui.Rect.new(0.0, 0.0, side, side), ui.Color.from_rgb(0xd9dbde, 1.0), 15.0 * one)
+        for (y, high, color) in [(11.0f32, 24.0f32, 0xffffffu32), (18.5, 24.0, 0x8fb9e8), (26.0, 28.0, 0x1a5bab)] {
+            paint(mut v, ui.Rect.new(11.0 * one, y * one, 42.0 * one, high * one), ui.Color.from_rgb(color, 1.0), 6.0 * one)
         }
     }
 }
 
-/// A block of ice, with its lower edge in the shade, and light on it if it is clear. Flat once it has melted.
-priv fn ice(at: ui.Rect, color: ui.Color, shade: ui.Color, light: Option<ui.Color>, mut v: ui.View<Msg>) {
-    let radius = std.num.min(at.h * 0.27, at.h / 2.0)
-    let lip = at.h * 0.17
-    let _ = v.paint_rect(ui.PaintRect { at, fill: shade, radius, border_w: 0.0, border_color: shade })
-    let top = ui.Rect.new(at.x, at.y, at.w, at.h - lip)
-    let _ = v.paint_rect(ui.PaintRect { at: top, fill: color, radius, border_w: 0.0, border_color: color })
-    if light is .Some(glint) && at.h > 12.0 {
-        let spot = ui.Rect.new(at.x + at.h * 0.2, at.y + at.h * 0.17, at.h * 0.26, at.h * 0.14)
-        let _ = v.paint_rect(ui.PaintRect { at: spot, fill: glint, radius: at.h * 0.07, border_w: 0.0, border_color: glint })
-    }
-}
-
-/// Several lines are too much for a list.
+/// Several lines are too much for one.
 priv fn first_line(item: chill.Item) -> str {
     let lines = item.text.lines()
     if lines.len() > 1 { "${lines[0]} …" } else { item.text.clone() }
-}
-
-/// Something to type into, without a box: the size says what it is, and the caret where the keyboard is.
-priv fn typing(p: Palette, size: f32, face: u8, is_empty: bool) -> ui.Style {
-    ui.Style {
-        font: font(size, face)
-        color: .Some(if is_empty { p.quiet } else { p.ink })
-        caret_ink: .Some(p.accent)
-        bg: .Some(ui.Color.clear())
-        focus_for: ui.key("nothing")
-    }
 }

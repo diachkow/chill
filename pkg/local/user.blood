@@ -1,0 +1,33 @@
+namespace chill.local
+
+/// Lets you in without an account: there is one user, and everything stays on this Mac. A file in `folder` remembers it.
+pub layer NoAccount(folder: str): chill.Auth needs { std.sys.Fs } {
+    fn user() -> Option<chill.User> fails { chill.Problem } { read(folder)? }
+    fn enter() -> chill.User fails { chill.Problem } {
+        write(folder, "here")?
+        chill.User {}
+    }
+    fn leave() fails { chill.Problem } { write(folder, "")? }
+}
+
+// Called so since the first version, which pretended to know an account.
+priv fn file(folder: str) -> str { std.path.join(folder, "account") }
+
+/// An empty file is nobody, like none.
+priv fn read(folder: str) -> Option<chill.User> needs { std.sys.Fs } fails { chill.Problem } {
+    let text = std.sys.Fs.read_text(file(folder)) catch {
+        std.sys.IoError { kind, .. } if kind is .NotFound => return .None
+        std.sys.IoError { kind, .. } => fail unusable(kind.message())
+        std.Malformed { .. } => fail unusable("it is not text")
+    }
+    if text.trim().is_empty() { .None } else { .Some(chill.User {}) }
+}
+
+priv fn write(folder: str, text: str) needs { std.sys.Fs } fails { chill.Problem } {
+    try {
+        std.sys.Fs.make_dir_all(folder)?
+        std.sys.write_text(file(folder), text)?
+    } catch { std.sys.IoError { kind, .. } => fail unusable(kind.message()) }
+}
+
+priv fn unusable(reason: str) -> chill.Problem { chill.Problem { kind: .Unavailable("could not read or write who uses chill here: $reason") } }

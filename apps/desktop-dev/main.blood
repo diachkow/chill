@@ -11,7 +11,7 @@ pub fn main() -> u8 {
             let ahead = chill.local.clock_ahead()?
             provide {
                 chill.local.MovedClock(ahead)
-                chill.local.PretendGoogle(folder)
+                chill.local.NoAccount(folder)
                 chill.sqlite.Sqlite(chill.local.items_file(folder))
                 chill.Items.Local
                 Logged

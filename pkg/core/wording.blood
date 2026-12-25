@@ -12,7 +12,7 @@ pub fn Remind.wording(r: Remind, today: std.time.Date) -> str {
 /// What will happen if this is saved now, as one sentence: `Every Monday at 9:00 from 11 Jan, then daily until done`.
 pub fn Remind.promise(r: Remind, now: Moment, settings: Settings) -> str {
     let at = r.time(settings)
-    let due = if r.repeat is .Some(repeat) { repeat.first(r.due) } else { r.due }
+    let due = r.first()
     // As `take` has it: what has already passed today comes tomorrow.
     let tomorrow = std.time.add_days(now.day, 1)
     let first = if due > now.day { due } else if at.to_u64() > now.minute.to_u64() { now.day } else { tomorrow }

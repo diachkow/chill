@@ -1,4 +1,4 @@
-# 🧊 chill
+# chill
 
 A minimal, distraction-free app for tasks, reminders and pieces of text you don't want to forget. For Android and macOS, written in [Blood](https://github.com/anomalyco/blood).
 

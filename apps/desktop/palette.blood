@@ -1,81 +1,122 @@
 /// Colours and type by role. Views never name a colour themselves.
 namespace chill_desktop
 
-/// Faces, registered when a window opens. The first two are the system's, for what the app says.
+/// The system's typeface, in the weights that are used. Registered when a window opens.
 pub const PLAIN: u8 = 16
-pub const STRONG: u8 = 17
-/// New York, for what you wrote and for what is large.
-pub const SERIF: u8 = 18
+pub const MEDIUM: u8 = 17
+pub const STRONG: u8 = 18
+pub const BOLD: u8 = 19
 
-/// Cold and flat: one ground, one ink, one ice.
+/// What a card is made of, and what is written on it.
+@derive(Copy, Eq)
+pub struct Paper { pub fill: ui.Color, pub ink: ui.Color }
+
 pub struct Palette {
     pub ground: ui.Color
     pub ink: ui.Color
     /// Words that can wait. Still easy to read.
     pub quiet: ui.Color
-    /// Under the mouse.
-    pub hover: ui.Color
-    /// The ice of a cube that is due, one that has time, and the edge of one without a date.
-    pub ice: ui.Color
-    pub thin_ice: ui.Color
-    /// Its lower edge, in the shade.
-    pub ice_shade: ui.Color
-    pub thin_shade: ui.Color
-    pub edge: ui.Color
-    /// The light on a cube.
-    pub glint: ui.Color
-    /// The field at the edge of a window that does the one thing there is to do, also under the mouse, and what is on it.
+    /// Cards that are due, from the front one back. The last one stays for all behind it.
+    due: [Paper; 6]
+    /// The same for what can wait.
+    waits: [Paper; 7]
+    /// A sheet that isn't an item, such as the archive.
+    pub sheet: Paper
+    /// The usual controls: the box they stand in, a button, a field, their edges, and a switch that is off or on.
+    pub group: ui.Color
+    pub button: ui.Color
     pub field: ui.Color
-    pub field_hover: ui.Color
-    pub on_field: ui.Color
-    /// Ice that can be read: a bar under a chosen word, the ring of the keyboard, today.
-    pub accent: ui.Color
-    /// On `ice`.
-    pub on_ice: ui.Color
+    pub edge: ui.Color
+    pub off: ui.Color
+    pub on: ui.Color
     /// Only for what can't be undone, and what went wrong.
+    pub danger: ui.Color
+}
+
+pub fn Palette.due(p: Palette, back: u64) -> Paper { p.due[std.num.min(back, 5)] }
+
+pub fn Palette.waits(p: Palette, back: u64) -> Paper { p.waits[std.num.min(back, 6)] }
+
+/// The quick window looks the same by day and by night: dark around, light where you write.
+pub struct Desk {
+    pub ground: ui.Color
+    pub quiet: ui.Color
+    pub ink: ui.Color
+    /// On the ground: the chosen day.
+    pub accent: ui.Color
+    pub card: Paper
+    pub card_quiet: ui.Color
+    /// On the card.
+    pub card_accent: ui.Color
+    /// The two cards behind it.
+    pub behind: [ui.Color; 2]
     pub danger: ui.Color
 }
 
 priv fn rgb(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
 
+priv fn paper(fill: u32, ink: u32) -> Paper { Paper { fill: rgb(fill), ink: rgb(ink) } }
+
+pub fn Desk.new() -> Desk {
+    Desk {
+        ground: rgb(0x101112)
+        quiet: rgb(0xa2a5aa)
+        ink: rgb(0xf1f2f3)
+        accent: rgb(0x86baf5)
+        card: paper(0xf3f4f5, 0x17181a)
+        card_quiet: rgb(0x5a5d62)
+        card_accent: rgb(0x1a5bab)
+        behind: [rgb(0x3a3d41), rgb(0x2c2e32)]
+        danger: rgb(0xb3261a)
+    }
+}
+
 pub fn Palette.of(looks: chill.mac.Looks) -> Palette {
     if looks.dark {
+        let (blue, grey) = (0xe2eefbu32, 0xf1f2f3u32)
         Palette {
-            ground: rgb(0x121518)
-            ink: rgb(0xe9eff3)
-            quiet: rgb(0x97a3ad)
-            hover: rgb(0x1a1f23)
-            ice: rgb(0x9accea)
-            thin_ice: rgb(0x34586f)
-            ice_shade: rgb(0x5f9cc2)
-            thin_shade: rgb(0x27475b)
-            edge: rgb(0x566773)
-            glint: ui.Color.from_rgb(0xffffff, 0.75)
-            field: rgb(0x21475e)
-            field_hover: rgb(0x28546f)
-            on_field: rgb(0xe2f2fc)
-            accent: rgb(0x9accea)
-            on_ice: rgb(0x0b1d29)
-            danger: rgb(0xf0958a)
+            ground: rgb(0x101112)
+            ink: rgb(0xf1f2f3)
+            quiet: rgb(0x9b9ea3)
+            due: [
+                paper(0x86baf5, 0x04203f), paper(0x27568c, blue), paper(0x214a79, blue), paper(0x1c3e66, blue), paper(0x183454, blue)
+                paper(0x152b45, blue)
+            ]
+            waits: [
+                paper(0xf1f2f3, 0x111214), paper(0x303236, grey), paper(0x2a2c2f, grey), paper(0x242629, grey), paper(0x1f2023, grey)
+                paper(0x191b1d, grey), paper(0x141516, grey)
+            ]
+            sheet: paper(0x222427, grey)
+            group: rgb(0x222427)
+            button: rgb(0x393c41)
+            field: rgb(0x15161a)
+            edge: rgb(0x4a4d52)
+            off: rgb(0x55585e)
+            on: rgb(0x3f83d6)
+            danger: rgb(0xff8573)
         }
     } else {
+        let (blue, grey) = (0x0c2745u32, 0x17181au32)
         Palette {
-            ground: rgb(0xf5f8fa)
-            ink: rgb(0x14212b)
-            quiet: rgb(0x566570)
-            hover: rgb(0xe9eff3)
-            ice: rgb(0x7cbce2)
-            thin_ice: rgb(0xcde5f3)
-            ice_shade: rgb(0x4c95c2)
-            thin_shade: rgb(0xa9cde3)
-            edge: rgb(0x9fb1bd)
-            glint: ui.Color.from_rgb(0xffffff, 0.85)
-            field: rgb(0xc3e0f1)
-            field_hover: rgb(0xb3d7ec)
-            on_field: rgb(0x0f2a3a)
-            accent: rgb(0x24688f)
-            on_ice: rgb(0x0b2230)
-            danger: rgb(0xa93226)
+            ground: rgb(0xe6e7e9)
+            ink: rgb(0x17181a)
+            quiet: rgb(0x5a5d62)
+            due: [
+                paper(0x1a5bab, 0xffffff), paper(0x8fb9e8, blue), paper(0xabcaee, blue), paper(0xc3d9f3, blue), paper(0xd6e5f7, blue)
+                paper(0xe4eefa, blue)
+            ]
+            waits: [
+                paper(0x17181a, 0xffffff), paper(0xffffff, grey), paper(0xfafafa, grey), paper(0xf5f5f6, grey), paper(0xf0f0f1, grey)
+                paper(0xebebed, grey), paper(0xe6e7e9, grey)
+            ]
+            sheet: paper(0xffffff, grey)
+            group: rgb(0xffffff)
+            button: rgb(0xffffff)
+            field: rgb(0xffffff)
+            edge: rgb(0xc4c7cc)
+            off: rgb(0xb9bcc1)
+            on: rgb(0x1a5bab)
+            danger: rgb(0xb3261a)
         }
     }
 }

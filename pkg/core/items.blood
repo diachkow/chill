@@ -1,52 +1,82 @@
 namespace chill
 
-/// Everything the apps can do with the items of whoever is logged in. The apps use this and never `Storage`, so that a
-/// server can do the work: then another layer sends each of these as a request, and the server runs `Items.Local`.
+/// Everything the apps can do with the items of whoever uses them. This is all they know: not where the items are, nor
+/// whether another device has them too. A layer that asks a server sends one request for each of these, and the server
+/// runs `Items.Local`.
 ///
 /// What depends on the time takes it from the caller, since a server doesn't know where you are.
 pub shareable service Items {
     /// Grows with every change, so asking again is cheap.
     fn version() -> u64 fails { Problem };
-    /// What is active, in no particular order: see `Groups`.
-    fn active() -> Vec<Item> fails { Problem };
+    fn current() -> Current fails { Problem };
     /// The last one archived first.
     fn archive() -> Vec<Item> fails { Problem };
     fn add(draft: Draft, now: Moment) -> Item fails { Problem };
-    fn change(id: u64, draft: Draft, now: Moment) -> Item fails { Problem };
-    /// Archives it, or moves it to its next day if it repeats.
-    fn finish(id: u64, today: std.time.Date) -> Item fails { Problem };
-    /// Even if it repeats.
-    fn put_away(id: u64) -> Item fails { Problem };
-    fn restore(id: u64) -> Item fails { Problem };
-    /// For good.
-    fn delete(id: u64) fails { Problem };
+    /// Gives the item as it is then, or as it was before it was deleted.
+    fn act(id: u64, deed: Deed, now: Moment) -> Item fails { Problem };
     /// "May I remind?" Yes to only one device, once a day, and with the item as it is now.
     fn claim(id: u64, now: Moment) -> Option<Item> fails { Problem };
-    fn settings() -> Settings fails { Problem };
     fn save_settings(settings: Settings) fails { Problem };
+}
+
+/// All there is to show, except the archive.
+pub struct Current {
+    /// What `version` was, or an earlier one if something changed in that moment.
+    pub version: u64
+    /// In no particular order: see `Groups`.
+    pub active: Vec<Item>
+    pub settings: Settings
+}
+
+/// What you can do with an item.
+pub enum Deed {
+    Change(Draft)
+    /// Archives it, or moves it to its next day if it repeats.
+    Finish
+    /// To tomorrow, whatever its date is.
+    PutOff
+    /// Archives it, even if it repeats.
+    PutAway
+    Restore
+    /// For good.
+    Delete
 }
 
 /// Applies the rules to what is in `Storage`.
 pub layer Items.Local: Items needs { Storage } {
     fn version() -> u64 fails { Problem } { Storage.version()? }
-    fn active() -> Vec<Item> fails { Problem } { Storage.items(false)? }
+    fn current() -> Current fails { Problem } {
+        // The version first: whatever changes from here on makes a new one, so nobody misses it.
+        let version = Storage.version()?
+        Current { version, active: Storage.items(false)?, settings: Storage.settings()? }
+    }
     fn archive() -> Vec<Item> fails { Problem } { Storage.items(true)? }
     fn add(draft: Draft, now: Moment) -> Item fails { Problem } { add(draft, now)? }
-    fn change(id: u64, draft: Draft, now: Moment) -> Item fails { Problem } {
-        let wanted = ready(draft)?
-        let settings = Storage.settings()?
-        edit(id) { mut item => take(mut item, wanted, now, settings) }?
-    }
-    fn finish(id: u64, today: std.time.Date) -> Item fails { Problem } { edit(id) { mut item => finish(mut item, today) }? }
-    fn put_away(id: u64) -> Item fails { Problem } { edit(id) { mut item => item.archived = true }? }
-    fn restore(id: u64) -> Item fails { Problem } {
-        check_room()?
-        edit(id) { mut item => item.archived = false }?
-    }
-    fn delete(id: u64) fails { Problem } { if !Storage.delete(id)? { fail Problem { kind: .NoSuchItem } } }
+    fn act(id: u64, deed: Deed, now: Moment) -> Item fails { Problem } { act(id, deed, now)? }
     fn claim(id: u64, now: Moment) -> Option<Item> fails { Problem } { claim(id, now)? }
-    fn settings() -> Settings fails { Problem } { Storage.settings()? }
     fn save_settings(settings: Settings) fails { Problem } { Storage.save_settings(settings)? }
+}
+
+priv fn act(id: u64, deed: Deed, now: Moment) -> Item needs { Storage } fails { Problem } {
+    match deed {
+        .Change(draft) => {
+            let wanted = ready(draft)?
+            let settings = Storage.settings()?
+            edit(id) { mut item => take(mut item, wanted, now, settings) }?
+        }
+        .Finish => edit(id) { mut item => finish(mut item, now.day) }?
+        .PutOff => edit(id) { mut item => put_off(mut item, now.day) }?
+        .PutAway => edit(id) { mut item => item.archived = true }?
+        .Restore => {
+            check_room()?
+            edit(id) { mut item => item.archived = false }?
+        }
+        .Delete => {
+            let item = find(id)?
+            if !Storage.delete(id)? { fail Problem { kind: .NoSuchItem } }
+            item
+        }
+    }
 }
 
 priv fn check_room() needs { Storage } fails { Problem } {

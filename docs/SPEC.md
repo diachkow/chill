@@ -6,7 +6,7 @@ Google Tasks, TickTick, Todoist and Tasks.org all do more than is wanted here, a
 
 There is a phone app, a Mac app and a command line for agents. All three show the same list, which lives on a server.
 
-**0.1 is this without a server:** the Mac app and the CLI on one Mac, sharing a file, with a login that only pretends. What needs a server or a phone says so below. The order of things is in [ROADMAP.md](ROADMAP.md).
+**0.1 is this without a server:** the Mac app and the CLI on one Mac, sharing a file, without an account. What needs a server or a phone says so below. The order of things is in [ROADMAP.md](ROADMAP.md).
 
 **In the first version**
 
@@ -30,6 +30,7 @@ An item is either **active** or in the **archive**.
 | | What happens |
 |---|---|
 | **Done** | It moves to the archive. If it repeats, it stays, and its date moves to the next one |
+| **Tomorrow** | Its date becomes tomorrow, and its time stays. If it repeats, only this once: the schedule goes on as planned |
 | **Archive** | It moves to the archive, even if it repeats. This is how you stop a repeating item |
 | **Restore** | It comes back from the archive as it was, with its reminder |
 | **Delete** | It is gone for good. The apps offer it only in the archive, the CLI for any item |
@@ -114,6 +115,7 @@ chill list                       active items, in the order above
 chill add <text> [when]          prints the new item's id
 chill edit <id> [text] [when]
 chill done <id>
+chill tomorrow <id>               puts it off
 chill archive [<id>]             without an id, lists the archive
 chill restore <id>
 chill delete <id>                gone for good, without asking
@@ -154,33 +156,30 @@ apps/cli ────── macOS's HTTPS ───┘    host.mjs     Blood (We
 ### Contracts
 
 ```blood
-/// Everything the apps can do with the items of whoever is logged in.
+/// Everything the apps can do with the items of whoever uses them.
 pub shareable service Items {
     fn version() -> u64;                       // grows with every change, so asking again is cheap
-    fn active() -> Vec<Item>;
+    fn current() -> Current;                   // that version, the active items and the settings
     fn archive() -> Vec<Item>;
     fn add(draft: Draft, now: Moment) -> Item;
-    fn change(id: u64, draft: Draft, now: Moment) -> Item;
-    fn finish(id: u64, today: std.time.Date) -> Item;
-    fn put_away(id: u64) -> Item;
-    fn restore(id: u64) -> Item;
-    fn delete(id: u64);
-    fn claim(id: u64, now: Moment) -> Option<Item>;    // "may I remind?"
-    fn settings() -> Settings;
+    fn act(id: u64, deed: Deed, now: Moment) -> Item;    // change, finish, put off, put away, restore, delete
+    fn claim(id: u64, now: Moment) -> Option<Item>;      // "may I remind?"
     fn save_settings(settings: Settings);
 }
+pub shareable service Auth { fn user() -> Option<User>; fn enter() -> User; fn leave(); }
 pub shareable service Storage { ... }          // rows, without any rules
-pub shareable service Auth { fn account() -> Option<Account>; fn login() -> Account; fn logout(); }
 pub shareable service Notices { fn show(item: Item); fn keep_only(ids: Vec<u64>); }
 ```
 
-All but `Notices` can fail with `Problem`. These are the places where an implementation can be swapped:
+All but `Notices` can fail with `Problem`. These are the places where an implementation can be swapped.
+
+**An app sees only `Items` and `Auth`,** and can't tell from them where the items are. Nothing there takes a user: `Auth` says who it is, once, and everything behind `Items` is about that one. On this Mac without an account that is `User {}`, without an email. With a server, the session says it, and the server picks the database.
 
 | Service | 0.1, on this Mac | With the server |
 |---|---|---|
 | `Items` | `Items.Local`: the rules, on `Storage` | in the apps, a layer that sends each call as a request. On the server, `Items.Local` again |
 | `Storage` | `chill.sqlite.Sqlite`: a file | on the server, the SQLite of the Durable Object |
-| `Auth` | `chill.local.PretendGoogle`: logs you in at once | the browser and Google |
+| `Auth` | `chill.local.NoAccount`: one user, without an email | the browser and Google |
 | `Notices` | macOS, or printed by the CLI | the same |
 
 | Request | |
@@ -188,7 +187,7 @@ All but `Notices` can fail with `Problem`. These are the places where an impleme
 | `GET /v1/version` | a number that grows with every change. What the open phone app asks for |
 | `GET /v1/items` | that version, all active items and the settings |
 | `POST /v1/items`, `PUT /v1/items/{id}` | add, change |
-| `POST /v1/items/{id}/done`, `/archive`, `/restore` | `done` sends the device's date, since the server doesn't know where you are |
+| `POST /v1/items/{id}/done`, `/tomorrow`, `/archive`, `/restore` | the first two send the device's date, since the server doesn't know where you are |
 | `POST /v1/items/{id}/claim` | "may I remind?", with the device's date and time. Yes, once per item and day |
 | `GET /v1/archive` | the archive |
 | `DELETE /v1/items/{id}` | delete for good, archived or not |
@@ -239,7 +238,7 @@ If something here fails on the real Cloudflare, the fallback is `wrangler deploy
 pkg/core       chill            items, repeating, what is due, the format of requests
 pkg/sqlite     chill.sqlite     `Storage` in a file
 pkg/mac        chill.mac        the menu bar icon, notifications, opening at login
-pkg/local      chill.local      what stands in for the server until there is one: the pretend login, the folder
+pkg/local      chill.local      what stands in for the server until there is one: a user without an account, the folder
 pkg/client     chill.client     talks to the server from a Mac: HTTPS, live changes, Keychain
 apps/server    chill_server     the core on Cloudflare, and host.mjs
 infra                           what runs on Cloudflare, for Thermite

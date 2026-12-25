@@ -7,7 +7,7 @@ priv struct Shown { id: u64, text: str, due: Option<str>, at: Option<str>, repea
 priv struct ShownSettings { remind_at: str }
 
 @derive(std.Json)
-priv struct ShownAccount { email: str }
+priv struct ShownUser { email: Option<str> }
 
 pub fn Shown.of(item: chill.Item) -> Shown {
     let shown = Shown { id: item.id, text: item.text.clone(), due: .None, at: .None, repeat: .None, archived: item.archived }
@@ -41,12 +41,8 @@ priv fn print_items(items: Vec<chill.Item>, now: chill.Moment, json: bool) needs
 priv fn print_list(now: chill.Moment, json: bool)
     needs { chill.Items, std.sys.Stdio }
     fails { chill.Problem, std.sys.IoError } {
-    let groups = chill.Groups.of(chill.Items.active()?, now.day, chill.Items.settings()?)
-    let shown: Vec<chill.Item> = []
-    for group in [groups.now.clone(), groups.later.clone(), groups.undated.clone()] {
-        for item in group { shown.push(item.clone()) }
-    }
-    print_items(shown, now, json)?
+    let chill.Current { active, settings, .. } = chill.Items.current()?
+    print_items(chill.Groups.of(active, now.day, settings).in_order(), now, json)?
 }
 
 priv fn print_settings(settings: chill.Settings, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
@@ -54,8 +50,8 @@ priv fn print_settings(settings: chill.Settings, json: bool) needs { std.sys.Std
     print(if json { std.json.encode(ShownSettings { remind_at: time }) } else { "remind at $time" })?
 }
 
-priv fn print_account(account: chill.Account, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
-    print(if json { std.json.encode(ShownAccount { email: account.email.clone() }) } else { account.email })?
+priv fn print_user(user: chill.User, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    print(if json { std.json.encode(ShownUser { email: user.email.clone() }) } else { user.name() })?
 }
 
 /// Reminds you by printing, one item per line. Nothing stays on the screen to be taken away later.

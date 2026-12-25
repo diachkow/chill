@@ -96,7 +96,7 @@ pub fn Editor.apply(mut e: Editor, edit: Edit, today: std.time.Date) {
         .Time(change) => {
             let _ = e.time.apply_change(change)
             let typed = chill.Minute.parse(e.time.value.trim())
-            if e.remind is .Some(remind) { e.remind = .Some(chill.Remind { due: remind.due, at: typed, repeat: remind.repeat.clone() }) }
+            if e.remind is .Some(remind) { e.remind = .Some(chill.Remind { due: remind.due, at: typed, repeat: remind.repeat.clone(), planned: remind.planned }) }
         }
         .Rhythm(rhythm) => if e.remind is .Some(remind) { set_repeat(mut e, rhythm.starting(remind.due)) }
         .Every(more) => step_every(mut e, more)

@@ -29,7 +29,7 @@ test "without a login there is nothing to see or change" {
         let s = Sandbox.logged_out()?
         defer Sandbox.close(move s)
         assert s.refused(["list"], 1)? == "chill: log in first\n"
-        assert s.ok(["login"])? == "diachkovspecial@gmail.com"
+        assert s.ok(["login"])? == "on this device only"
         assert s.ok(["add", "mine"])? == "1"
         let _ = s.ok(["logout"])?
         assert s.refused(["add", "nobody's"], 1)? == "chill: log in first\n"
@@ -80,5 +80,21 @@ test "an item reminds you once a day from its date on, until it is done" {
         let _ = s.ok(["done", "1"])?
         s.at("2027-01-09 14:30")
         assert s.ok(["remind"])? == ""
+    }
+}
+
+/// Otherwise one Tomorrow would move a schedule for good, and nobody would notice.
+test "putting off a repeating item keeps its schedule, also if its text is changed" {
+    provide { std.sys.Host } {
+        let s = Sandbox.new()?
+        defer Sandbox.close(move s)
+        let _ = s.ok(["add", "Bins", "--on", "2027-01-10", "--every", "2 weeks on sun"])?
+        s.at("2027-01-10 10:00")
+        let _ = s.ok(["tomorrow", "1"])?
+        s.at("2027-01-11 10:00")
+        let _ = s.ok(["edit", "1", "Bins out"])?
+        assert std.json.decode<Vec<Shown>>(s.ok(["list", "--json"])?)?[0].due == .Some("2027-01-11")
+        let _ = s.ok(["done", "1"])?
+        assert std.json.decode<Vec<Shown>>(s.ok(["list", "--json"])?)?[0].due == .Some("2027-01-24")
     }
 }
