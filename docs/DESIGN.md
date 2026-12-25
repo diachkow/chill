@@ -1,6 +1,6 @@
 # chill: design
 
-What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look below is what is built, and it is being replaced** by a deck of cards: the most important item large in front, the others visible behind it. The sketches are in `sketches/`: `1-final-six.html` has the designs it came from, `2-wallets.html` the versions to choose from. No serif in the new one.
+What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. **The look below is what is built, and it is being replaced** by a deck of cards: the most important item large in front, the others visible behind it. The sketches are in `sketches/`: `1-final-six.html` has the designs it came from, `2-wallets.html` the first ten versions, `3-wallets.html` the ones to choose from now. No serif in the new one.
 
 ## Idea
 

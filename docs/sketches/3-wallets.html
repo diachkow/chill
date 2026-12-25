@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chill: three kept, ten new</title>
+<style>
+@font-face { font-family: "Chill Mono"; src: url("file:///System/Library/Fonts/SFNSMono.ttf"); font-weight: 300 900; }
+:root { --page: #ffffff; --page-ink: #16191c; --page-quiet: #5c656d; --stage: #dfe4e8; color-scheme: light; }
+[data-theme=dark] { --page: #0c0e10; --page-ink: #eef1f3; --page-quiet: #98a1a9; --stage: #23282d; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { background: var(--page); color: var(--page-ink); font: 16px/1.5 system-ui, -apple-system, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The page around the sketches */
+.top { position: sticky; top: 0; z-index: 5; background: var(--page); display: flex; align-items: center; gap: 22px; padding: 14px 32px; flex-wrap: wrap; }
+.top a { color: var(--page-quiet); text-decoration: none; font-size: 15px; }
+.top a:hover { color: var(--page-ink); }
+.top button { margin-left: auto; font-size: 15px; font-weight: 600; }
+.intro { padding: 56px 32px 24px; max-width: 900px; }
+h1 { font-size: clamp(40px, 6vw, 68px); line-height: 1; letter-spacing: -0.035em; font-weight: 700; }
+.intro p { margin-top: 20px; font-size: 19px; max-width: 60ch; }
+section { padding: 64px 32px 24px; }
+.head { display: grid; grid-template-columns: minmax(260px, 420px) minmax(260px, 560px); gap: 12px 56px; margin-bottom: 26px; }
+h2 { font-size: 36px; line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; }
+.head p { max-width: 58ch; }
+.head .catch { color: var(--page-quiet); margin-top: 6px; }
+.stage { background: var(--stage); border-radius: 20px; padding: 44px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 36px 44px; align-items: start; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; justify-items: start; min-width: 0; }
+.end { padding: 72px 32px 120px; max-width: 900px; }
+.end p { margin-top: 16px; font-size: 19px; max-width: 60ch; }
+@media (max-width: 1080px) { .stage { grid-template-columns: minmax(0, 1fr); padding: 24px 16px; } .head { grid-template-columns: 1fr; } section, .intro, .end { padding-inline: 16px; } .top { padding-inline: 16px; gap: 14px; } }
+
+/* What every sketch shares: the frame of a window */
+.w { position: relative; overflow: hidden; background: var(--bg); color: var(--ink); font: 15px/1.35 system-ui, -apple-system, sans-serif; box-shadow: 0 24px 60px -18px rgb(10 25 40 / .35), 0 0 0 .5px rgb(10 25 40 / .22); display: flex; flex-direction: column; max-width: 100%; }
+.main { width: 420px; height: 640px; border-radius: 22px; }
+.quick { width: 600px; border-radius: 14px; }
+.panel { width: 340px; border-radius: 14px; }
+.lights { display: flex; gap: 8px; padding: 18px 18px 0; height: 46px; flex: none; align-items: flex-start; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .lights i + i { background: #febc2e; } .lights i + i + i { background: #28c840; }
+.lights span { margin-left: auto; display: flex; gap: 16px; color: var(--quiet); }
+.q { color: var(--quiet); }
+.it { width: 100%; display: flex; }
+.it .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it .d { margin-left: auto; padding-left: 14px; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; display: inline-flex; gap: 6px; align-items: center; }
+.it { transition: opacity .35s; } .it.done { opacity: .28; }
+.grow { flex: 1; min-height: 0; overflow: hidden; }
+.caret { display: inline-block; width: 2px; height: 1.1em; background: var(--blue); vertical-align: -.18em; margin-left: 1px; }
+
+/* The additions of the second book */
+.top { gap: 8px 18px; } .top a { font-size: 14px; }
+.head { grid-template-columns: minmax(260px, 420px) minmax(260px, 600px); }
+.name { display: flex; gap: 18px; align-items: center; } .name svg { width: 60px; height: 60px; stroke: none; flex: none; border-radius: 14px; }
+.head .mix { font-weight: 600; margin-bottom: 6px; }
+.part { padding: 72px 32px 0; } .part p { margin-top: 12px; font-size: 19px; max-width: 60ch; }
+.stage.wide { grid-template-columns: minmax(0, 1fr); } .stage.wide .side { grid-template-columns: auto auto; justify-content: start; align-items: start; }
+.mb { width: 340px; max-width: 100%; } .mbar { height: 28px; border-radius: 7px; background: var(--page); color: var(--page-ink); display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 12px; font-size: 13px; margin-bottom: 8px; } .mbar span { margin-right: auto; margin-left: 90px; height: 24px; padding: 0 7px; border-radius: 5px; background: var(--stage); display: grid; place-items: center; } .mbar svg { width: 17px; height: 17px; }
+.cmd { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 4px 20px; } .cmd svg { width: 18px; height: 18px; }
+.mono { font-family: "Chill Mono", ui-monospace, monospace; }
+
+/* The wallet */
+.head dl { display: grid; grid-template-columns: 96px 1fr; gap: 4px 0; margin-top: 10px; font-size: 15px; } .head dt { color: var(--page-quiet); } .head dd { margin: 0; }
+.w.x { background: var(--bg); color: var(--ink); } .w.x.main { height: 660px; } .x button { user-select: none; } .x .caret { background: currentColor; }
+.deck { position: relative; flex: 1; margin: 0 14px; } .x.panel .deck { flex: none; margin: 14px 14px 10px; }
+.cd { position: absolute; left: 0; right: 0; border-radius: 16px; color: var(--k); text-align: left; } .cd.b { display: flex; align-items: flex-start; gap: 12px; padding: 11px 18px; } .cd.b .t { font-weight: 600; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .cd.b .d { margin-left: auto; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cd.b:hover .t { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; } .x :focus-visible { outline: 2.5px solid currentColor; outline-offset: -5px; }
+.cd.f { color: var(--k0); padding: 20px; display: flex; flex-direction: column; align-items: flex-start; } .cd.f .t { font-size: calc(var(--z, 46px) * var(--l)); line-height: 1; font-weight: 700; letter-spacing: -.042em; overflow-wrap: anywhere; } .cd.f small { font-size: 17px; font-weight: 500; padding-top: 12px; } .cd.f .act { margin-top: auto; width: 100%; display: flex; justify-content: space-between; font-weight: 700; } .x.panel .cd.f { --z: 25px; padding: 15px 18px; } .x.panel .cd.f small { font-size: 14px; padding-top: 6px; } .x.panel .cd.f .act { display: none; } .x.panel .cd.b { padding: 9px 16px; } .x.panel .cd.b .t { font-size: 14.5px; }
+.flt { display: flex; gap: 20px; padding: 14px 28px 0; font-size: 15px; flex: none; } .flt button { color: var(--quiet); } .flt .on { color: var(--ink); font-weight: 700; } .x .foot { display: flex; justify-content: space-between; padding: 13px 28px 18px; font-weight: 700; width: 100%; flex: none; } .x.panel { padding-bottom: 10px; } .x.panel .new { font-weight: 700; }
+.x.quick { padding: 14px; } .qc { position: relative; background: var(--qb, var(--c1)); color: var(--qk, var(--k)); border-radius: 14px; padding: 20px 20px 17px; } .qc .text { font-size: 32px; font-weight: 700; letter-spacing: -.036em; line-height: 1.15; } .qc .say { display: flex; justify-content: space-between; padding-top: 9px; } .edge { height: 15px; border-radius: 12px 12px 0 0; margin: 0 14px -3px; background: var(--c3); } .edge + .edge { margin: 0 7px -3px; background: var(--c2); } .qs { display: flex; gap: 22px; padding: 14px 20px 6px; color: var(--quiet); } .qs .on { color: var(--ink); font-weight: 700; }
+::view-transition-group(*) { animation-duration: .38s; animation-timing-function: cubic-bezier(.3, .9, .3, 1); } ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+
+/* 1 Moss, with blue in place of green */
+.x1 { --bg: #f1f4f8; --ink: #0c2745; --quiet: #52667c; --k0: #f4f9ff; --k: #0c2745; --c0: #1a5bab; --c1: #8fb9e8; --c2: #abcaee; --c3: #c3d9f3; --c4: #d6e5f7; --c5: #e4eefa; --c6: #ffffff; } [data-theme=dark] .x1 { --bg: #0c131c; --ink: #e2eefb; --quiet: #93a9c1; --k0: #04203f; --k: #e2eefb; --c0: #86baf5; --c1: #27568c; --c2: #214a79; --c3: #1c3e66; --c4: #183454; --c5: #152b45; --c6: #1b2632; }
+.hang .cd.b { align-items: flex-end; } .hang.panel .cd.b { padding-bottom: 9px; } .hang .edge { border-radius: 0 0 12px 12px; margin: -3px 7px 0; background: var(--c2); position: relative; z-index: 1; } .hang .edge + .edge { margin: -3px 14px 0; background: var(--c3); z-index: 0; } .hang.quick .qc { z-index: 2; background: var(--c0); color: var(--k0); }
+
+/* 2 Signal */
+.x2 { --bg: #e6e7e9; --ink: #17181a; --quiet: #5e6166; --k: #17181a; --k0: #ffffff; --c1: #ffffff; --c2: #fafafa; --c3: #f5f5f6; --c4: #f0f0f1; --c5: #ebebed; --c6: #e6e7e9; --late: #cf2e17; --f: #17181a; --ln: #cdcfd3; } [data-theme=dark] .x2 { --bg: #101112; --ink: #f1f2f3; --quiet: #9b9ea3; --k: #f1f2f3; --k0: #ffffff; --c1: #303236; --c2: #2a2c2f; --c3: #242629; --c4: #1f2023; --c5: #191b1d; --c6: #141516; --late: #d8381f; --f: #f1f2f3; --ln: #45484d; }
+.x2 .cd.b { box-shadow: 0 -1px var(--ln); } .x2 .cd.f { background: var(--f); } .x2 .cd.f.late { background: var(--late); } [data-theme=dark] .x2 .cd.f:not(.late) { color: #111; } .x2 .tb { position: absolute; left: 92px; top: 13px; display: flex; gap: 16px; font-size: 14px; } .x2 .flt { padding: 0; gap: 16px; font-size: 14px; } .x2 .edge { box-shadow: 0 -1px var(--ln); } .x2.quick .qc { background: var(--f); color: var(--bg); }
+.x2 .cd.b.late .d { color: var(--late); font-weight: 600; } [data-theme=dark] .x2 .cd.b.late .d { color: #ff7a63; }
+
+/* 3 Index: only the tabs are rounded at the top, and the filters at the bottom */
+.x3 { --bg: #dfe3e6; --ink: #1d252b; --quiet: #56616a; --k: #1d252b; --k0: #1d252b; --c0: #ffffff; --c1: #f3b9a6; --c2: #f2d58f; --c3: #cddba4; --c4: #a9d2c3; --c5: #a9c8de; --c6: #c6cdd2; --red: #c9331d; } [data-theme=dark] .x3 { --bg: #171c20; --ink: #e9eef1; --quiet: #9aa6af; --c0: #f4f6f7; --c1: #e0a391; --c2: #dcc07c; --c3: #b7c58f; --c4: #94bdae; --c5: #93b3c9; --c6: #a7b0b6; }
+.x3 .cd.b { border-radius: 10px; padding: 9px 18px; } .x3 .cd.f { border-radius: 10px; } .x3 .tab { position: absolute; top: -21px; height: 23px; border-radius: 8px 8px 0 0; background: inherit; padding: 4px 12px 0; font: 600 12.5px/18px "Chill Mono", ui-monospace, monospace; white-space: nowrap; } .x3 .cd.f .tab { left: 0; background: var(--c0); } .x3 .cd.f.late .tab { color: var(--red); } .x3 .flt { gap: 3px; padding: 0 14px; margin-top: 14px; } .x3 .flt button { flex: 1; text-align: center; background: var(--fb, #cdd3d8); border-radius: 0 0 9px 9px; padding: 8px 0 9px; color: var(--ink); font-size: 14px; } .x3 .flt .on { background: var(--c0); color: var(--k0); padding-top: 13px; } [data-theme=dark] .x3 { --fb: #2a3238; } .x3.quick { padding-top: 38px; } .x3.quick .qc { background: var(--c0); color: var(--k0); border-radius: 0 10px 10px 10px; } .x3.quick .tab { background: var(--c0); color: var(--k0); left: 0; }
+.x3 .cd.b { padding: 6px 18px; } .x3.panel .cd.b { padding: 6px 16px; }
+.x3 .cd.b, .x3 .cd.f, .x3.quick .qc { border-radius: 0; }
+
+/* 4 Ink: the colours of 2, the stack of 1 */
+.x4 .cd.b { box-shadow: 0 1px var(--ln); } .x4 .edge { box-shadow: 0 1px var(--ln); background: var(--c1); } .x4 .edge + .edge { background: var(--c2); } .x4.quick .qc { background: var(--f); color: var(--bg); }
+
+/* 5 Register */
+.x5 { --bg: #e4e7ea; --ink: #191d21; --quiet: #596169; --k: #191d21; --k0: #191d21; --c0: #ffffff; --now: #1d5fb4; --later: #6b7681; --late: #c9301b; --ln: #ccd2d7; } [data-theme=dark] .x5 { --bg: #111417; --ink: #eceff2; --quiet: #98a1aa; --k: #eceff2; --c0: #f3f5f7; --now: #2f74cc; --later: #64707b; --late: #d63c25; --ln: #3b434b; }
+.x5 .cd, .x5.quick .qc { border-radius: 0; } .x5 .cd.b { background: var(--p) !important; box-shadow: 0 -1px var(--ln); padding: 4px 18px; } .x5 { --p: #f7f8f9; } [data-theme=dark] .x5 { --p: #1f2429; } .x5 .tab { position: absolute; top: -22px; height: 22px; width: 33.34%; text-align: center; border-radius: 8px 8px 0 0; background: var(--later); color: #fff; font: 600 12.5px/22px "Chill Mono", ui-monospace, monospace; white-space: nowrap; } .x5 .tab.now { background: var(--now); } .x5 .late .tab { background: var(--late); } .x5 .flt { gap: 0; padding: 0 14px; } .x5 .flt button { flex: 1; text-align: center; padding: 10px 0 0; } .x5.quick { padding-top: 38px; } .x5.quick .qc { background: var(--c0); color: var(--k0); }
+
+/* 6 Days */
+.x6 { --bg: #f3f0f3; --ink: #331b30; --quiet: #725c6f; --k: #331b30; --k0: #fdf4fb; --c0: #5c2f55; --c1: #cdb0c8; --c2: #d8c1d4; --c3: #e2d0df; --c4: #eadde8; --c5: #f0e7ee; --c6: #ffffff; } [data-theme=dark] .x6 { --bg: #150f14; --ink: #f6eaf4; --quiet: #b39fb0; --k: #f6eaf4; --k0: #2f152b; --c0: #e3b7db; --c1: #5d3a57; --c2: #50324b; --c3: #442a40; --c4: #392336; --c5: #2f1d2d; --c6: #271a25; }
+.x6 .cd.b .t { font-weight: 400; order: 2; text-align: right; margin-left: auto; } .x6 .cd.b .d { margin: 0; font-weight: 700; font-size: 15.5px; } .x6 .cd.f { --z: 42px; } .x6 .rest { width: 100%; margin-top: 20px; } .x6 .ln { display: flex; justify-content: space-between; width: 100%; gap: 12px; padding: 9px 0; border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent); } .x6 .ln:hover span:first-child { text-decoration: underline; text-underline-offset: 3px; } .x6.panel .rest { margin-top: 12px; } .x6.panel .ln { padding: 5px 0; font-size: 14.5px; } .x6.quick .qc { background: var(--c0); color: var(--k0); }
+
+/* 7 Unfold */
+.x7 { --bg: #eceff1; --ink: #1a2229; --quiet: #596670; --k: #1a2229; --k0: #ffffff; --now: #b4cdea; --later: #c3d9c8; --any: #d5dade; --Now: #255c9f; --Later: #2c6546; --Any: #49545d; --none: #49545d; --None: #49545d; --e: #eceff1; } [data-theme=dark] .x7 { --bg: #101417; --ink: #e9eef1; --quiet: #96a3ac; --k: #e9eef1; --k0: #10161b; --now: #223e60; --later: #24432f; --any: #323a41; --Now: #9dc6f5; --Later: #9fd3b2; --Any: #ccd4da; --None: #ccd4da; --e: #101417; }
+.x7 .cd { box-shadow: 0 0 0 2px var(--e); } .x7 .cd.b.under { align-items: flex-end; } .x7.quick .qc { background: var(--Later); color: var(--k0); } .x7 .edge { background: var(--now); } .x7 .edge + .edge { background: var(--later); }
+
+/* 8 Distance */
+.x8 { --bg: #ededee; --ink: #29220f; --quiet: #696250; --k: #29220f; --k0: #29220f; --c0: #e6b638; --c1: #ecc967; --c2: #efd588; --c3: #f2e0a8; --c4: #f4e8c4; --c5: #f6efdb; --c6: #fbf9f3; } [data-theme=dark] .x8 { --bg: #141310; --ink: #f7f0dc; --quiet: #aea58d; --k: #f7f0dc; --c0: #e6b638; --c1: #77601f; --c2: #64511c; --c3: #524319; --c4: #423717; --c5: #342c15; --c6: #282313; }
+
+/* 9 Divider */
+.x9 { --bg: #e4eaeb; --ink: #0b3036; --quiet: #4f686c; --k: #0b3036; --k0: #f0fbfc; --c0: #0d5560; --c1: #93c4ca; --c2: #a6cfd4; --c3: #b8d9dd; --c4: #c9e2e5; --c5: #d8eaec; --c6: #f8fbfb; } [data-theme=dark] .x9 { --bg: #0d1516; --ink: #def1f3; --quiet: #8eabaf; --k: #def1f3; --k0: #04272c; --c0: #82cdd7; --c1: #1f5a63; --c2: #1c4f57; --c3: #19444b; --c4: #163a40; --c5: #143136; --c6: #1a282a; }
+.w.x9.main { width: 800px; height: 462px; border-radius: 20px; } .x9 .cd.f { border-radius: 0; --z: 58px; padding: 24px; } .x9 .cd.b { border-radius: 0 10px 10px 0; align-items: center; padding: 0 16px 0 26px; } .x9.panel .cd.b { padding: 0 12px 0 22px; } .x9.quick .qc { background: var(--c0); color: var(--k0); border-radius: 0; margin-right: 26px; z-index: 3; } .x9 .edge { position: absolute; border-radius: 0 9px 9px 0; width: 40px; height: 32px; top: 22px; right: 16px; margin: 0; background: var(--c1); z-index: 1; } .x9 .edge + .edge { top: 58px; margin: 0; background: var(--c3); }
+
+.x9 .flt, .w.x9 .foot { padding-block: 14px 18px !important; }
+
+/* 10 Folders */
+.x10 { --bg: #eef0f3; --ink: #1b2638; --quiet: #56637a; --now: #bccbe0; --later: #d0d9e6; --any: #e0e5ec; --k0: #1b2638; } [data-theme=dark] .x10 { --bg: #10141b; --ink: #e8edf5; --quiet: #98a5ba; --now: #3f5675; --later: #30425b; --any: #252f3d; --k0: #f2f6fb; }
+.x10 .tabs { display: flex; gap: 4px; margin: 0 14px; flex: none; } .x10 .tabs button, .x10 .tabs span { flex: 1; padding: 9px 14px 8px; border-radius: 10px 10px 0 0; background: var(--g); display: flex; justify-content: space-between; font-size: 14.5px; margin-top: 8px; color: var(--ink); } .x10 .tabs .on { font-weight: 700; margin-top: 0; padding-top: 13px; padding-bottom: 12px; } .x10 .deck { display: flex; flex-direction: column; background: var(--g); border-radius: 0; } .x10 .cd.f { position: relative; background: none !important; flex: 1; } .x10 .ln { display: flex; justify-content: space-between; gap: 12px; margin: 0 20px; padding: 12px 0; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); font-weight: 600; } .x10 .ln span:last-child { font-weight: 400; } .x10 .ln:hover span:first-child { text-decoration: underline; text-underline-offset: 3px; } .x10.panel .tabs { margin-top: 14px; } .x10.panel .deck { margin-top: 0; } .x10.panel .ln { margin: 0 18px; padding: 8px 0; font-size: 14.5px; } .x10.panel .tabs span { font-size: 13.5px; padding-inline: 10px; } .x10.quick .tabs { margin: 0; } .x10.quick .qc { background: var(--g); color: var(--k0); border-radius: 0; } .x10.quick { padding-bottom: 14px; } .x10 .foot { padding-top: 16px; }
+
+/* 11 Table */
+.x11 { --bg: #f4f5f6; --ink: #1b1d20; --quiet: #5f656c; --k: #1b1d20; --k0: #1b1d20; --now: #ffd74a; --now2: #ffe68c; --later: #94c4f0; --later2: #bcdaf6; --any: #cfd4d9; --any2: #e2e5e8; --none: #cfd4d9; } [data-theme=dark] .x11 { --bg: #131517; --ink: #f0f2f4; --quiet: #9ba2a9; --k: #17191c; --now2: #cbab3d; --later2: #6f9ac4; --any2: #969da4; }
+.w.x11.main { width: 800px; height: 470px; border-radius: 20px; } .x11 .table { flex: 1; display: grid; grid-template-columns: 1.75fr 1fr 1fr; gap: 18px; margin: 0 18px 16px; } .x11 .table .deck { margin: 0; } .x11 .cd.b.sm { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 14px 16px; gap: 6px; } .x11 .cd.b.sm .t { font-size: 20px; line-height: 1.12; letter-spacing: -.02em; white-space: normal; font-weight: 700; } .x11 .cd.b.sm .d { margin: 0; } .x11 .hd { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14.5px; font-weight: 700; width: 100%; } .x11 .hd span + span { color: var(--quiet); font-weight: 400; } .x11 .col { display: flex; flex-direction: column; min-width: 0; } .x11.quick .qc { background: var(--later); color: var(--k0); } .x11 .edge { background: var(--now2); } .x11 .edge + .edge { background: var(--now); }
+
+/* 12 Quiet */
+.x12 { --bg: #3d5873; --ink: #ffffff; --quiet: #c9d7e4; --k: #1a2a3a; --k0: #1a2a3a; --c0: #ffffff; --c1: #d3dfea; --c2: #b9cadb; --c3: #a0b6cb; --c4: #8aa3bb; --c5: #7891ab; --c6: #67819c; } [data-theme=dark] .x12 { --bg: #1f3042; --c0: #eef3f8; --c1: #b9c9d8; --c2: #9fb3c6; --c3: #879db3; --c4: #8297ad; --c5: #758ba2; --c6: #6c8299; }
+.x12.main .deck { --p: 11px; } .x12.main .cd { transition: top .28s cubic-bezier(.3, .9, .3, 1), height .28s cubic-bezier(.3, .9, .3, 1); } .x12.main .cd.b { top: calc(var(--j) * var(--p)); height: 70px; } .x12.main .cd.f { top: calc(var(--n) * var(--p)); height: calc(526px - var(--n) * var(--p)); } .x12.main .cd.b > span { opacity: 0; transition: opacity .2s; } .x12.main .deck:has(.cd.b:hover, .cd.b:focus-visible) { --p: 40px; } .x12.main .deck:has(.cd.b:hover, .cd.b:focus-visible) .cd.b > span { opacity: 1; } .x12 .cd.b.n4, .x12 .cd.b.n5, .x12 .cd.b.n6 { color: #0b1723; } .x12.main .cd.f { --z: 54px; } .x12.quick .qc { background: var(--c0); color: var(--k0); } @media (prefers-reduced-motion: reduce) { .x12.main .cd, .x12.main .cd.b > span { transition: none; } }
+
+/* 13 Margin */
+.x13 { --bg: #f1f2ec; --ink: #272c10; --quiet: #5f6547; --k: #272c10; --k0: #fbfdf0; --c0: #56631b; --c1: #c3cd93; --c2: #ced7a7; --c3: #d9e0bb; --c4: #e2e8cc; --c5: #eaeeda; --c6: #ffffff; } [data-theme=dark] .x13 { --bg: #13150d; --ink: #f0f3df; --quiet: #a6ad8b; --k: #f0f3df; --k0: #202608; --c0: #c5d676; --c1: #4d5820; --c2: #434c1e; --c3: #39411b; --c4: #303719; --c5: #282e17; --c6: #252a1a; }
+.x13 .at { position: absolute; left: 6px; font-size: 14px; color: var(--quiet); font-variant-numeric: tabular-nums; } .x13 .cd.b .d { display: none; }
+
+.stage.wide { overflow-x: auto; } .w.x9.main, .w.x11.main { max-width: none; }
+.stage:not(.live) .cd { view-transition-name: none !important; }
+@media (max-width: 1080px) { .stage.wide .side { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1080px) { .head { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="box" viewBox="0 0 20 20"><path d="M3 4h14v3.5H3zM4.2 7.5V16h11.6V7.5M8 11h4"/></symbol>
+<symbol id="set" viewBox="0 0 20 20"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></symbol>
+<symbol id="plus" viewBox="0 0 20 20"><path d="M10 3.5v13M3.5 10h13"/></symbol>
+<symbol id="rep" viewBox="0 0 20 20"><path d="M4 9V8a2.5 2.5 0 0 1 2.500-2.500H16M13.500 3 16 5.500 13.500 8M16 11v1a2.500 2.500 0 0 1-2.500 2.500H4M6.500 17 4 14.500 6.500 12"/></symbol>
+</defs></svg>
+
+<nav class="top" id="nav"></nav>
+<div class="intro">
+  <h1>Three kept, ten new</h1>
+  <p>Moss, Signal and Index with your changes, then ten more. The decks work: press a card, press Done or Tomorrow, and try the filters.</p>
+</div>
+<main id="book"></main>
+<div class="end">
+  <h2>How to answer</h2>
+  <p>Colour, stack and filter can still be mixed freely, such as “the stack of 8, the colours of 1, the filter of 3”.</p>
+</div>
+
+<script>
+const TEXT = "Water the plants", SAY = "Every Monday at 9:00, then daily until done";
+const ic = (n, s = 18) => `<svg width="${s}" height="${s}" aria-hidden="true"><use href="#${n}"/></svg>`;
+const lights = () => `<div class="lights"><i></i><i></i><i></i><span>${ic("box")}${ic("set")}</span></div>`;
+const caret = `<span class="caret"></span>`;
+const icon = (bg, inner) => `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="${bg}"/>${inner}</svg>`;
+const glyph = inner => `<svg viewBox="0 0 20 20" aria-hidden="true">${inner}</svg>`;
+const cmdsOf = g => [[g, "⌘O"], ["Settings", "⌘,"], ["Quit", "⌘Q"]].map(([a, b]) => `<button class="cmd">${a}<span class="q">${b}</span></button>`).join("");
+const win = (n, kind, html) => `<div class="w ${n} ${kind}">${html}</div>`;
+const tray = (g, panel) => `<div class="mb"><div class="mbar"><span>${g}</span>Tue 5 Jan&ensp;12:20</div>${panel}</div>`;
+// The decks work: press a card to bring it to the front, finish it, put it off, or filter.
+const ITEMS = [
+  { k: "pay", t: "Pay for the internet", w: "Yesterday", s: "Since yesterday", g: "now", late: 1 },
+  { k: "mum", t: "Call mum about the weekend", w: "14:30", s: "In 2 h 10 min", g: "now" },
+  { k: "dia", t: "Подзвонити в Дію", w: "16:00", s: "In 3 h 40 min", g: "now" },
+  { k: "pla", t: "Water the plants", w: "Monday", s: "11 January, and every Monday", g: "later" },
+  { k: "ren", t: "Rent", w: "1 Feb", s: "1 February, and every month", g: "later" },
+  { k: "pas", t: "Passport expires", w: "1 Apr", s: "1 April", g: "later" },
+  { k: "doo", t: "Door code at Olena’s: 4417", w: "", s: "Any time", g: "any" },
+  { k: "kny", t: "Книги: Тигролови, Місто", w: "", s: "Any time", g: "any" },
+  { k: "win", t: "The wine was Saperavi 2021", w: "", s: "Any time", g: "any" },
+];
+const FILTERS = [["all", "All"], ["now", "Today"], ["later", "Later"], ["any", "Any time"]];
+const NONE = { k: "none", t: "Nothing left", s: "Enjoy it", g: "none" };
+const fresh = () => ({ list: ITEMS.map(x => ({ ...x })), f: "all" });
+/** The cards to show, the front one first. What doesn't fit shares the last card. */
+const cards = (st, most = 6) => {
+  const l = st.list.filter(x => st.f === "all" || x.g === st.f);
+  if (!l.length) return [NONE];
+  return l.length > most + 1 ? [...l.slice(0, most), { k: "more", t: `${l.length - most} ${l.slice(most).every(x => x.g === "any") ? "any time" : "more"}`, w: "", go: "any" }] : l;
+};
+const fit = t => t.length <= 20 ? 1 : t.length <= 27 ? .84 : .7;
+const acts = x => x.k === "none" ? `<button data-a="reset">Start over</button>` : `<button data-a="done">Done</button><button data-a="off">Tomorrow</button>`;
+const vt = (x, p) => p ? "" : `view-transition-name:c-${x.k};`;
+const F = (x, p, style = "", more = "", act = acts(x)) => `<div class="cd f ${x.late ? "late" : ""}" style="${vt(x, p)}--l:${fit(x.t)};background:var(--c0);z-index:30;${style}">${more}<span class="t">${x.t}</span><small>${x.s}</small><span class="act">${act}</span></div>`;
+const B = (x, i, p, style, more = "") => `<button class="cd b n${i} ${x.late ? "late" : ""}" ${x.go ? `data-f="${x.go}"` : `data-k="${x.k}"`} style="${vt(x, p)}background:var(--c${Math.min(i, 6)});z-index:${20 - i};${style}">${more}<span class="t">${x.t}</span><span class="d">${x.w}</span></button>`;
+const filters = (st, names = FILTERS) => `<div class="flt">${names.map(([f, n]) => `<button data-f="${f}" class="${st.f === f ? "on" : ""}" aria-pressed="${st.f === f}">${n}</button>`).join("")}</div>`;
+/** Cards that stand behind the front one and show their top edge. Drawn from the back, so that the front is on top. */
+const up = (l, h, pitch, p, { inset = 5, more = () => "", front = x => F(x, p, "", "") , full = 0, top = 0 } = {}) => {
+  const n = l.length - 1, y = i => top + (n - i) * pitch;
+  return l.slice(1).map((x, j) => { const i = j + 1; return B(x, i, p, `top:${y(i)}px;left:${i * inset}px;right:${i * inset}px;height:${full ? h - y(i) : pitch + 34}px`, more(x, i)); }).reverse().join("") + front(l[0]).replace("style=\"", `style="top:${top + n * pitch}px;height:${h - top - n * pitch}px;`);
+};
+const foot = `<button class="foot">New<span>⌘N</span></button>`;
+const deck = (h, html) => `<div class="deck" style="${h ? `height:${h}px` : ""}">${html}</div>`;
+const quickW = (n, { text = TEXT, more = "", before = `<div class="edge"></div><div class="edge"></div>`, after = "", days = ["Any time", "Today", "Tomorrow", "Mon 11 Jan"] } = {}) => win(`x x${n}`, "quick", `${before}<div class="qc">${more}<div class="text">${text}${caret}</div><div class="say"><span>${SAY}</span><span>↩</span></div></div>${after}<div class="qs">${days.map((d, i) => `<span class="${i === 3 ? "on" : ""}">${d}</span>`).join("")}</div>`);
+const G = glyph(`<path d="M5 3h10M4 6h12"/><rect x="3" y="9" width="14" height="8" rx="2" fill="currentColor"/>`);
+const panelW = (n, html) => tray(G, win(`x x${n}`, "panel", `${html}<button class="cmd new">New<span>⌘N</span></button>${cmdsOf(G)}`));
+const badge = (bg, a, b, c, r = 5) => icon(bg, `<rect x="16" y="11" width="32" height="24" rx="${r}" fill="${a}"/><rect x="13" y="18" width="38" height="24" rx="${r}" fill="${b}"/><rect x="10" y="26" width="44" height="28" rx="${r}" fill="${c}"/>`);
+const SHORT = { mum: "Call mum" }, few = st => { const l = cards({ ...st, f: "all" }, 9).slice(0, 3); return l.map((x, i) => i && SHORT[x.k] ? { ...x, t: SHORT[x.k] } : x); };
+
+/** Cards that hang below the front one and show their bottom edge. */
+const down = (l, h, p, { inset = 5, pitch = () => 44, box = i => `left:${i * inset}px;right:${i * inset}px`, extra = () => "" } = {}) => {
+  let y = h - l.slice(1).reduce((s, x) => s + pitch(x), 0);
+  const first = F(l[0], p, `top:0;height:${y}px`);
+  return l.slice(1).map((x, j) => { const b = pitch(x), s = B(x, j + 1, p, `top:${y - 40}px;height:${b + 40}px;${box(j + 1)}`) + extra(x, y, b); y += b; return s; }).reverse().join("") + first;
+};
+const hang = { before: "", after: `<div class="edge"></div><div class="edge"></div>` };
+const shown = st => st.list.filter(x => st.f === "all" || x.g === st.f);
+const noBg = s => s.replace(/(class="cd f[^>]*?)background:var\(--c0\);/, "$1");
+const THREE = FILTERS.slice(1);
+const big = s => s[0].toUpperCase() + s.slice(1);
+/** The items by day. A day is one card, and the day of the front item comes first. */
+const days = l => { const m = new Map(); l.forEach(x => { const d = x.g === "now" ? "Today" : x.g === "any" ? "Any time" : x.w; m.set(d, [...(m.get(d) ?? []), x]); }); return [...m].map(([d, xs]) => ({ d, xs })); };
+const dayCards = (st, h, pitch, p, most) => { const l = days(p ? st.list : shown(st)).slice(0, most); if (!l.length) return F(NONE, p, `top:0;height:${h}px`); const n = l.length - 1;
+  return l.slice(1).map((c, j) => B({ ...c.xs[0], t: c.xs.map(x => x.t).join(", "), w: c.d, late: 0 }, j + 1, p, `top:${(n - j - 1) * pitch}px;height:${pitch + 34}px`)).reverse().join("") + F(l[0].xs[0], p, `top:${n * pitch}px;height:${h - n * pitch}px`, "", "@").replace(`<span class="act">@</span>`, `<div class="rest">${l[0].xs.slice(1).map(x => `<button class="ln" data-k="${x.k}"><span>${x.t}</span><span>${x.w}</span></button>`).join("")}</div><span class="act">${acts(l[0].xs[0])}</span>`); };
+const folder = (st, g, p) => { const l = st.list.filter(x => x.g === g); return `<div class="tabs">${THREE.map(([k, n]) => `<${p ? "span" : `button data-f="${k}"`} class="${k === g ? "on" : ""}" style="--g:var(--${k})">${n}${p ? "" : `<i style="font-style:normal">${st.list.filter(x => x.g === k).length || ""}</i>`}</${p ? "span" : "button"}>`).join("")}</div><div class="deck" style="--g:var(--${g})">${F(l[0] ?? NONE, p)}${l.slice(1).map(x => `<button class="ln" data-k="${x.k}"><span>${x.t}</span><span>${x.w}</span></button>`).join("")}</div>`; };
+const tabbed = (l, h, pitch, p, top) => up(l, h, pitch, p, { inset: 0, top, more: x => x.w ? `<span class="tab ${x.g}" style="left:${x.g === "now" ? 0 : "33.33%"}">${x.w}</span>` : "", front: x => F(x, p, "", x.w ? `<span class="tab ${x.g}" style="left:${x.g === "now" ? 0 : "33.33%"}">${x.w}</span>` : "") }).replace(/<span class="d">[^<]*<\/span>/g, "");
+
+const book = [
+  { name: "Moss", icon: icon("#f1f4f8", `<rect x="17" y="30" width="30" height="25" rx="5" fill="#c3d9f3"/><rect x="14" y="24" width="36" height="24" rx="5" fill="#8fb9e8"/><rect x="10" y="10" width="44" height="30" rx="6" fill="#1a5bab"/>`),
+    colour: "Blue instead of green, still fading with time", stack: "Turned over: the front card is at the top, and the others hang below it", filter: "Words under the deck",
+    why: "You read from the top down, so the most important thing should be at the top. The deck then runs in the order of time, as a list does.",
+    main: st => { const l = cards(st), n = l.length - 1, H = 526, P = 44, fh = H - n * P; return win("x x1 hang", "main", `${lights()}${deck(0, l.slice(1).map((x, j) => B(x, j + 1, 0, `top:${fh + j * P - 40}px;height:${P + 40}px;left:${(j + 1) * 5}px;right:${(j + 1) * 5}px`)).reverse().join("") + F(l[0], 0, `top:0;height:${fh}px`))}${filters(st)}${foot}`); },
+    quick: () => quickW("1 hang", { before: "", after: `<div class="edge"></div><div class="edge"></div>` }),
+    panel: st => { const l = few(st), n = l.length - 1, H = 194, P = 38, fh = H - n * P; return panelW("1 hang", deck(H, l.slice(1).map((x, j) => B(x, j + 1, 1, `top:${fh + j * P - 40}px;height:${P + 40}px;left:${(j + 1) * 5}px;right:${(j + 1) * 5}px`)).reverse().join("") + F(l[0], 1, `top:0;height:${fh}px`))); } },
+  { name: "Signal", icon: badge("#d5d7da", "#f0f0f1", "#ffffff", "#cf2e17"),
+    colour: "None, until something is late. Then the front card is red, otherwise black", stack: "As before, all the same width, like a drawer of paper", filter: "In the title bar",
+    why: "Colour means exactly one thing here: you missed something. Bring another card to the front, and only the date of the late one stays red.",
+    main: st => win("x x2", "main", `${lights()}<div class="tb">${filters(st)}</div>${deck(0, up(cards(st), 558, 42, 0, { inset: 0 }).replace(/(class="cd f[^>]*?)background:var\(--c0\);/, "$1"))}${foot}`),
+    quick: () => quickW(2),
+    panel: st => panelW(2, deck(196, up(few(st), 196, 38, 1, { inset: 0 }).replace(/(class="cd f[^>]*?)background:var\(--c0\);/, "$1"))) },
+  { name: "Index", icon: icon("#dfe3e6", `<path d="M34 10h12v7h6v20H16V17h18z" fill="#f2d58f"/><path d="M22 20h13v6h17v20H12V26h10z" fill="#f3b9a6"/><path d="M8 29h16v6h32v20H8z" fill="#fff"/>`),
+    colour: "Muted office colours, and white for the front", stack: "Square cards. Only the tabs with the time are rounded, at the top", filter: "Tabs at the bottom, rounded only at the bottom",
+    why: "The times stand in a row of their own, so you can go by when or by what. A name gets the full width of its card.",
+    main: st => win("x x3", "main", `${lights()}${deck(0, up(cards(st), 520, 52, 0, { inset: 0, top: 6, more: (x, i) => x.w ? `<span class="tab" style="left:${(i * 62) % 322}px">${x.w}</span>` : "", front: x => F(x, 0, "", x.w ? `<span class="tab">${x.w}</span>` : "") }).replace(/<span class="d">[^<]*<\/span>/g, ""))}${filters(st)}${foot}`),
+    quick: () => quickW(3, { before: "", more: `<span class="tab">Mon 11 Jan 9:00</span>` }),
+    panel: st => panelW(3, deck(246, up(few(st), 246, 52, 1, { inset: 0, top: 22, more: (x, i) => x.w ? `<span class="tab" style="left:${i * 92}px">${x.w}</span>` : "", front: x => F(x, 1, "", x.w ? `<span class="tab">${x.w}</span>` : "") }).replace(/<span class="d">[^<]*<\/span>/g, ""))) },
+  { name: "Ink", icon: icon("#d9dbde", `<rect x="17" y="30" width="30" height="25" rx="5" fill="#f4f4f5"/><rect x="14" y="24" width="36" height="24" rx="5" fill="#ffffff"/><rect x="10" y="10" width="44" height="30" rx="6" fill="#17181a"/>`),
+    colour: "From Signal: black and white, and red only when something is late", stack: "From Moss: the front card on top, the others hang below", filter: "In the title bar",
+    why: "Moss and Signal in one. The card that matters is where you look first, and everything after it reads as a plain list.",
+    main: st => win("x x2 x4 hang", "main", `${lights()}<div class="tb">${filters(st)}</div>${deck(0, noBg(down(cards(st), 558, 0)))}${foot}`),
+    quick: () => quickW("2 x4 hang", hang),
+    panel: st => panelW("2 x4 hang", deck(194, noBg(down(few(st), 194, 1, { pitch: () => 38 })))) },
+  { name: "Register", icon: icon("#e4e7ea", `<path d="M28 17h14a3 3 0 0 1 3 3v6H25v-6a3 3 0 0 1 3-3z" fill="#6b7681"/><rect x="9" y="24" width="46" height="14" fill="#fbfcfc"/><path d="M12 28h14a3 3 0 0 1 3 3v6H9v-6a3 3 0 0 1 3-3z" fill="#c9301b"/><rect x="9" y="36" width="46" height="18" fill="#fff"/>`),
+    colour: "White paper. Only the tabs have colour: red is late, blue is today, grey is later", stack: "Square sheets with tabs, as in Index", filter: "Under the deck, in the same columns as the tabs",
+    why: "Index and Signal in one. The place of a tab says when: today is on the left, later is in the middle. Any time has no date, so it has no tab.",
+    main: st => win("x x5", "main", `${lights()}${deck(0, tabbed(cards(st), 532, 52, 0, cards(st).at(-1).w ? 22 : 0))}${filters(st, THREE).replace(/data-f="(\w+)" class="on"/, 'data-f="all" class="on"')}${foot}`),
+    quick: () => quickW(5, { before: "", more: `<span class="tab" style="left:33.33%">Mon 11 Jan</span>` }),
+    panel: st => panelW(5, deck(246, tabbed(few(st), 246, 52, 1, 22))) },
+  { name: "Days", icon: badge("#f3f0f3", "#e2d0df", "#cdb0c8", "#5c2f55"),
+    colour: "Plum, paler with every day", stack: "One card is one day, not one item", filter: "Words under the deck",
+    why: "Six things due today are still one card, with the first one large and the rest listed on it. The deck stays short however much you write down.",
+    main: st => win("x x6", "main", `${lights()}${deck(0, dayCards(st, 526, 44, 0, 7))}${filters(st)}${foot}`),
+    quick: () => quickW(6),
+    panel: st => panelW(6, deck(236, dayCards(st, 236, 38, 1, 2))) },
+  { name: "Unfold", icon: icon("#eceff1", `<rect x="10" y="10" width="44" height="20" rx="5" fill="#b4cdea"/><rect x="10" y="38" width="44" height="17" rx="5" fill="#c3d9c8"/><rect x="10" y="19" width="44" height="27" rx="5" fill="#255c9f"/>`),
+    colour: "Blue for today, green for later, grey for any time. The open card is the deep one", stack: "Nothing changes places: the card you press opens where it is", filter: "Words under the deck",
+    why: "The order of time never breaks. You always know where a card is, because it never jumps to the front. What is before it stands above, what is after it hangs below.",
+    main: st => { const l = cards(st), o = Math.max(0, l.findIndex(x => x.k === st.open)), P = 44, H = 526, fh = H - (l.length - 1) * P; return win("x x7", "main", `${lights()}${deck(0, l.map((x, i) => i === o ? F(x, 0, `top:${o * P}px;height:${fh}px;background:var(--${big(x.g)})`) : B(x, i, 0, `background:var(--${x.g ?? "any"});${i < o ? `top:${i * P}px;height:${P + 34}px;z-index:${i + 1}` : `top:${fh + (i - 1) * P - 34}px;height:${P + 34}px;z-index:${20 - i}`}`).replace('class="cd b', `class="cd b ${i > o ? "under" : ""}`)).join(""))}${filters(st)}${foot}`); },
+    quick: () => quickW(7),
+    panel: st => { const l = few(st); return panelW("7 hang", deck(194, down(l, 194, 1, { inset: 0, pitch: () => 38 }).replace(/background:var\(--c([12])\)/g, (_, i) => `background:var(--${l[i].g})`).replace("background:var(--c0)", `background:var(--${big(l[0].g)})`))); } },
+  { name: "Distance", icon: icon("#ededee", `<rect x="10" y="32" width="44" height="24" rx="5" fill="#f4e8c4"/><rect x="10" y="22" width="44" height="22" rx="5" fill="#efd588"/><rect x="10" y="9" width="44" height="26" rx="5" fill="#e6b638"/>`),
+    colour: "Ochre that dries out with time", stack: "The front card on top, and the space before each card is the time until it", filter: "Words under the deck",
+    why: "Two calls this afternoon sit close together, and April is a long way down. You feel how full the week is without reading a date.",
+    main: st => win("x x8 hang", "main", `${lights()}${deck(0, down(cards(st), 526, 0, { inset: 0, pitch: x => ({ pay: 36, mum: 36, dia: 36, pla: 54, ren: 66, pas: 82 })[x.k] ?? 36 }))}${filters(st)}${foot}`),
+    quick: () => quickW("8 hang", hang),
+    panel: st => panelW("8 hang", deck(190, down(few(st), 190, 1, { inset: 0, pitch: () => 36 }))) },
+  { name: "Divider", wide: 1, icon: icon("#e4eaeb", `<path d="M30 14h22a4 4 0 0 1 4 4v7H30z" fill="#93c4ca"/><path d="M30 27h26v11H30z" fill="#b8d9dd"/><path d="M30 40h26v6a4 4 0 0 1-4 4H30z" fill="#d8eaec"/><rect x="9" y="11" width="33" height="42" fill="#0d5560"/>`),
+    colour: "Petrol, with paler tabs", stack: "A binder: one square sheet, and a tab at its side for every other", filter: "Words at the bottom",
+    why: "The rule of your Index, turned on its side: the sheet is square, only the tabs are round. Names stay level, so they are easier to read than on the spines of the last book.",
+    main: st => { const l = cards(st), n = l.length - 1; return win("x x9", "main", `${lights()}${deck(0, l.slice(1).map((x, j) => B(x, j + 1, 0, `top:${12 + j * 58}px;height:52px;left:auto;right:0;width:${n ? 316 : 0}px`)).join("") + F(l[0], 0, `top:0;height:360px;right:${n ? 302 : 0}px`))}<div style="display:flex;align-items:center;justify-content:space-between">${filters(st)}<button class="foot" style="width:auto;gap:22px;padding-top:14px">New<span>⌘N</span></button></div>`); },
+    quick: () => quickW(9),
+    panel: st => { const l = few(st); return panelW(9, deck(150, l.slice(1).map((x, j) => B({ ...x, w: "" }, j + 1, 1, `top:${14 + j * 46}px;height:40px;left:auto;right:0;width:146px`)).join("") + F(l[0], 1, `top:0;height:150px;right:134px`))); } },
+  { name: "Folders", f: "now", icon: icon("#eef0f3", `<path d="M40 16h10a4 4 0 0 1 4 4v10H36V20a4 4 0 0 1 4-4z" fill="#d0d9e6"/><path d="M14 11h14a4 4 0 0 1 4 4v9h22v29H10V15a4 4 0 0 1 4-4z" fill="#8fa8ca"/>`),
+    colour: "Slate, one shade for each folder", stack: "Three folders. The open one shows its first item large and the rest as lines", filter: "The folders themselves",
+    why: "Tabs you press at the top, as in a browser. There is no “All”: today is open, and the other two are one press away.",
+    main: st => win("x x10", "main", `${lights()}${folder(st, st.f, 0)}${foot}`),
+    quick: () => win("x x10", "quick", `<div class="tabs">${["Any time", "Today", "Tomorrow", "Mon 11 Jan"].map((d, i) => `<span class="${i === 3 ? "on" : ""}" style="--g:var(--${i === 3 ? "now" : "later"})">${d}</span>`).join("")}</div><div class="qc" style="--g:var(--now)"><div class="text">${TEXT}${caret}</div><div class="say"><span>${SAY}</span><span>↩</span></div></div>`),
+    panel: st => panelW(10, folder({ ...st, list: st.list.map(x => SHORT[x.k] ? { ...x, t: SHORT[x.k] } : x) }, "now", 1)) },
+  { name: "Table", wide: 1, icon: icon("#f4f5f6", `<rect x="8" y="16" width="26" height="33" rx="5" fill="#ffd74a"/><rect x="37" y="16" width="19" height="15" rx="4" fill="#94c4f0"/><rect x="37" y="34" width="19" height="15" rx="4" fill="#cfd4d9"/>`),
+    colour: "Yellow for today, blue for later, grey for any time", stack: "Three decks next to each other. The one you press becomes the large one", filter: "None needed, everything is out",
+    why: "Nothing to filter and nothing hidden behind a word. It needs a wide window, and it shows the most of all of these at once.",
+    main: st => { const front = st.list[0]; const gs = THREE.map(([g, n]) => ({ g, n, l: st.list.filter(x => x.g === g) })).filter(d => d.l.length).sort((a, b) => (b.g === front?.g) - (a.g === front?.g)); const H = 340, P = 38;
+      const col = ({ g, n, l }, first) => { const m = l.slice(0, 5), k = m.length - 1, fh = H - k * P; return `<div class="col"><div class="hd"><span>${n}</span><span>${l.length}</span></div><div class="deck hang" style="margin:0">${m.slice(1).map((x, j) => B(x, j + 1, 0, `top:${fh + j * P - 40}px;height:${P + 40}px;background:color-mix(in srgb, var(--${g}2) ${100 - j * 10}%, var(--bg))`)).reverse().join("")}${first ? F(l[0], 0, `top:0;height:${fh}px;background:var(--${g})`) : B(l[0], 1, 0, `top:0;height:${fh}px;background:var(--${g});z-index:30`).replace('class="cd b', 'class="sm cd b')}</div></div>`; };
+      return win("x x11", "main", `${lights()}<div class="table">${gs.length ? gs.map((d, i) => col(d, !i)).join("") : `<div class="col"><div class="deck" style="margin:0">${F(NONE, 0, `top:0;height:${H}px;background:var(--any)`)}</div></div>`}</div>${foot}`); },
+    quick: () => quickW(11),
+    panel: st => { const l = few(st); return panelW("11 hang", deck(194, down(l, 194, 1, { inset: 0, pitch: () => 38 }).replace(/background:var\(--c([12])\)/g, (_, i) => `background:var(--${l[i].g}2)`).replace("background:var(--c0)", `background:var(--${l[0].g})`))); } },
+  { name: "Quiet", icon: icon("#3d5873", `<rect x="10" y="14" width="44" height="20" rx="5" fill="#8aa3bb"/><rect x="10" y="19" width="44" height="20" rx="5" fill="#b9cadb"/><rect x="10" y="24" width="44" height="30" rx="5" fill="#fff"/>`),
+    colour: "The window has the colour, and the card is white", stack: "Only thin edges, until you point at them. Then they open and show their names", filter: "Words under the deck",
+    why: "The calmest one: you see how much there is, but not what. Move the pointer onto the edges to try it. The panel always shows the names.",
+    main: st => { const l = cards(st), n = l.length - 1; return win("x x12", "main", `${lights()}<div class="deck" style="--n:${n}">${l.slice(1).map((x, j) => B(x, j + 1, 0, `--j:${n - j - 1}`)).reverse().join("")}${F(l[0], 0)}</div>${filters(st)}${foot}`); },
+    quick: () => quickW(12),
+    panel: st => panelW(12, deck(194, up(few(st), 194, 38, 1, { inset: 0 }))) },
+  { name: "Margin", icon: icon("#f1f2ec", `<rect x="26" y="40" width="28" height="15" rx="4" fill="#d9e0bb"/><rect x="21" y="31" width="33" height="16" rx="4" fill="#c3cd93"/><rect x="10" y="10" width="44" height="27" rx="5" fill="#56631b"/><path d="M10 43h6M10 51h6" stroke="#5f6547" stroke-width="3"/>`),
+    colour: "Olive, paler with time", stack: "The front card on top, the others step in from the left", filter: "Words under the deck",
+    why: "The times leave the cards and stand in the margin, as in a diary. You can run down one column of times and ignore the rest.",
+    main: st => win("x x13 hang", "main", `${lights()}${deck(0, down(cards(st), 526, 0, { box: i => `left:${66 + i * 8}px;right:0`, extra: (x, y, b) => `<span class="at" style="top:${y + b - 31}px">${x.w}</span>` }))}${filters(st)}${foot}`),
+    quick: () => quickW("13 hang", hang),
+    panel: st => panelW("13 hang", deck(194, down(few(st), 194, 1, { pitch: () => 38, box: i => `left:${62 + i * 8}px;right:0`, extra: (x, y, b) => `<span class="at" style="top:${y + b - 28}px">${x.w}</span>` }))) },
+];
+const states = book.map(b => ({ ...fresh(), f: b.f ?? "all" }));
+const stage = i => { const b = book[i], st = states[i]; return `${b.main(st)}<div class="side">${b.quick()}${b.panel(st)}</div>`; };
+document.getElementById("nav").innerHTML = book.map((b, i) => `<a href="#s${i + 1}">${i + 1} ${b.name}</a>`).join("") + `<button id="mode">Dark</button>`;
+document.getElementById("book").innerHTML = book.map((b, i) => `${i === 3 ? `<div class="part"><h1>Ten new ones</h1><p>4 and 5 combine the three you kept. From 6 on, each changes how the deck itself works.</p></div>` : ""}<section id="s${i + 1}"><div class="head"><div class="name">${b.icon}<h2>${i + 1} ${b.name}</h2></div><div><p>${b.why}</p><dl><dt>Colour</dt><dd>${b.colour}</dd><dt>Stack</dt><dd>${b.stack}</dd><dt>Filter</dt><dd>${b.filter}</dd></dl></div></div><div class="stage ${b.wide ? "wide" : ""}" data-i="${i}">${stage(i)}</div></section>`).join("");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+document.getElementById("book").addEventListener("click", e => {
+  const hit = e.target.closest("[data-k],[data-a],[data-f]"), box = hit?.closest(".stage");
+  if (!hit) return;
+  const st = states[box.dataset.i], { k, a, f } = hit.dataset;
+  const here = shown(st), front = here.find(x => x.k === st.open) ?? here[0];
+  if (f) st.f = f;
+  else if (k && book[box.dataset.i].name === "Unfold") st.open = k;
+  else if (k) st.list = [st.list.find(x => x.k === k), ...st.list.filter(x => x.k !== k)];
+  else if (a === "reset") Object.assign(st, fresh(), { f: book[box.dataset.i].f ?? "all", open: null });
+  else st.list = st.list.filter(x => x !== front);
+  if (a === "off") { const at = st.list.findIndex(x => x.g !== "now"); st.list.splice(at < 0 ? st.list.length : at, 0, { ...front, w: "Tomorrow", s: "Tomorrow at 9:00", g: "later", late: 0 }); }
+  const redraw = () => { box.innerHTML = stage(box.dataset.i); };
+  // Only the deck that was touched may name its cards, since a name may exist once on a page.
+  document.querySelectorAll(".stage").forEach(s => s.classList.toggle("live", s === box));
+  if (document.startViewTransition && !still.matches) document.startViewTransition(redraw); else redraw();
+});
+const mode = document.getElementById("mode"), root = document.documentElement;
+const set = t => { root.dataset.theme = t; mode.textContent = t === "dark" ? "Light" : "Dark"; };
+mode.onclick = () => set(root.dataset.theme === "dark" ? "light" : "dark");
+set(new URLSearchParams(location.search).get("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+</script>
