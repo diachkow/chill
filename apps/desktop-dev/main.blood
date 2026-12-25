@@ -1,0 +1,35 @@
+namespace chill_desktop_dev
+
+/// The same as `chill_desktop.main`, except that everything has to be inside `CHILL_SANDBOX`, that `CHILL_NOW` can move the
+/// clock, and that nothing reaches you: no window, no notification, no login item.
+pub fn main() -> u8 {
+    provide { std.sys.Host, chill.drive.Drive, chill.mac.Mac, chill.sqlite.Sqlite3, std.os.Libc, ui.WindowHost } {
+        try {
+            let folder = chill.local.sandbox()?
+            // Before anything touches AppKit.
+            if !chill.drive.start() { fail chill.Problem { kind: .Unavailable("start it with `mise run desktop start`") } }
+            let ahead = chill.local.clock_ahead()?
+            provide {
+                chill.local.MovedClock(ahead)
+                chill.local.PretendGoogle(folder)
+                chill.sqlite.Sqlite(chill.local.items_file(folder))
+                chill.Items.Local
+                Logged
+                Never
+                std.tasks.PoolTasks
+            } { chill_desktop.run()? }
+        } catch { problem => chill_desktop.complain(problem) }
+    }
+}
+
+/// Reminders go to `build/desktop/log`, not to the user's screen.
+layer Logged: chill.Notices needs { std.sys.Stdio } {
+    fn show(item: chill.Item) { std.sys.Stdio.eprintln("reminds of ${item.id}: ${item.text}") }
+    fn keep_only(ids: Vec<u64>) { let _ = ids.len() }
+}
+
+/// Never opens at login, whatever is pressed.
+layer Never: chill.mac.AtLogin {
+    fn is_on() -> bool { false }
+    fn set(on: bool) { let _ = on }
+}

@@ -65,10 +65,10 @@ git status --short
 git add <the files of this increment>    # never `git add -A`
 git diff --cached
 git commit -m "✨ (cli): Add a command to finish a task"
-git push    # once there is a remote
+git push
 ```
 
-- Work directly on `main`. Push after every commit, once there is a remote.
+- Work directly on `main`. Push after every commit.
 - Commits are signed. If signing fails, tell the user. Don't turn it off.
 - If a push is rejected, `git pull --rebase`, rerun the check and push. Never force-push.
 - Never use `gh`: it is signed in to the user's work account.

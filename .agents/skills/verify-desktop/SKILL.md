@@ -32,6 +32,9 @@ mise run desktop stop
 - `press` takes a key by its place on a US keyboard. A sequence is separate keys: `press g g`.
 - `type` writes into the focused field only.
 - `click` counts in points from the top left corner of the window. In a screenshot that is `x / 2 - 24` and `y / 2 - 24` on a Retina display.
+- There are three windows: the main one, the panel (`icon` opens it) and the quick window (`press cmd+n`). Commands go to the one that opened last, and `shot` shows that one alone. `press cmd+o` in the panel brings the main one back.
+- Reminders are written to `build/desktop/log`. `CHILL_NOW='2027-01-05 14:30' mise run desktop start` moves the clock.
+- To look at many items, fill the same data with the CLI: `CHILL_SANDBOX=$PWD/build/desktop build/chill-dev add …`.
 - `tree` prints what VoiceOver sees. The terminal needs the Accessibility permission. It says what exists, the screenshot says whether it looks right. You need both.
 
 ## How it stays hidden
@@ -49,6 +52,7 @@ The development app, `apps/desktop-dev`, calls `chill.drive.start()` first in `m
 - `shot` waits until everything is at rest. A flash or a jump on the way doesn't show.
 - Window buttons look grey, because the app never comes to the front. That is expected.
 - A notification of the app would appear in front of the user. The development build must not post any.
+- The menu bar icon itself, the notification centre, `chill://` links and opening at login only exist in the installed app.
 - These need the user: a real keyboard, the menus, how movements feel. Ask instead of claiming them.
 
 ## Problems

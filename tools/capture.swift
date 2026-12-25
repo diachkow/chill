@@ -42,9 +42,14 @@ func onScreen() async throws -> SCShareableContent {
     }
     if app.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
   }
+  guard app.allSatisfy({ $0.windowLayer < Int(CGWindowLevelForKey(.desktopWindow)) - 1 }) else {
+    fail("a window is above the wallpaper, where the user can see it")
+  }
   guard let first = app.first else {
     fail("process \(pid) has no window. Is the display asleep or locked?")
   }
+  // A panel or the quick window alone, even if the main window is open behind it.
+  if let panel = app.first(where: { $0.title != "chill" }) { app = [panel] }
   let frame = app.reduce(first.frame) { $0.union($1.frame) }.insetBy(dx: -24, dy: -24)
 
   // AppKit counts from the bottom left of the primary screen, ScreenCaptureKit from the top left.
@@ -54,8 +59,6 @@ func onScreen() async throws -> SCShareableContent {
       x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height),
     styleMask: .borderless, backing: .buffered, defer: false)
   window.contentView = Backdrop()
-  let wallpaper = Int(CGWindowLevelForKey(.desktopWindow)) - 1
-  guard app.allSatisfy({ $0.windowLayer < wallpaper }) else { fail("a window is above the wallpaper, where the user can see it") }
   window.level = NSWindow.Level(rawValue: first.windowLayer - 1)
   window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
   window.orderFrontRegardless()

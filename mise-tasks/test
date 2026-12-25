@@ -4,4 +4,8 @@ set -euo pipefail
 mkdir -p build
 blood build --dev chill_cli_dev.main -o build/chill-dev
 blood build chill_cli.main -o build/chill
-CHILL_DEV=$PWD/build/chill-dev CHILL_RELEASE=$PWD/build/chill exec blood test "$@"
+blood build --dev chill_desktop_dev.main -o build/chill-desktop-dev
+blood build chill_desktop.main -o build/chill-desktop
+CHILL_DEV=$PWD/build/chill-dev CHILL_RELEASE=$PWD/build/chill \
+  CHILL_DESKTOP_DEV=$PWD/build/chill-desktop-dev CHILL_DESKTOP_RELEASE=$PWD/build/chill-desktop \
+  exec blood test "$@"

@@ -132,10 +132,11 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 ## Mac app
 
 - A normal window with the list, the archive and the settings
-- A menu bar icon. Clicking it shows up to 3 items and "Add"
+- A menu bar icon. Clicking it shows up to 3 items and a button for a new one
 - A quick window for adding, which floats over whatever you are doing, as Raycast does
 - `chill://add` opens the quick window. In Raycast, that is a Quicklink with a hotkey, so no extension is needed
-- It starts at login if you want, and closing the window leaves the menu bar icon running. Without that, the Mac can't remind you
+- It starts at login if you want, and then shows only the icon. Closing the window leaves the icon running. Without that, the Mac can't remind you
+- Changes made by the CLI show up within 2 seconds
 
 ## How it works
 
@@ -234,6 +235,7 @@ If something here fails on the real Cloudflare, the fallback is `wrangler deploy
 ```
 pkg/core       chill            items, repeating, what is due, the format of requests
 pkg/sqlite     chill.sqlite     `Storage` in a file
+pkg/mac        chill.mac        the menu bar icon, notifications, opening at login
 pkg/local      chill.local      what stands in for the server until there is one: the pretend login, the folder
 pkg/client     chill.client     talks to the server from a Mac: HTTPS, live changes, Keychain
 apps/server    chill_server     the core on Cloudflare, and host.mjs

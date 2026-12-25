@@ -1,0 +1,86 @@
+/// The panel under the icon in the menu bar: a way to write something down, and the few items that matter now.
+namespace chill_desktop
+
+const PANEL_TITLE: str = "chill panel"
+const PANEL_WIDTH: f32 = 290.0
+const PANEL_ITEMS: u64 = 3
+const EDGE: f32 = 12.0
+const COMMAND: f32 = 28.0
+const ITEM: f32 = 36.0
+
+priv fn shown(s: State) -> Vec<chill.Item> { s.groups().first(PANEL_ITEMS) }
+
+priv fn panel_height(s: State) -> f32 {
+    let items = shown(s).len().to_f32()
+    let box = if items > 0.0 { items * ITEM + 8.0 + EDGE } else { 0.0 }
+    EDGE + 38.0 + EDGE + box + 3.0 * COMMAND + 8.0
+}
+
+pub fn draw_panel(s: State, mut v: ui.View<Msg>) {
+    let p = Palette.of(s.looks)
+    let wide = PANEL_WIDTH - 2.0 * EDGE
+    let pad = ui.Insets { left: EDGE, top: EDGE, right: EDGE, bottom: 8.0, specified: true }
+    v.col("root", ui.Box { style: v.style(ui.Style { bg: .Some(p.glass) }), w: .Fill, h: .Fill, pad, gap: EDGE }) { mut v =>
+        if s.is_logged_in() {
+            button(s, p, Button { key: "new", label: "New item", weight: .Main, width: wide, height: 38.0 }, .New, mut v)
+        } else {
+            button(s, p, Button { key: "google", label: "Continue with Google", weight: .Main, width: wide, height: 38.0 }, .Login, mut v)
+        }
+        let items = shown(s)
+        if !items.is_empty() {
+            let style = v.style(ui.Style { bg: .Some(p.raised), border_w: 1.0, border: .Some(p.rule), radius: 10.0, pad: ui.Insets.xy(4.0, 4.0) })
+            v.col("items", ui.Box { style }) { mut v => for item in items { panel_item(s, p, item, wide - 8.0, mut v) } }
+        }
+        v.col("commands", ui.Box {}) { mut v =>
+            command(s, p, Command { words: LOGO, said: "Open chill", keys: "⌘O" }, .OpenMain(.List), wide, mut v)
+            command(s, p, Command { words: "Settings", said: "Settings", keys: "⌘," }, .OpenMain(.Settings), wide, mut v)
+            command(s, p, Command { words: "Quit", said: "Quit", keys: "⌘Q" }, .Quit, wide, mut v)
+        }
+    }
+    let held = ui.Mods { cmd: true }
+    v.key(.Escape, ui.Mods {}, .Close(.Panel))
+    v.key(.Char { ch: 'n' }, held, .New)
+    v.key(.Char { ch: 'o' }, held, .OpenMain(.List))
+    v.key(.Char { ch: ',' }, held, .OpenMain(.Settings))
+    v.key(.Char { ch: 'q' }, held, .Quit)
+}
+
+priv fn panel_item(s: State, p: Palette, item: chill.Item, wide: f32, mut v: ui.View<Msg>) {
+    v.row("item-${item.id}", ui.Box { h: .Fixed { pt: ITEM }, align: .Center }) { mut v =>
+        circle(s, p, item, mut v)
+        let style = v.style(ui.Style { hover_bg: .Some(p.hover), pressed_bg: .Some(p.hover), radius: 6.0 })
+        let room = wide - 28.0
+        v.row("words", ui.Box { style, w: .Fixed { pt: room }, h: .Fixed { pt: 28.0 }, align: .Center, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
+            v.on_click(.Open(item.id))
+            v.describe(0, item.text)
+            ring(s, p, v.scope_id(), room, 28.0, 6.0, mut v)
+            let when = panel_when(item, s.today())
+            let taken = if when.is_empty() { 0.0 } else { v.measure_text(when, font(12.0, REGULAR)) + 10.0 }
+            text(mut v, "text", cut(mut v, first_line(item), 13.0, room - 14.0 - taken), 13.0, REGULAR, p.text)
+            v.space()
+            text(mut v, "when", when, 12.0, REGULAR, p.quiet)
+        }
+    }
+}
+
+/// Everything with a date here is due, so today needs no word, only its time.
+priv fn panel_when(item: chill.Item, today: std.time.Date) -> str {
+    let .Some(remind) = item.remind else { return "" }
+    if remind.due != today { return chill.day_wording(remind.due, today) }
+    if remind.at is .Some(at) { at.text() } else { "" }
+}
+
+/// `said` is for whoever can't see the `words`.
+priv struct Command { words: str, said: str, keys: str }
+
+priv fn command(s: State, p: Palette, c: Command, move msg: Msg, wide: f32, mut v: ui.View<Msg>) {
+    let style = v.style(ui.Style { hover_bg: .Some(p.hover), pressed_bg: .Some(p.hover), radius: 6.0, pad: ui.Insets.xy(6.0, 0.0) })
+    v.row(c.said, ui.Box { style, h: .Fixed { pt: COMMAND }, align: .Center }) { mut v =>
+        v.on_click(move msg)
+        v.describe(0, c.said)
+        ring(s, p, v.scope_id(), wide, COMMAND, 6.0, mut v)
+        text(mut v, "words", c.words, 13.0, REGULAR, p.text)
+        v.space()
+        text(mut v, "keys", c.keys, 13.0, REGULAR, p.quiet)
+    }
+}

@@ -1,0 +1,125 @@
+/// What the views share.
+namespace chill_desktop
+
+/// The symbol of the app, here, in the menu bar and in the Dock.
+const LOGO: str = "🧊"
+
+/// Of everything that can be pressed, as a radius.
+const ROUND: f32 = 8.0
+
+priv fn font(size: f32, face: u8) -> ui.Font { ui.Font.sized(size, face) }
+
+priv fn text(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, color: ui.Color) {
+    v.text(key, words, v.style(ui.Style { font: font(size, face), color: .Some(color) }))
+}
+
+/// Words that may need several lines. pkg/ui counts them a little too low and cuts off the lower end of the last one. So an
+/// invisible copy decides the height, and the real one gets a few points more.
+priv fn paragraph(mut v: ui.View<Msg>, key: str, words: str, size: f32, color: ui.Color) {
+    let used = font(size, REGULAR)
+    v.stack(key, ui.Box {}) { mut v =>
+        let below = ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 3.0, specified: true }
+        v.text("height", words, v.style(ui.Style { font: used, opacity: 0.0, pad: below }))
+        v.decorative()
+        v.text_box("words", words, .Fill, .Fill, v.style(ui.Style { font: used, color: .Some(color) }))
+    }
+}
+
+/// The start of `words` that fits into `room` points, with `…` if something is missing.
+priv fn cut(mut v: ui.View<Msg>, words: str, size: f32, room: f32) -> str {
+    let used = font(size, REGULAR)
+    if v.measure_text(words, used) <= room { return words.clone() }
+    let kept = ""
+    for ch in words.chars() {
+        let longer = "$kept${std.text.from_scalar(ch)}"
+        if v.measure_text("$longer…", used) > room { break }
+        kept = longer
+    }
+    "${kept.trim()}…"
+}
+
+/// The ring around what the keyboard acts on. Call it first in a container of that size.
+priv fn ring(s: State, p: Palette, id: ui.Id, w: f32, h: f32, radius: f32, mut v: ui.View<Msg>) {
+    if s.ring != id { return }
+    let at = ui.Rect.new(-2.0, -2.0, w + 4.0, h + 4.0)
+    let _ = v.paint_rect(ui.PaintRect { at, fill: ui.Color.clear(), radius: radius + 2.0, border_w: 2.0, border_color: p.accent })
+}
+
+@derive(Copy, Eq)
+priv enum Weight { Main, Plain, Bare }
+
+priv struct Button { key: str, label: str, weight: Weight = .Plain, width: f32 = 0.0, height: f32 = 30.0, on: bool = false }
+
+/// A button with words. A `width` of 0 is as wide as they need.
+priv fn button(s: State, p: Palette, b: Button, move msg: Msg, mut v: ui.View<Msg>) {
+    let wide = if b.width > 0.0 { b.width } else { v.measure_text(b.label, font(13.0, STRONG)) + 24.0 }
+    let is_strong = b.weight is .Main || b.on
+    let fill = if is_strong { p.accent } else if b.weight is .Plain { p.raised } else { ui.Color.clear() }
+    let over = if is_strong { ui.Color.over_srgb(p.accent, p.on_accent, 0.10) } else { p.hover }
+    let box = ui.Box {
+        style: v.style(ui.Style { bg: .Some(fill), hover_bg: .Some(over), pressed_bg: .Some(over), radius: ROUND })
+        w: .Fixed { pt: wide }, h: .Fixed { pt: b.height }, align: .Center, justify: .Center
+    }
+    v.row(b.key, box) { mut v =>
+        v.on_click(move msg)
+        v.describe(ui.SELECTABLE | (if b.on { ui.SELECTED } else { 0u8 }), b.label)
+        ring(s, p, v.scope_id(), wide, b.height, ROUND, mut v)
+        text(mut v, "label", b.label, 13.0, STRONG, if is_strong { p.on_accent } else { p.text })
+        v.decorative()
+    }
+}
+
+/// A button with one of Apple's symbols, called `label` for whoever can't see it.
+priv fn symbol(s: State, p: Palette, key: str, name: str, label: str, on: bool, move msg: Msg, mut v: ui.View<Msg>) {
+    let box = ui.Box {
+        style: v.style(ui.Style { bg: .Some(if on { p.raised } else { ui.Color.clear() }), hover_bg: .Some(p.hover), pressed_bg: .Some(p.hover), radius: ROUND })
+        w: .Fixed { pt: 30.0 }, h: .Fixed { pt: 30.0 }, align: .Center, justify: .Center
+    }
+    v.row(key, box) { mut v =>
+        v.on_click(move msg)
+        v.describe(ui.SELECTABLE | (if on { ui.SELECTED } else { 0u8 }), label)
+        ring(s, p, v.scope_id(), 30.0, 30.0, ROUND, mut v)
+        icon(mut v, "icon", name, 15.0, if on { p.text } else { p.quiet })
+    }
+}
+
+priv fn icon(mut v: ui.View<Msg>, key: str, name: str, size: f32, color: ui.Color) {
+    v.icon_styled(key, name, ui.Size { w: size, h: size }, ui.IconSpec {}, v.style(ui.Style { color: .Some(color) }))
+    v.decorative()
+}
+
+/// The circle that finishes an item.
+priv fn circle(s: State, p: Palette, item: chill.Item, mut v: ui.View<Msg>) {
+    let box = ui.Box {
+        style: v.style(ui.Style { hover_bg: .Some(p.hover), pressed_bg: .Some(p.hover), radius: 14.0 })
+        w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 28.0 }, align: .Center, justify: .Center
+    }
+    v.row("done", box) { mut v =>
+        v.on_click(.Finish(item.id))
+        v.describe(0, "Done: ${first_line(item)}")
+        ring(s, p, v.scope_id(), 28.0, 28.0, 14.0, mut v)
+        let style = v.style(ui.Style { radius: 8.0, border_w: 1.5, border: .Some(p.quiet), bg: .Some(ui.Color.clear()) })
+        v.rect("ring", ui.Box { style, w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 } })
+        v.decorative()
+    }
+}
+
+/// Several lines are too much for a list.
+priv fn first_line(item: chill.Item) -> str {
+    let lines = item.text.lines()
+    if lines.len() > 1 { "${lines[0]} …" } else { item.text.clone() }
+}
+
+/// The box a text field sits in.
+priv fn well(p: Palette) -> ui.Style { ui.Style { bg: .Some(p.raised), radius: ROUND, pad: ui.Insets.xy(4.0, 0.0) } }
+
+priv fn field(p: Palette, size: f32, is_empty: bool) -> ui.Style {
+    ui.Style {
+        font: font(size, REGULAR)
+        color: .Some(if is_empty { p.quiet } else { p.text })
+        caret_ink: .Some(p.accent)
+        bg: .Some(ui.Color.clear())
+        // The caret shows where the keyboard is, so no ring.
+        focus_for: ui.key("nothing")
+    }
+}

@@ -9,6 +9,7 @@
 #   mise run desktop type <text>      type text exactly
 #   mise run desktop paste <text>     paste text, from a clipboard of its own
 #   mise run desktop click <x> <y>    click a point of the window, from its top left corner
+#   mise run desktop icon             press the icon in the menu bar
 #   mise run desktop resize <w> <h>   resize the window, in points
 #   mise run desktop focus            leave the window and come back to it
 #   mise run desktop look <light|dark> [less-motion] [less-transparency]
@@ -60,6 +61,7 @@ case $command in
     while [ -n "$text" ]; do tell type "${text:0:16}"; text=${text:16}; done
     ;;
   paste | click | resize | look) tell "$command" "$@" ;;
+  icon) tell icon ;;
   focus) tell focus; sleep 0.2 ;;
   tree) running || die "the app is not running"; "$(tool tree)" "$(cat "$run/pid")" ;;
   shot)

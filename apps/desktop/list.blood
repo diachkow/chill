@@ -1,0 +1,168 @@
+/// The main window: the login, the list, the archive and the settings.
+namespace chill_desktop
+
+const BAR: f32 = 52.0
+const MARGIN: f32 = 16.0
+
+pub fn draw_main(s: State, mut v: ui.View<Msg>) {
+    let p = Palette.of(s.looks)
+    v.col("root", ui.Box { style: v.style(ui.Style { bg: .Some(p.ground) }), w: .Fill, h: .Fill }) { mut v =>
+        bar(s, p, mut v)
+        if !s.problem.is_empty() {
+            v.row("problem", ui.Box { pad: ui.Insets.xy(MARGIN + 6.0, 6.0) }) { mut v =>
+                paragraph(mut v, "words", chill.sentence(s.problem), 13.0, p.danger)
+            }
+        }
+        // Until the first answer there is nothing to say yet.
+        if s.news is .Some(news) {
+            if news.account is .None { login(s, p, mut v) } else {
+                match s.page {
+                    .List => list(s, p, news, mut v)
+                    .Archive => archive(s, p, news, mut v)
+                    .Settings => settings(s, p, mut v)
+                }
+            }
+        }
+    }
+    let command = ui.Mods { cmd: true }
+    v.key(.Char { ch: 'n' }, command, .New)
+    v.key(.Char { ch: ',' }, command, .OpenMain(.Settings))
+    v.key(.Escape, ui.Mods {}, .OpenMain(.List))
+}
+
+/// The strip that the window buttons are in.
+priv fn bar(s: State, p: Palette, mut v: ui.View<Msg>) {
+    let pad = ui.Insets { left: 88.0, top: 0.0, right: 12.0, bottom: 0.0, specified: true }
+    v.row("bar", ui.Box { h: .Fixed { pt: BAR }, align: .Center, gap: 4.0, pad }) { mut v =>
+        let title = match s.page { .List => "", .Archive => "Archive", .Settings => "Settings" }
+        text(mut v, "title", title, 14.0, STRONG, p.text)
+        v.space()
+        if s.is_logged_in() {
+            for (page, name, label) in [(Page.Archive, "archivebox", "Archive"), (.Settings, "gearshape", "Settings")] {
+                // Pressed again, they lead back to the list.
+                symbol(s, p, label, name, label, s.page == page, .OpenMain(if s.page == page { .List } else { page }), mut v)
+            }
+            symbol(s, p, "new", "plus", "New item", false, .New, mut v)
+        }
+    }
+}
+
+priv fn login(s: State, p: Palette, mut v: ui.View<Msg>) {
+    v.col("login", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 20.0 }) { mut v =>
+        text(mut v, "logo", LOGO, 56.0, REGULAR, p.text)
+        button(s, p, Button { key: "google", label: "Continue with Google", weight: .Main, width: 220.0, height: 38.0 }, .Login, mut v)
+    }
+}
+
+priv fn scroll_box() -> ui.Box {
+    ui.Box { h: .Fill, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: MARGIN, specified: true } }
+}
+
+priv fn list(s: State, p: Palette, news: News, mut v: ui.View<Msg>) {
+    let groups = s.groups()
+    if news.active.is_empty() {
+        v.col("empty", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            button(s, p, Button { key: "first", label: "Write something down", weight: .Bare, height: 34.0 }, .New, mut v)
+        }
+        return
+    }
+    v.scroll("list", scroll_box()) { mut v =>
+        for item in groups.now { row(s, p, item, news, mut v) }
+        if !groups.later.is_empty() { heading(p, "Later", mut v) }
+        for item in groups.later { row(s, p, item, news, mut v) }
+        if !groups.undated.is_empty() && groups.undated.len() < news.active.len() { heading(p, "No date", mut v) }
+        for item in groups.undated { row(s, p, item, news, mut v) }
+    }
+}
+
+priv fn heading(p: Palette, words: str, mut v: ui.View<Msg>) {
+    let pad = ui.Insets { left: 10.0, top: 18.0, right: 0.0, bottom: 6.0, specified: true }
+    v.row("heading-$words", ui.Box { pad }) { mut v => text(mut v, "words", words, 12.0, STRONG, p.quiet) }
+}
+
+/// Room for the words of an item, next to the circle.
+priv fn words_width(v: ui.View<Msg>, taken: f32) -> f32 { v.vp().w - 20.0 - 8.0 - taken }
+
+priv fn row(s: State, p: Palette, item: chill.Item, news: News, mut v: ui.View<Msg>) {
+    v.row("item-${item.id}", ui.Box { gap: 2.0, align: .Start, pad: ui.Insets.xy(2.0, 1.0) }) { mut v =>
+        v.row("side", ui.Box { w: .Hug, pad: ui.Insets.xy(0.0, 3.0) }) { mut v => circle(s, p, item, mut v) }
+        let wide = words_width(v, 32.0)
+        let style = v.style(ui.Style { hover_bg: .Some(p.raised), pressed_bg: .Some(p.raised), radius: ROUND, pad: ui.Insets.xy(6.0, 7.0) })
+        v.col("words", ui.Box { style, w: .Fixed { pt: wide }, gap: 2.0 }) { mut v =>
+            v.on_click(.Open(item.id))
+            v.describe(0, item.text)
+            // About two lines.
+            paragraph(mut v, "text", cut(mut v, first_line(item), 14.0, (wide - 14.0) * 1.85), 14.0, p.text)
+            if item.remind is .Some(remind) { text(mut v, "when", remind.wording(news.now.day), 12.0, REGULAR, p.quiet) }
+        }
+    }
+}
+
+priv fn archive(s: State, p: Palette, news: News, mut v: ui.View<Msg>) {
+    if news.archive.is_empty() {
+        v.col("empty", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            text(mut v, "nothing", "What you finish ends up here", 13.0, REGULAR, p.quiet)
+        }
+        return
+    }
+    // shortcut: draws every archived item, 5 000 take 230 MB. Use `v.list` when someone gets there.
+    v.scroll("archive", scroll_box()) { mut v =>
+        for item in news.archive {
+            v.row("item-${item.id}", ui.Box { gap: 6.0, align: .Center, h: .Fixed { pt: 38.0 }, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
+                let is_asking = s.deleting == .Some(item.id)
+                let taken: f32 = if is_asking { 212.0 } else { 88.0 }
+                text(mut v, "text", cut(mut v, first_line(item), 14.0, words_width(v, taken)), 14.0, REGULAR, p.quiet)
+                v.space()
+                if is_asking {
+                    button(s, p, Button { key: "keep", label: "Keep", weight: .Bare }, .Delete(item.id), mut v)
+                    delete_button(s, p, item.id, mut v)
+                } else {
+                    symbol(s, p, "restore", "arrow.uturn.backward", "Restore ${first_line(item)}", false, .Restore(item.id), mut v)
+                    symbol(s, p, "delete", "trash", "Delete ${first_line(item)}", false, .Delete(item.id), mut v)
+                }
+            }
+        }
+    }
+}
+
+priv fn delete_button(s: State, p: Palette, id: u64, mut v: ui.View<Msg>) {
+    let words = "Delete for good"
+    let wide = v.measure_text(words, font(13.0, STRONG)) + 24.0
+    let style = v.style(ui.Style { bg: .Some(p.raised), hover_bg: .Some(p.hover), pressed_bg: .Some(p.hover), radius: ROUND })
+    v.row("really", ui.Box { style, w: .Fixed { pt: wide }, h: .Fixed { pt: 30.0 }, align: .Center, justify: .Center }) { mut v =>
+        v.on_click(.ReallyDelete(id))
+        v.describe(0, words)
+        ring(s, p, v.scope_id(), wide, 30.0, ROUND, mut v)
+        text(mut v, "label", words, 13.0, STRONG, p.danger)
+        v.decorative()
+    }
+}
+
+priv fn settings(s: State, p: Palette, mut v: ui.View<Msg>) {
+    v.col("settings", ui.Box { pad: ui.Insets.xy(MARGIN + 4.0, 8.0), gap: 6.0 }) { mut v =>
+        v.row("time", setting_box()) { mut v =>
+            setting_words(p, "Remind me at", mut v)
+            v.row("well", ui.Box { style: v.style(well(p)), w: .Fixed { pt: 74.0 }, h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
+                let spec = ui.FieldSpec { h: .Fixed { pt: 28.0 }, style: v.style(field(p, 13.0, false)) }
+                v.text_field("time", "Remind me at", s.remind_at, spec) { move change => .RemindAt(move change) }
+            }
+        }
+        v.row("login", setting_box()) { mut v =>
+            setting_words(p, "Open when I log in to this Mac", mut v)
+            let label = if s.opens_at_login { "On" } else { "Off" }
+            button(s, p, Button { key: "switch", label, width: 74.0, on: s.opens_at_login }, .AtLogin, mut v)
+        }
+        v.row("account", setting_box()) { mut v =>
+            setting_words(p, if s.account() is .Some(account) { account.email } else { "" }, mut v)
+            button(s, p, Button { key: "logout", label: "Log out", width: 74.0 }, .Logout, mut v)
+        }
+    }
+}
+
+priv fn setting_box() -> ui.Box { ui.Box { h: .Fixed { pt: 42.0 }, align: .Center } }
+
+/// What is set, with the control for it at the other end.
+priv fn setting_words(p: Palette, words: str, mut v: ui.View<Msg>) {
+    text(mut v, "words", words, 14.0, REGULAR, p.text)
+    v.space()
+}

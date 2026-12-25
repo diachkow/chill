@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Build chill.app for release into build/bundle, and print where it is. Never opens it: it would use your real items"
+set -euo pipefail
+app=$PWD/build/bundle/chill.app
+icon=build/bundle/chill.iconset
+rm -rf build/bundle
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icon"
+# Drawn from the system's own emoji, so that Apple's picture isn't in the repository.
+swift tools/icon.swift "$icon"
+iconutil --convert icns "$icon" --output "$app/Contents/Resources/chill.icns"
+blood build chill_desktop.main -o "$app/Contents/MacOS/chill-desktop" >&2
+cp apps/desktop/assets/Info.plist "$app/Contents/"
+plutil -lint -s "$app/Contents/Info.plist"
+# After the last file is in.
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+echo "$app"

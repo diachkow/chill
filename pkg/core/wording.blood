@@ -9,6 +9,25 @@ pub fn Remind.wording(r: Remind, today: std.time.Date) -> str {
     said
 }
 
+/// What will happen if this is saved now, as one sentence: `Every Monday at 9:00 from 11 Jan, then daily until done`.
+pub fn Remind.promise(r: Remind, now: Moment, settings: Settings) -> str {
+    let at = r.time(settings)
+    let due = if r.repeat is .Some(repeat) { repeat.first(r.due) } else { r.due }
+    // As `take` has it: what has already passed today comes tomorrow.
+    let tomorrow = std.time.add_days(now.day, 1)
+    let first = if due > now.day { due } else if at.to_u64() > now.minute.to_u64() { now.day } else { tomorrow }
+    let day = day_wording(first, now.day)
+    if r.repeat is .Some(repeat) {
+        // "Every Monday, from Monday" would say little.
+        let from = if first <= tomorrow { day } else { date_wording(first, now.day) }
+        return sentence("${repeat.wording()} at ${at.text()} from $from, then daily until done")
+    }
+    sentence("$day at ${at.text()}, then daily until done")
+}
+
+/// With a capital letter.
+pub fn sentence(words: str) -> str { if words.is_empty() { "" } else { "${std.text.upper(words[..1])}${words[1..]}" } }
+
 /// The day as seen from `today`.
 pub fn day_wording(day: std.time.Date, today: std.time.Date) -> str {
     let away = number(day) - number(today)
@@ -16,6 +35,11 @@ pub fn day_wording(day: std.time.Date, today: std.time.Date) -> str {
     if away == 0 { return "today" }
     if away == 1 { return "tomorrow" }
     if away > 1 && away < 7 { return std.time.weekday_long(std.time.weekday(day)) }
+    date_wording(day, today)
+}
+
+/// `5 Jan`, with the year if it is another one.
+priv fn date_wording(day: std.time.Date, today: std.time.Date) -> str {
     let short = "${day.day.to_u64()} ${std.time.month_short(day.month)}"
     if day.year == today.year { short } else { "$short ${day.year}" }
 }
@@ -39,7 +63,8 @@ priv fn rhythm(every: Every, unit: str) -> str {
     if count == 1 { "every $unit" } else { "every $count ${unit}s" }
 }
 
-priv fn MonthDay.wording(on: MonthDay) -> str {
+/// `5th`, `last day`, `second Tuesday`.
+pub fn MonthDay.wording(on: MonthDay) -> str {
     match on {
         .Day(day) => ordinal(day.to_u64())
         .Last => "last day"

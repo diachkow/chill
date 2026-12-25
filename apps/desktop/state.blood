@@ -1,0 +1,291 @@
+/// Everything the windows show, and what each key and click does to it. Knows nothing about drawing.
+namespace chill_desktop
+
+@derive(Copy, Eq)
+pub enum Place { Main, Quick, Panel }
+
+/// What the main window shows.
+@derive(Copy, Eq)
+pub enum Page { List, Archive, Settings }
+
+pub struct State {
+    /// None until the first answer.
+    pub news: Option<News> = .None
+    /// Why the last thing you did, or the last look, failed. Empty if it didn't.
+    pub problem: str = ""
+    priv started: chill.Moment
+    pub looks: chill.mac.Looks
+    pub page: Page = .List
+    pub main_open: bool
+    /// The quick window writes a new item, or changes `old` if there is one. A text you haven't saved stays in either.
+    pub quick_open: bool = false
+    pub fresh: Editor
+    pub old: Option<Editor> = .None
+    /// Whether the last `Save` has no answer yet.
+    pub is_saving: bool = false
+    pub quick_at: chill.mac.Corner = chill.mac.Corner {}
+    pub panel_open: bool = false
+    pub panel_at: chill.mac.Corner = chill.mac.Corner {}
+    /// When the panel lost the keyboard, which a click on its own icon may do a moment before it counts as one.
+    priv panel_left: u64 = 0
+    /// The panel or the quick window had the keyboard since it opened, so losing it means you left.
+    priv had_keyboard: bool = false
+    /// The archived item that Delete was pressed for once.
+    pub deleting: Option<u64> = .None
+    /// The time in the settings, as typed.
+    pub remind_at: ui.TextField = ui.TextField {}
+    pub opens_at_login: bool
+    /// What the worker still has to be asked.
+    pub asks: Vec<Ask> = []
+    /// Where the keyboard is on its way to.
+    pub wish: Option<Wish> = .None
+    /// What the keyboard acts on, if it is worth a ring.
+    pub ring: ui.Id = ui.Id.none()
+}
+
+/// `held` once the keyboard was there, since pkg/ui may still take it to an older wish in the next frame.
+@derive(Copy)
+pub struct Wish { pub place: Place, pub id: ui.Id, pub until: u64, pub held: bool = false }
+
+pub enum Msg {
+    /// Something happened outside the windows.
+    Wake
+    Look
+    Answered(Answer)
+    Outside(chill.mac.Event)
+    Window { place: Place, info: ui.WindowInfo }
+    /// Closes the window, or only puts it away.
+    Close(Place)
+    Refocus(ui.Id)
+    OpenMain(Page)
+    Quit
+    Login
+    Logout
+    New
+    Open(u64)
+    Edit(Edit)
+    Save
+    PutAway
+    Finish(u64)
+    Restore(u64)
+    /// Asks first.
+    Delete(u64)
+    ReallyDelete(u64)
+    RemindAt(ui.FieldChange)
+    AtLogin
+}
+
+pub fn State.new(looks: chill.mac.Looks, now: chill.Moment) -> State needs { chill.mac.AtLogin } {
+    let opens_at_login = chill.mac.AtLogin.is_on()
+    // Who has it open at login wants only the icon then. The window is a click away.
+    State { looks, main_open: !opens_at_login, fresh: Editor.blank(now.day), started: now, opens_at_login, asks: [.Look] }
+}
+
+pub fn State.account(s: State) -> Option<chill.Account> { if s.news is .Some(news) { news.account.clone() } else { .None } }
+
+pub fn State.is_logged_in(s: State) -> bool { s.account() is .Some(_) }
+
+pub fn State.settings(s: State) -> chill.Settings { if s.news is .Some(news) { news.settings } else { chill.Settings {} } }
+
+/// As of the last answer.
+pub fn State.now(s: State) -> chill.Moment { if s.news is .Some(news) { news.now } else { s.started } }
+
+pub fn State.today(s: State) -> std.time.Date { s.now().day }
+
+pub fn State.groups(s: State) -> chill.Groups {
+    let .Some(news) = s.news else { return chill.Groups { now: [], later: [], undated: [] } }
+    chill.Groups.of(news.active, news.now.day, news.settings)
+}
+
+/// What the quick window is about.
+pub fn State.editor(s: State) -> Editor { if s.old is .Some(old) { old.clone() } else { s.fresh.clone() } }
+
+/// How long to wait for a control that isn't drawn yet, in nanoseconds.
+const PATIENCE: u64 = 1_000_000_000
+/// The longest a click takes, in nanoseconds.
+const MOMENT: u64 = 300_000_000
+
+priv fn focus(mut s: State, place: Place, id: ui.Id) needs { std.sys.Clock } {
+    s.wish = .Some(Wish { place, id, until: std.sys.Clock.now() + PATIENCE })
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
+    needs { chill.mac.AtLogin, chill.mac.Mac, std.sys.Clock } {
+    match move msg {
+        .Wake => {}
+        .Look => s.asks.push(.Look)
+        .Answered(answer) => receive(mut s, move answer)
+        .Outside(event) => react(mut s, event, mut cmds)
+        .Window { place, info } => follow_keyboard(mut s, place, info.focused)
+        .Close(place) => close(mut s, place)
+        .Refocus(id) => cmds.focus(id)
+        .OpenMain(page) => open_main(mut s, page)
+        .Quit => cmds.quit()
+        .Login => s.asks.push(.Login)
+        .Logout => {
+            s.asks.push(.Logout)
+            s.page = .List
+            // What you were writing is not for whoever logs in next.
+            s.old = .None
+            s.fresh = Editor.blank(s.today())
+            close(mut s, .Quick)
+        }
+        .New => {
+            s.old = .None
+            open_quick(mut s)
+        }
+        .Open(id) => open_item(mut s, id)
+        .Edit(edit) => change(mut s, edit)
+        .Save => save(mut s)
+        .PutAway => if s.old is .Some(old) && old.id is .Some(id) {
+            s.asks.push(.PutAway(id))
+            s.old = .None
+            close(mut s, .Quick)
+        }
+        .Finish(id) => s.asks.push(.Finish(id))
+        .Restore(id) => s.asks.push(.Restore(id))
+        .Delete(id) => s.deleting = if s.deleting == .Some(id) { .None } else { .Some(id) }
+        .ReallyDelete(id) => {
+            s.deleting = .None
+            s.asks.push(.Delete(id))
+        }
+        .RemindAt(change) => {
+            let _ = s.remind_at.apply_change(change)
+            if chill.Minute.parse(s.remind_at.value.trim()) is .Some(minute) && minute != s.settings().remind_at {
+                s.asks.push(.RemindAt(minute))
+            }
+        }
+        .AtLogin => {
+            chill.mac.AtLogin.set(!s.opens_at_login)
+            // macOS may have refused.
+            s.opens_at_login = chill.mac.AtLogin.is_on()
+        }
+    }
+}
+
+priv fn receive(mut s: State, move answer: Answer) {
+    let Answer { is_save, problem, news } = move answer
+    if is_save {
+        s.is_saving = false
+        if problem.is_empty() {
+            // Only now, so that nothing you wrote gets lost.
+            if s.old is .Some(_) { s.old = .None } else { s.fresh = Editor.blank(s.today()) }
+            close(mut s, .Quick)
+        } else if s.old is .Some(old) {
+            let kept = old.clone()
+            kept.problem = problem.clone()
+            s.old = .Some(move kept)
+        } else { s.fresh.problem = problem.clone() }
+    }
+    s.problem = if is_save { "" } else { problem }
+    if news is .Some(latest) {
+        if s.news is .None { s.remind_at.set(latest.settings.remind_at.text()) }
+        s.news = .Some(move latest)
+    }
+}
+
+/// Icon, links, notifications, and clicks in other apps.
+priv fn react(mut s: State, event: chill.mac.Event, mut cmds: ui.Cmds<Msg>) needs { chill.mac.Mac, std.sys.Clock } {
+    match event {
+        .Icon => if s.panel_open { close(mut s, .Panel) } else if std.sys.Clock.now() - s.panel_left > MOMENT {
+            s.panel_at = chill.mac.under_icon(PANEL_WIDTH)
+            s.panel_open = true
+            s.had_keyboard = false
+            s.asks.push(.Look)
+        }
+        .Add => {
+            s.old = .None
+            open_quick(mut s)
+        }
+        .Open(id) => open_item(mut s, id)
+        .Done(id) => s.asks.push(.Finish(id))
+        .Away => {
+            close(mut s, .Panel)
+            close(mut s, .Quick)
+        }
+        .Reopen => open_main(mut s, .List)
+        .Quit => cmds.quit()
+    }
+}
+
+priv fn follow_keyboard(mut s: State, place: Place, has_it: bool) needs { std.sys.Clock } {
+    let is_open = match place { .Main => false, .Quick => s.quick_open, .Panel => s.panel_open }
+    if !is_open { return }
+    if has_it { s.had_keyboard = true } else if s.had_keyboard {
+        if place is .Panel { s.panel_left = std.sys.Clock.now() }
+        close(mut s, place)
+    }
+}
+
+/// What you wrote stays, for when it opens again.
+priv fn close(mut s: State, place: Place) {
+    match place {
+        .Main => {
+            s.main_open = false
+            s.deleting = .None
+        }
+        .Quick => s.quick_open = false
+        .Panel => s.panel_open = false
+    }
+}
+
+priv fn open_main(mut s: State, page: Page) {
+    close(mut s, .Panel)
+    s.main_open = true
+    s.page = page
+    s.deleting = .None
+    s.remind_at.set(s.settings().remind_at.text())
+}
+
+/// Writing needs an account, so without one this leads to the login.
+priv fn open_quick(mut s: State) needs { chill.mac.Mac, std.sys.Clock } {
+    close(mut s, .Panel)
+    if s.news is .Some(_) && !s.is_logged_in() {
+        open_main(mut s, .List)
+        return
+    }
+    if !s.quick_open {
+        s.quick_at = chill.mac.in_middle(QUICK_WIDTH)
+        s.had_keyboard = false
+    }
+    s.quick_open = true
+    focus(mut s, .Quick, text_id())
+}
+
+priv fn open_item(mut s: State, id: u64) needs { chill.mac.Mac, std.sys.Clock } {
+    let .Some(news) = s.news else { return }
+    let is_same = s.old is .Some(old) && old.id == .Some(id)
+    if !is_same {
+        // It may be gone since the notification came.
+        let found: Option<Editor> = .None
+        for item in news.active { if item.id == id { found = .Some(Editor.of(item, news.now.day)) } }
+        if found is .None { return }
+        s.old = move found
+    }
+    open_quick(mut s)
+}
+
+priv fn change(mut s: State, edit: Edit) needs { std.sys.Clock } {
+    let today = s.today()
+    // The keyboard goes along with the day.
+    let follows = edit is .Choose | .Move(_)
+    let changed: Editor = if s.old is .Some(old) { old.clone() } else { s.fresh.clone() }
+    changed.apply(edit, today)
+    if follows && changed.remind is .Some(remind) { focus(mut s, .Quick, day_id(remind.due)) }
+    if s.old is .Some(_) { s.old = .Some(move changed) } else { s.fresh = move changed }
+}
+
+priv fn save(mut s: State) {
+    if s.is_saving { return }
+    let editor = s.editor()
+    let refused = if !editor.is_time_clear() { "That is not a time like 14:30" } else if editor.draft().text.trim().is_empty() {
+        "Write something first"
+    } else { "" }
+    if refused.is_empty() {
+        s.is_saving = true
+        s.asks.push(.Save { id: editor.id, draft: editor.draft() })
+        return
+    }
+    editor.problem = refused
+    if s.old is .Some(_) { s.old = .Some(move editor) } else { s.fresh = move editor }
+}

@@ -1,0 +1,13 @@
+/// What the app needs from macOS and `pkg/ui` doesn't offer.
+Package {
+    name: "chill.mac"
+    deps: [Dep { name: "chill", source: .Path { path: "../core" } }]
+    ffi: Ffi {
+        symbols: ["chill_mac_*"]
+        macos: Link {
+            c_sources: ["mac.m", "notices.m"]
+            c_flags: ["-fobjc-arc", "-Wall", "-Wextra", "-Werror"]
+            frameworks: ["AppKit", "ServiceManagement", "UserNotifications"]
+        }
+    }
+}

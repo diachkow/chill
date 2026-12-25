@@ -9,6 +9,7 @@ A sheet of paper with a few lines on it. You open it, write something down or ti
 - **The text is the interface.** No cards, icons next to items, counters, badges, greetings or illustrations.
 - **One list, one accent colour.** Overdue is not red and doesn't shout: it is simply at the top.
 - **Only what you need now.** Dates appear on items that have one. The date controls appear while you are writing.
+- **🧊 is the symbol of the app:** in the menu bar, in the Dock, on the login, and in the panel for the main window. It is the only emoji.
 - **Nothing to set up.** The settings are the default reminder time, start at login on the Mac, and log out.
 
 ## Look
@@ -17,14 +18,14 @@ A sheet of paper with a few lines on it. You open it, write something down or ti
 - The system's font. Two sizes: items, and the small text for dates and headings.
 - A warm off-white ground with near-black text, and a soft near-black with off-white text. One muted green for what is selected and for the button that saves.
 - Space separates things, not lines or boxes.
-- Movement only where it explains something: a finished item fades, and the list closes up. With reduced motion, neither.
+- Movement only where it explains something. For now there is none.
 - Readable at large text sizes, usable with a screen reader, and at least 48 dp for everything you tap.
 
 ## The list
 
 ```
 ╭──────────────────────────────╮
-│ chill                      ⋯ │   ⋯  Archive, Settings
+│ ● ● ●                ▤  ⚙  ＋ │   archive, settings, new item
 │                              │
 │ ○ Pay for the internet       │
 │   yesterday                  │
@@ -33,72 +34,76 @@ A sheet of paper with a few lines on it. You open it, write something down or ti
 │                              │
 │ Later                        │
 │ ○ Water the plants           │
-│   Monday · every week        │
+│   Monday · every Monday      │
 │                              │
 │ No date                      │
 │ ○ The wine was Saperavi 2021 │
-│                              │
-│ ╭──────────────────────────╮ │
-│ │ Write something…         │ │
-│ ╰──────────────────────────╯ │
 ╰──────────────────────────────╯
 ```
 
-- The circle finishes an item. Tapping the text opens it.
-- What is overdue or due today has no heading: it is what the app is for. An empty group isn't shown, and an empty list is just the field.
-- An item shows its first 2 lines.
-- The Mac window is the same list with the same field, and works fully from the keyboard.
-- Without a connection, one quiet line at the top says so.
+- The circle finishes an item. Pressing the text opens it in the quick window.
+- What is overdue or due today has no heading: it is what the app is for. An empty group isn't shown. An empty list only offers to write something down.
+- An item shows about 2 lines, and of a text with several lines the first.
+- Archive and settings take the place of the list, and pressing them again, or esc, leads back.
+- When something fails, one line above the list says why.
 
 ## Writing
 
-The same editor is used to add and to change, on both devices. On the phone it opens above the keyboard. On the Mac it is the quick window: floating, without a title bar, in the upper middle of the screen, over any app.
+One editor adds and changes. On the Mac it is the quick window: floating, without a title bar, in the upper middle of the screen, over any app. On the phone it opens above the keyboard.
 
 ```
 ╭────────────────────────────────────────────────────╮
 │ Water the plants                                   │
 │                                                    │
-│ No date   Today   Tomorrow   [ Mon 4 Jan ]         │
+│ [No date] [Today] [Tomorrow] [Mon 11 Jan]  Archive │
 │                                                    │
-│ ‹  January 2027  ›           Time    9:00          │
-│ Mo Tu We Th Fr Sa Su         Repeat  every week    │
-│              1  2  3                 on Mon        │
-│ [4] 5  6  7  8  9 10                               │
-│ 11 12 13 …                                         │
-│                                             Save ↩ │
+│ January 2027      ‹ ›     Time     9:00            │
+│ Mo Tu We Th Fr Sa Su      Repeat   Never Day Week… │
+│              1  2  3      Every    −  2 weeks  +   │
+│ 4  5  6  7  8  9 10       On       Mo Tu We Th …   │
+│ …                                                  │
+│                                                    │
+│ Every 2 weeks on Mon at 9:00 from 11 Jan, then …   │
+│                                           [Save ↩] │
 ╰────────────────────────────────────────────────────╯
 ```
 
-- It opens with only the text and the row of dates, on "No date". Type, press ↩, done. Picking a date shows the calendar, time and repeat.
-- Repeat offers: never, every day, every week, every month, every year, and "custom" for the rest. The first four take the day from the date you picked.
-- Below, one plain sentence says what will happen: "Mondays at 9:00, then daily until done".
-- When changing an item, there is also "Archive".
+- It opens small, with only the text and the days, on "No date". Type, press ↩, done. "More…" adds the calendar, the time and the repeat.
+- A repeat starts from the day you picked: every week on that weekday, every month on that date, the last day, or a weekday such as the second Tuesday.
+- One plain sentence at the bottom says what will happen, or what is wrong.
+- "Archive" is only there when you change an item.
+- It closes when you save, press esc or click elsewhere. What you wrote is still there the next time, until you save it or log out.
+- The field has one line, and shows a line break as ⏎.
 
 | Key | On the Mac |
 |---|---|
 | ↩ | save and close |
-| ⇧↩ | new line |
-| ⇥ | from the text to the dates, the time and the repeat |
-| arrows | move through the dates |
-| esc | close. The text is still there the next time you open it |
+| ⇧↩ | line break |
+| ⌘1 ⌘2 ⌘3 ⌘4 | no date, today, tomorrow, the calendar |
+| arrows | move through the days, once you are in the calendar |
+| ⇥ | from one control to the next |
+| esc | close |
+| ⌘N ⌘, | new item, settings, in every window |
 
 ## Menu bar
 
-A small one-colour icon, without a number.
+A 🧊, without a number. Clicking it opens a panel in the system's own material. **There is nothing to type in it.** One strong button, a quiet box, and plain commands:
 
 ```
 ╭──────────────────────────╮
-│ ○ Pay for the internet   │
-│ ○ Call mum         14:30 │
-│ ○ The wine was Saperav…  │
-│ ──────────────────────── │
-│ Add…                     │
-│ Open chill               │
-│ Quit                     │
+│ [       New item       ] │   opens the quick window
+│ ╭──────────────────────╮ │
+│ │ ○ Pay for…  yesterday│ │
+│ │ ○ Call mum      14:30│ │
+│ │ ○ The wine was Sap…  │ │
+│ ╰──────────────────────╯ │
+│ 🧊                    ⌘O │   opens the main window
+│ Settings              ⌘, │
+│ Quit                  ⌘Q │
 ╰──────────────────────────╯
 ```
 
-The circle finishes the item, the text opens it. With nothing to show, only the lower part is there.
+The circle finishes the item, the text opens it. Without items there is no box. When you are logged out, the button says "Continue with Google".
 
 ## Notifications
 
@@ -106,4 +111,4 @@ The text of the item, and "Done". No app slogan, no "Reminder:", no emoji. The n
 
 ## Archive
 
-The same list, newest first. An item offers "Restore" and "Delete", and "Delete" asks once, because nothing brings it back.
+One line per item, the last one archived first. Each can be brought back or deleted, and deleting asks once, because nothing undoes it.

@@ -1,0 +1,171 @@
+namespace chill_desktop
+
+/// Shows the windows and the icon until you quit, and gives the exit code.
+pub fn run() -> u8
+    needs {
+        chill.Auth, chill.Items, chill.Notices, chill.mac.AtLogin, chill.mac.Mac
+        std.os.Libc, std.sys.Clock, std.tasks.Tasks, ui.WindowHost
+    }
+    fails { chill.Problem } {
+    let wake = chill.mac.Mac.start()
+    let s = State.new(chill.mac.looks(), chill.now()?)
+    let asks = std.sync.Channel.unbounded<Ask>()
+    let answers = std.sync.Channel.unbounded<Answer>()
+    scope {
+        let worker = fork { work(asks, answers) }
+        let code = show(mut s, wake, asks, answers)
+        // Lets it finish what it was asked last.
+        std.sync.Channel.close(asks)
+        let _ = std.tasks.Task.join(move worker)
+        std.os.exit(code)
+    }
+    std.sync.Channel.release(move asks)
+    std.sync.Channel.release(move answers)
+    0
+}
+
+priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<Ask>, answers: std.sync.Channel<Answer>) -> u8
+    needs { chill.mac.AtLogin, chill.mac.Mac, std.os.Libc, std.sys.Clock, ui.WindowHost } {
+    let r = ui.app.Runner.open<Place, Msg>()
+    r.set_quit_policy(.Explicit)
+    r.set_fonts(fonts())
+    let dressed: Vec<Place> = []
+    let is_new = true
+    let in_dock = true
+    while r.next(mut s
+        , { s, sh =>
+            sh.window_with(.Main, "chill", main_window(s))
+            sh.on_close(.Close(.Main))
+            // With more than one window, even a hidden one, pkg/ui wakes up 60 times a second. So these two exist only while they
+            // are open. The main one always does, or it couldn't watch `wake`.
+            if s.quick_open {
+                sh.window_with(.Quick, QUICK_TITLE, quick_window(s))
+                sh.on_close(.Close(.Quick))
+                sh.on_change { info => .Window { place: .Quick, info } }
+            }
+            if s.panel_open {
+                sh.window_with(.Panel, PANEL_TITLE, panel_window(s))
+                sh.on_close(.Close(.Panel))
+                sh.on_change { info => .Window { place: .Panel, info } }
+            }
+            sh.fd(wake, .Wake)
+            sh.every("look", std.time.seconds(2), .Look)
+        }
+        , { place, s, mut v =>
+            match place {
+                .Main => draw_main(s, mut v)
+                .Quick => draw_quick(s, mut v)
+                .Panel => draw_panel(s, mut v)
+            }
+        }
+        , { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) }
+    ) {
+        if is_new {
+            is_new = false
+            if !r.is_open(.Main) {
+                r.close()
+                return 1
+            }
+            chill.mac.Mac.show_icon()
+        }
+        for (place, title) in [(Place.Quick, QUICK_TITLE), (.Panel, PANEL_TITLE)] {
+            let is_there = r.is_open(place)
+            if is_there && !dressed.contains(place) { chill.mac.dress(title) }
+            dressed.retain { each => each != place }
+            if is_there { dressed.push(place) }
+        }
+        for event in chill.mac.events() { let _ = r.send(mut s, .Main, .Outside(event), { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) }) }
+        while answers.try_recv() is .Ok(answer) {
+            let _ = r.send(mut s, .Main, .Answered(move answer), { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+            r.invalidate_all()
+        }
+        let looks = chill.mac.looks()
+        if looks != s.looks {
+            s.looks = looks
+            r.invalidate_all()
+        }
+        if in_dock != s.main_open {
+            in_dock = s.main_open
+            chill.mac.Mac.set_in_dock(in_dock)
+        }
+        for ask in std.mem.take(mut s.asks) { let _ = asks.try_send(ask.clone()) }
+        move_keyboard(mut s, mut r)
+    }
+    r.close()
+    0
+}
+
+/// Takes the keyboard to where it is wanted, which has to be drawn first. pkg/ui forgets a wish that comes too early.
+priv fn move_keyboard(mut s: State, mut r: ui.app.Runner<Place, Msg>) needs { chill.mac.AtLogin, chill.mac.Mac, std.sys.Clock, ui.WindowHost } {
+    for place in [Place.Main, .Quick, .Panel] {
+        let .Some(at) = r.find_slot(place) else { continue }
+        let .Some(slot) = r.take_slot(at) else { continue }
+        let has = slot.session.scene.focused()
+        let ring = if slot.session.scene.focus_visible() { has } else { ui.Id.none() }
+        r.restore_slot(at, move slot)
+        if !ring.is_none() && ring != s.ring {
+            s.ring = ring
+            r.invalidate(place)
+        }
+        if s.wish is .Some(wish) && wish.place == place {
+            let is_there = has == wish.id
+            if (is_there && wish.held) || std.sys.Clock.now() > wish.until { s.wish = .None } else {
+                s.wish = .Some(Wish { held: is_there, ..wish })
+                if !is_there {
+                    let _ = r.send(mut s, place, .Refocus(wish.id), { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+                }
+                r.invalidate(place)
+                // Draw it first, then come back here: otherwise `next` waits for you.
+                chill.mac.Mac.wake()
+            }
+        }
+    }
+}
+
+priv fn theme(s: State) -> ui.tokens.Theme { if s.looks.dark { .Dark } else { .Light } }
+
+priv fn motion(s: State) -> ui.MotionPref { if s.looks.less_motion { .Reduced } else { .Full } }
+
+priv fn main_window(s: State) -> ui.app.WindowSpec {
+    ui.app.WindowSpec {
+        kind: .Standard {
+            initial_size: ui.app.Size.new(420.0, 620.0), min: .Some(ui.app.Size.new(340.0, 360.0)), toolbar: .Unified, close: .Ask
+            visible: s.main_open
+        }
+        theme: theme(s)
+        motion: motion(s)
+        capacity: 4096
+    }
+}
+
+priv fn quick_window(s: State) -> ui.app.WindowSpec {
+    let height = quick_height(s)
+    ui.app.WindowSpec {
+        kind: .FloatingPanel {
+            size: ui.app.Size.new(QUICK_WIDTH, height), origin: .Some(ui.app.Point.new(s.quick_at.x, s.quick_at.top - height))
+            close: .Ask, visible: s.quick_open
+        }
+        theme: theme(s)
+        motion: motion(s)
+        capacity: 512
+    }
+}
+
+priv fn panel_window(s: State) -> ui.app.WindowSpec {
+    let height = panel_height(s)
+    ui.app.WindowSpec {
+        kind: .FloatingPanel {
+            size: ui.app.Size.new(PANEL_WIDTH, height), origin: .Some(ui.app.Point.new(s.panel_at.x, s.panel_at.top - height))
+            close: .Ask, visible: s.panel_open
+        }
+        theme: theme(s)
+        motion: motion(s)
+    }
+}
+
+priv fn fonts() -> ui.app.FontSet {
+    let set = ui.app.FontSet.new()
+    set.add(REGULAR, ".AppleSystemUIFont", 0)
+    set.add(STRONG, ".AppleSystemUIFont", 2)
+    set
+}

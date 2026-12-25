@@ -38,10 +38,13 @@ test "without a login there is nothing to see or change" {
     }
 }
 
+/// The app would also refuse without `CHILL_DRIVE`, so no mistake in one of the two can open it here.
 test "a development build refuses to run without a sandbox" {
     provide { std.sys.Host } {
-        for sandbox in ["OTHER=", "CHILL_SANDBOX=", "CHILL_SANDBOX=relative"] {
-            let command = std.sys.command(binary("CHILL_DEV")?)
+        for (program, sandbox) in [
+            ("CHILL_DEV", "OTHER="), ("CHILL_DEV", "CHILL_SANDBOX="), ("CHILL_DEV", "CHILL_SANDBOX=relative"), ("CHILL_DESKTOP_DEV", "OTHER=")
+        ] {
+            let command = std.sys.command(binary(program)?)
             command.args = ["list"]
             command.env = .Some(["HOME=/nowhere", sandbox.clone()])
             command.timeout_ns = 20_000_000_000
@@ -53,9 +56,9 @@ test "a development build refuses to run without a sandbox" {
 }
 
 /// Reads the installed programs without ever running them.
-test "the installed programs don't listen to development variables" {
+test "the installed programs don't listen to development variables, and can't be driven" {
     provide { std.sys.Host } {
-        for (development, installed) in [("CHILL_DEV", "CHILL_RELEASE")] {
+        for (development, installed) in [("CHILL_DEV", "CHILL_RELEASE"), ("CHILL_DESKTOP_DEV", "CHILL_DESKTOP_RELEASE")] {
             assert std.text.from_utf8_lossy(std.sys.Fs.read(binary(development)?)?).contains("CHILL_")
             assert !std.text.from_utf8_lossy(std.sys.Fs.read(binary(installed)?)?).contains("CHILL_")
         }

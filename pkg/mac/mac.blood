@@ -1,0 +1,98 @@
+namespace chill.mac
+
+/// All but `wake` belongs to the main thread.
+pub shareable extern service Mac {
+    /// Call once, before the first window opens. Gives a descriptor that becomes readable when there is an event, when the
+    /// looks changed, or after `wake`.
+    fn start() -> i32 = "chill_mac_start";
+    /// Gets the app's attention from any thread.
+    fn wake() = "chill_mac_wake";
+    /// Call once, after the first window opened.
+    fn show_icon() = "chill_mac_show_icon";
+    fn set_in_dock(on: bool) = "chill_mac_set_in_dock";
+    priv fn next(mut what: u32, mut item: u64) -> bool = "chill_mac_next";
+    priv fn looks_bits() -> u32 = "chill_mac_looks";
+    priv fn place_under_icon(width: f32, mut x: f32, mut top: f32) = "chill_mac_place_under_icon";
+    priv fn place_in_middle(width: f32, mut x: f32, mut top: f32) = "chill_mac_place_in_middle";
+    priv fn dress_window(title: [u8]) = "chill_mac_dress";
+    priv fn opens_at_login() -> bool = "chill_mac_opens_at_login";
+    priv fn open_at_login(on: bool) -> bool = "chill_mac_open_at_login";
+}
+
+/// Something you did outside the windows.
+@derive(Copy, Eq)
+pub enum Event {
+    /// You clicked the icon in the menu bar.
+    Icon
+    /// `chill://add` was opened.
+    Add
+    /// You clicked the reminder of an item.
+    Open(u64)
+    /// You pressed Done on it.
+    Done(u64)
+    /// You clicked somewhere in another app.
+    Away
+    /// You opened the app although it was running.
+    Reopen
+    /// From the menu, or because macOS shuts down.
+    Quit
+}
+
+/// Every event since the last call.
+pub fn events() -> Vec<Event> needs { Mac } {
+    let found: Vec<Event> = []
+    let what: u32 = 0
+    let item: u64 = 0
+    while Mac.next(mut what, mut item) {
+        match what {
+            1 => found.push(.Icon)
+            2 => found.push(.Add)
+            3 => found.push(.Open(item))
+            4 => found.push(.Done(item))
+            5 => found.push(.Away)
+            6 => found.push(.Reopen)
+            7 => found.push(.Quit)
+            _ => {}
+        }
+    }
+    found
+}
+
+@derive(Copy, Eq)
+pub struct Looks { pub dark: bool, pub less_motion: bool }
+
+pub fn looks() -> Looks needs { Mac } {
+    let bits = Mac.looks_bits()
+    Looks { dark: (bits & 1) != 0, less_motion: (bits & 2) != 0 }
+}
+
+/// The left and the top edge of a panel. macOS counts from the bottom of the screen.
+@derive(Copy, Eq)
+pub struct Corner { pub x: f32 = 0.0, pub top: f32 = 0.0 }
+
+pub fn under_icon(width: f32) -> Corner needs { Mac } {
+    let at = Corner {}
+    Mac.place_under_icon(width, mut at.x, mut at.top)
+    at
+}
+
+pub fn in_middle(width: f32) -> Corner needs { Mac } {
+    let at = Corner {}
+    Mac.place_in_middle(width, mut at.x, mut at.top)
+    at
+}
+
+/// Gives the panel called `title` round corners, and lets what is behind it shimmer through. Once is enough.
+pub fn dress(title: str) needs { Mac } { Mac.dress_window(std.bytes.of_str(title)) }
+
+/// Whether the app opens when you log in to the Mac.
+pub shareable service AtLogin {
+    fn is_on() -> bool;
+    /// macOS can refuse, so ask `is_on` afterwards.
+    fn set(on: bool);
+}
+
+pub layer AtLogin.Live: AtLogin needs { Mac } {
+    fn is_on() -> bool { Mac.opens_at_login() }
+    fn set(on: bool) { let _ = Mac.open_at_login(on) }
+}

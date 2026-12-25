@@ -1,0 +1,15 @@
+/// The macOS app: a window, an icon in the menu bar with a panel, and a quick window for writing.
+Package {
+    name: "chill-desktop"
+    entry: "chill_desktop.main"
+    deps: [
+        Dep { name: "chill", source: .Path { path: "../../pkg/core" } }
+        Dep { name: "chill.local", source: .Path { path: "../../pkg/local" } }
+        Dep { name: "chill.mac", source: .Path { path: "../../pkg/mac" }, allow_ffi: true }
+        Dep { name: "chill.sqlite", source: .Path { path: "../../pkg/sqlite" }, allow_ffi: true }
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "ui.tokens", source: .Blood }
+    ]
+    ffi: Ffi {} // for std.os.Libc, which the window needs
+}

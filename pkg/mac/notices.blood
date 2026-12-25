@@ -1,0 +1,17 @@
+namespace chill.mac
+
+pub shareable extern service NotificationCentre {
+    priv fn start() -> bool = "chill_mac_notices_start";
+    priv fn show(item: u64, text: [u8]) = "chill_mac_notices_show";
+    priv fn keep(items: [u64]) = "chill_mac_notices_keep";
+}
+
+priv fn begin() -> bool needs { NotificationCentre } { NotificationCentre.start() }
+
+/// Reminders as macOS notifications. Only in an app bundle, and before the first window opens.
+pub layer Notifications: chill.Notices needs { NotificationCentre } {
+    let started: bool = begin()
+
+    fn show(item: chill.Item) { if started { NotificationCentre.show(item.id, std.bytes.of_str(item.text)) } }
+    fn keep_only(ids: Vec<u64>) { if started { NotificationCentre.keep(ids) } }
+}

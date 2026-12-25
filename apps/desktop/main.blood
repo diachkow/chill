@@ -1,0 +1,24 @@
+namespace chill_desktop
+
+/// The installed app. This is the only place that says where items are kept, who logs you in and how it reminds you.
+pub fn main() -> u8 {
+    provide { std.sys.Host, chill.mac.Mac, chill.mac.NotificationCentre, chill.sqlite.Sqlite3, std.os.Libc, ui.WindowHost } {
+        try {
+            let folder = chill.local.folder()?
+            provide {
+                chill.local.PretendGoogle(folder)
+                chill.sqlite.Sqlite(chill.local.items_file(folder))
+                chill.Items.Local
+                chill.mac.Notifications
+                chill.mac.AtLogin.Live
+                std.tasks.PoolTasks
+            } { run()? }
+        } catch { problem => complain(problem) }
+    }
+}
+
+/// For whoever looks into the system's log. There is no window to say it in.
+pub fn complain(problem: chill.Problem) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("chill: ${problem.message()}")
+    1
+}

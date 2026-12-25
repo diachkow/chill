@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Build chill.app and the `chill` command and install them. An agent runs it only when the user asks"
+# Usage: mise run install [folder for both, to try this script out]   (default: /Applications and ~/.local/bin)
+set -euo pipefail
+# `-` and not `:-`: an empty argument is a mistake, not a wish for the real folders.
+apps=${1-/Applications}
+bin=${1-$HOME/.local/bin}
+mkdir -p "$apps" "$bin"
+app=$(cd "$apps" && pwd -P)/chill.app
+if pgrep -f "^$app/Contents/MacOS/chill-desktop" > /dev/null; then
+  echo "chill is running, so nothing was replaced. Quit it from its icon in the menu bar and run this again." >&2
+  exit 1
+fi
+blood build chill_cli.main -o build/chill
+staged=$(mise run -q app)
+# Copies first and swaps then, so a failed copy changes nothing. Items are elsewhere, in ~/.local/share/chill.
+rm -rf "$app.new"
+ditto "$staged" "$app.new"
+cp build/chill "$bin/chill.new"
+codesign --verify --strict "$app.new"
+rm -rf "$app"
+mv "$app.new" "$app"
+mv "$bin/chill.new" "$bin/chill"
+rm -rf "$staged" # or Spotlight and Raycast would list chill twice
+echo "Installed $app and $bin/chill."

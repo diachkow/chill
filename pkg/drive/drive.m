@@ -25,8 +25,10 @@ static void set_hidden_level(id self, SEL cmd, NSInteger level) {
     g_set_level(self, cmd, CGWindowLevelForKey(kCGDesktopWindowLevelKey) - 10); // the wallpaper itself is at - 1
 }
 static void (*g_order_front)(id, SEL);
+static __weak NSWindow *g_front; // the last one shown, which is the one that commands are for
 static void show_hidden(NSWindow *self, SEL cmd, id sender) {
     (void)cmd; (void)sender;
+    g_front = self;
     self.level = 0;
     self.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary
         | NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorFullScreenAuxiliary;
@@ -39,6 +41,26 @@ static void show_hidden_regardless(NSWindow *self, SEL cmd) { show_hidden(self, 
 static CADisplayLink *screen_clock(NSWindow *self, SEL cmd, id target, SEL selector) {
     (void)self; (void)cmd;
     return [NSScreen.screens.firstObject displayLinkWithTarget:target selector:selector];
+}
+
+// Stands in for an icon in the user's menu bar. `icon` presses it.
+@interface DriveIcon : NSObject
+@property NSButton *button;
+@end
+@implementation DriveIcon
+@end
+static DriveIcon *g_icon;
+static id own_icon(id self, SEL cmd, CGFloat length) {
+    (void)self; (void)cmd; (void)length;
+    g_icon = [DriveIcon new];
+    g_icon.button = [NSButton new];
+    return g_icon;
+}
+
+// The user's clicks in other apps are none of our business.
+static id see_nothing(id self, SEL cmd, NSEventMask mask, id handler) {
+    (void)self; (void)cmd; (void)mask; (void)handler;
+    return nil;
 }
 
 static BOOL (*g_set_policy)(id, SEL, NSInteger);
@@ -95,16 +117,25 @@ static void press(NSWindow *window, NSString *name) {
     }
     if (at == NSNotFound) { fprintf(stderr, "no key %s\n", name.UTF8String); return; }
     // The menu's own keys only work in the app that has the keyboard.
-    if (flags == NSEventModifierFlagCommand && [key isEqual:@"q"]) { [NSApp terminate:nil]; return; }
+    if (flags == NSEventModifierFlagCommand && [key isEqual:@"q"]) {
+        NSMenu *menu = NSApp.mainMenu.itemArray.firstObject.submenu;
+        [menu performActionForItemAtIndex:menu.numberOfItems - 1];
+        return;
+    }
     if (flags == NSEventModifierFlagCommand && [key isEqual:@"w"]) { [window performClose:nil]; return; }
     post_key(window, codes[at], [(flags & NSEventModifierFlagShift) ? shifted : us substringWithRange:NSMakeRange(at, 1)], flags);
 }
 
 static void drive(NSString *line) {
-    NSWindow *window = NSApp.windows.firstObject;
+    NSWindow *window = g_front.isVisible ? g_front : nil;
+    for (NSWindow *each in NSApp.windows) if (!window && each.isVisible) window = each;
     NSArray<NSString *> *words = [line componentsSeparatedByString:@" "];
     NSString *what = words[0];
-    if ([what isEqual:@"press"] && words.count == 2) {
+    if ([what isEqual:@"icon"]) {
+        [g_icon.button sendAction:g_icon.button.action to:g_icon.button.target];
+    } else if (!window) {
+        fprintf(stderr, "no window for %s\n", line.UTF8String);
+    } else if ([what isEqual:@"press"] && words.count == 2) {
         press(window, words[1]);
     } else if ([what isEqual:@"type"] && line.length > 5) { // type <text>, without the keys that type it
         [[line substringFromIndex:5] enumerateSubstringsInRange:NSMakeRange(0, line.length - 5)
@@ -160,6 +191,12 @@ bool chill_drive_start(const char *path) {
     replace(NSWindow.class, @selector(displayLinkWithTarget:selector:), (IMP)screen_clock);
     replace(NSWindow.class, @selector(canBecomeKeyWindow), (IMP)never);
     replace(NSWindow.class, @selector(canBecomeMainWindow), (IMP)never);
+    // pkg/ui's panels say for themselves that they can, and would take the keyboard out of the app in front.
+    Class panel = NSClassFromString(@"UiPanel");
+    if (!panel) return false;
+    replace(panel, @selector(canBecomeKeyWindow), (IMP)never);
+    replace(NSStatusBar.class, @selector(statusItemWithLength:), (IMP)own_icon);
+    replace(object_getClass(NSEvent.class), @selector(addGlobalMonitorForEventsMatchingMask:handler:), (IMP)see_nothing);
     g_set_policy = (BOOL (*)(id, SEL, NSInteger))replace(NSApplication.class, @selector(setActivationPolicy:), (IMP)prohibit);
     replace(object_getClass(NSPasteboard.class), @selector(generalPasteboard), (IMP)own_pasteboard);
     replace(NSWorkspace.class, @selector(openURL:), (IMP)open_nothing);

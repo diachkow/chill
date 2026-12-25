@@ -1,0 +1,55 @@
+/// Colours and type by role. Views never name a colour themselves.
+namespace chill_desktop
+
+/// Faces, registered when a window opens: the system font.
+pub const REGULAR: u8 = 16
+pub const STRONG: u8 = 17
+
+pub struct Palette {
+    pub ground: ui.Color
+    /// Of the quick window and the panel, which lets the system's material behind it through.
+    pub glass: ui.Color
+    pub text: ui.Color
+    pub quiet: ui.Color
+    /// A box or a button on any ground, and the same under the mouse.
+    pub raised: ui.Color
+    pub hover: ui.Color
+    pub rule: ui.Color
+    /// What is chosen, and the button that saves.
+    pub accent: ui.Color
+    pub on_accent: ui.Color
+    /// Only for what can't be undone.
+    pub danger: ui.Color
+}
+
+priv fn rgb(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
+
+pub fn Palette.of(looks: chill.mac.Looks) -> Palette {
+    if looks.dark {
+        Palette {
+            ground: rgb(0x1b1a18)
+            glass: ui.Color.from_rgb(0x1b1a18, 0.86)
+            text: rgb(0xeeebe5)
+            quiet: rgb(0xa29d93)
+            raised: ui.Color.from_rgb(0xffffff, 0.035)
+            hover: ui.Color.from_rgb(0xffffff, 0.07)
+            rule: ui.Color.from_rgb(0xffffff, 0.05)
+            accent: rgb(0x8fb596)
+            on_accent: rgb(0x10180f)
+            danger: rgb(0xe08a7d)
+        }
+    } else {
+        Palette {
+            ground: rgb(0xfbf9f5)
+            glass: ui.Color.from_rgb(0xf3f0ea, 0.9)
+            text: rgb(0x23211d)
+            quiet: rgb(0x6f6a60)
+            raised: ui.Color.from_rgb(0x4a4030, 0.17)
+            hover: ui.Color.from_rgb(0x4a4030, 0.28)
+            rule: ui.Color.from_rgb(0x4a4030, 0.28)
+            accent: rgb(0x47704f)
+            on_accent: rgb(0xffffff)
+            danger: rgb(0xa8392b)
+        }
+    }
+}

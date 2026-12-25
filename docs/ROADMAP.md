@@ -21,10 +21,10 @@ What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.
 ### 1. Version 0.1: on this Mac only
 
 - [x] The rules and the CLI, on a file
-- [ ] The window: login, the list, adding, changing, the archive, settings
-- [ ] The menu bar icon with its panel, and the quick window, opened from Raycast
-- [ ] Reminders, with Done on the notification
-- [ ] An app you can install
+- [x] The window: login, the list, adding, changing, the archive, settings
+- [x] The menu bar icon with its panel, and the quick window
+- [x] An app you can install: `mise run install`
+- [ ] To check on the installed app, since a test may not show anything on your screen: the icon and where the panel opens, notifications and their Done button, `chill://add` from Raycast, opening at login
 
 Storage, login and everything else from outside are services, so that the next steps replace them without touching the app.
 

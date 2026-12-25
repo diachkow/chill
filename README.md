@@ -1,8 +1,8 @@
-# chill
+# 🧊 chill
 
 A minimal, distraction-free app for tasks, reminders and pieces of text you don't want to forget. For Android and macOS, written in [Blood](https://github.com/anomalyco/blood).
 
-There is no app yet, only the tools to build one. [The spec](docs/SPEC.md) says what it will be, and [the roadmap](docs/ROADMAP.md) what comes next.
+Version 0.1 runs on a Mac, without a server: `mise run install` puts the app into `/Applications` and the `chill` command into `~/.local/bin`. For the quick window, make a Raycast Quicklink to `chill://add` and give it a hotkey. [The spec](docs/SPEC.md) says what it does, and [the roadmap](docs/ROADMAP.md) what comes next.
 
 ## Develop
 
