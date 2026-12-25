@@ -2,7 +2,7 @@
 
 A minimal, distraction-free app for tasks, reminders and pieces of text you don't want to forget. For Android and macOS, written in [Blood](https://github.com/anomalyco/blood).
 
-There is no app yet, only the tools to build one.
+There is no app yet, only the tools to build one. [The spec](docs/SPEC.md) says what it will be, and [the roadmap](docs/ROADMAP.md) what comes next.
 
 ## Develop
 

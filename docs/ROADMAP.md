@@ -1,0 +1,70 @@
+# chill: roadmap
+
+What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.md). Every step ends with something that works and is tested.
+
+## First version
+
+### 0. Find out what could still change the plan
+
+- [x] A server in Blood on Cloudflare's local runtime
+- [ ] Upgrade Blood to 0.0.23, in a commit of its own. It moves its cache and packages out of `.blood/`, which `mise-tasks/apk` relies on
+- [ ] In a scratch folder, on the emulated phone:
+  - [ ] typing text, also Ukrainian, with the keyboard open
+  - [ ] saving data and reading it after a restart
+  - [ ] HTTPS through Java, called from Blood
+  - [ ] a reminder on time while the app is closed, after a restart of the phone, and in deep sleep. Also whether it can ask the server at that moment
+- [ ] In a scratch folder, on the Mac: a menu bar icon, a floating window, a notification with a button, and `chill://` links, in an app without a paid Apple account
+
+*Done when each has worked once, or the spec says what we do instead.*
+
+### 1. The rules, from the command line
+
+- [ ] `pkg/core`, `apps/server` and `apps/cli`: add, list, edit, done, archive, restore
+- [ ] Reminders and every way to repeat
+- [ ] The `test` task: builds everything, starts the server on this Mac, and runs the CLI against it
+
+*Done when every rule in the spec has a test that uses the CLI.*
+
+### 2. Login
+
+- [ ] Login with Google, sessions, logout, for the CLI first
+- [ ] A test that one account can't reach another's items
+
+### 3. On Cloudflare
+
+- [ ] A task that deploys, and runs only when you ask for it
+- [ ] Limits on how often one account or address can ask
+- [ ] Try bringing back an earlier state of the data
+
+*Done when you and your agents use the CLI for real.*
+
+**Needs you:** a Cloudflare account, and a Google Cloud project with a login client.
+
+### 4. Android
+
+- [ ] Login, the list, adding, changing, the archive, settings
+- [ ] Reminders, with Done on the notification
+- [ ] A signing key of its own, before the app goes on your phone. If it gets lost, you have to uninstall the app to update it
+
+**Needs you:** your phone, to see how it feels and whether its battery saver stops reminders. And a safe place for the key.
+
+### 5. macOS
+
+- [ ] Login, the list, adding, changing, the archive, settings, live changes
+- [ ] The menu bar icon and the quick window, opened from Raycast
+- [ ] Reminders, on only one device at a time
+
+## Later
+
+In no particular order, and none of it promised.
+
+- **Working offline,** with changes sent later. The biggest one: rules would run on the devices too, and changes could conflict
+- **Instant changes on a closed phone,** through Google's push service
+- Login with something other than Google, and joining two logins into one account
+- Deleting your account and exporting your items. Worth doing before you tell others about chill
+- Search
+- Typing dates, such as "tomorrow 9:00"
+- "Later today" on a notification
+- Sharing text to chill from other Android apps, and a widget
+- Web and Windows
+- End-to-end encryption
