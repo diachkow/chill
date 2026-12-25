@@ -29,7 +29,7 @@ test "without a login there is nothing to see or change" {
         let s = Sandbox.logged_out()?
         defer Sandbox.close(move s)
         assert s.refused(["list"], 1)? == "chill: log in first\n"
-        assert s.ok(["login"])? == "diachkospecial@gmail.com"
+        assert s.ok(["login"])? == "diachkovspecial@gmail.com"
         assert s.ok(["add", "mine"])? == "1"
         let _ = s.ok(["logout"])?
         assert s.refused(["add", "nobody's"], 1)? == "chill: log in first\n"

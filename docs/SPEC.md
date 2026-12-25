@@ -39,9 +39,9 @@ If two devices change the same item, the later change wins.
 
 1. **Now:** overdue and due today, the oldest date first
 2. **Later:** with a date after today, the nearest first
-3. **No date:** the newest first
+3. **Any time:** without a date, the newest first
 
-The menu bar shows the first 3 items out of "Now" followed by "No date".
+The menu bar shows the first 3 items out of "Now" followed by "Any time".
 
 ## Reminders
 

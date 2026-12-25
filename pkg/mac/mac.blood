@@ -82,7 +82,7 @@ pub fn in_middle(width: f32) -> Corner needs { Mac } {
     at
 }
 
-/// Gives the panel called `title` round corners, and lets what is behind it shimmer through. Once is enough.
+/// Gives the panel called `title` round corners. Once is enough.
 pub fn dress(title: str) needs { Mac } { Mac.dress_window(std.bytes.of_str(title)) }
 
 /// Whether the app opens when you log in to the Mac.

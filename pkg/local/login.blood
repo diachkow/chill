@@ -1,7 +1,7 @@
 namespace chill.local
 
 /// Who everyone is until there is a server to ask Google.
-const SOMEBODY: str = "diachkospecial@gmail.com"
+const SOMEBODY: str = "diachkovspecial@gmail.com"
 
 /// Logs you in at once, without asking anyone, and remembers it in a file in `folder`.
 pub layer PretendGoogle(folder: str): chill.Auth needs { std.sys.Fs } {
@@ -22,8 +22,7 @@ priv fn read(folder: str) -> Option<chill.Account> needs { std.sys.Fs } fails { 
         std.sys.IoError { kind, .. } => fail unusable(kind.message())
         std.Malformed { .. } => fail unusable("it is not text")
     }
-    let email = text.trim()
-    if email.is_empty() { .None } else { .Some(chill.Account { email }) }
+    if text.trim().is_empty() { .None } else { .Some(chill.Account { email: SOMEBODY }) }
 }
 
 priv fn write(folder: str, email: str) needs { std.sys.Fs } fails { chill.Problem } {

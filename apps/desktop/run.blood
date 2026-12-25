@@ -129,7 +129,7 @@ priv fn motion(s: State) -> ui.MotionPref { if s.looks.less_motion { .Reduced } 
 priv fn main_window(s: State) -> ui.app.WindowSpec {
     ui.app.WindowSpec {
         kind: .Standard {
-            initial_size: ui.app.Size.new(420.0, 620.0), min: .Some(ui.app.Size.new(340.0, 360.0)), toolbar: .Unified, close: .Ask
+            initial_size: ui.app.Size.new(440.0, 680.0), min: .Some(ui.app.Size.new(360.0, 400.0)), toolbar: .Unified, close: .Ask
             visible: s.main_open
         }
         theme: theme(s)
@@ -165,7 +165,8 @@ priv fn panel_window(s: State) -> ui.app.WindowSpec {
 
 priv fn fonts() -> ui.app.FontSet {
     let set = ui.app.FontSet.new()
-    set.add(REGULAR, ".AppleSystemUIFont", 0)
+    set.add(PLAIN, ".AppleSystemUIFont", 0)
     set.add(STRONG, ".AppleSystemUIFont", 2)
+    set.add(SERIF, ".AppleSystemUIFontSerif", 0)
     set
 }

@@ -157,24 +157,15 @@ void chill_mac_place_in_middle(float width, float *x, float *top) {
     *top = (float)round(NSMaxY(room) - room.size.height * 0.18);
 }
 
-// Gives the window called `title` round corners and the material of a menu behind its content. pkg/ui makes its panels
-// opaque rectangles.
+// Gives the window called `title` round corners. pkg/ui makes its panels rectangles.
 void chill_mac_dress(const uint8_t *title, size_t length) {
     NSString *wanted = [[NSString alloc] initWithBytes:title length:length encoding:NSUTF8StringEncoding];
     for (NSWindow *window in NSApp.windows) {
-        NSView *root = window.contentView;
-        if (![window.title isEqual:wanted] || root.subviews.count < 2) continue;
-        NSVisualEffectView *glass = [[NSVisualEffectView alloc] initWithFrame:root.bounds];
-        glass.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-        glass.material = NSVisualEffectMaterialMenu;
-        glass.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-        glass.state = NSVisualEffectStateActive;
-        // Over the opaque backing, which is hidden, and under the content, which is the last one.
-        for (NSView *view in root.subviews) if (view != root.subviews.lastObject) view.alphaValue = 0;
-        [root addSubview:glass positioned:NSWindowBelow relativeTo:root.subviews.lastObject];
-        root.layer.cornerRadius = 14;
-        root.layer.cornerCurve = kCACornerCurveContinuous;
-        root.layer.masksToBounds = YES;
+        if (![window.title isEqual:wanted]) continue;
+        CALayer *layer = window.contentView.layer;
+        layer.cornerRadius = 12;
+        layer.cornerCurve = kCACornerCurveContinuous;
+        layer.masksToBounds = YES;
         window.animationBehavior = NSWindowAnimationBehaviorUtilityWindow;
         [window invalidateShadow];
     }

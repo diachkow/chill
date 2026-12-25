@@ -1,51 +1,70 @@
 # chill: design
 
-What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. Everything here is a first proposal, to be settled on real screenshots.
+What the apps do is in [SPEC.md](SPEC.md). This is how they look and respond. It is settled for the Mac. The phone follows the same ideas.
 
 ## Idea
 
-A sheet of paper with a few lines on it. You open it, write something down or tick something off, and leave.
+**The ice cube is time.** What is due now is solid ice, what comes later is thin, and what has no date is only an outline. Finishing an item melts its cube.
 
-- **The text is the interface.** No cards, icons next to items, counters, badges, greetings or illustrations.
-- **One list, one accent colour.** Overdue is not red and doesn't shout: it is simply at the top.
-- **Only what you need now.** Dates appear on items that have one. The date controls appear while you are writing.
+- **Nearness is size.** What is due is set large, the rest is smaller. That is all the ordering and emphasis there is: no red, no badges, no counters.
+- **What you wrote is in a serif, what the app says is in the system's font.** So your words stand out without a box around them.
+- **One field of ice per window,** from edge to edge. It is always the one thing to do there: write something down, save, log in.
+- **Choices are words.** The chosen one is in full ink over a bar of ice. No pills, no boxes, no filled buttons.
+- **Flat.** One ground, one ink, one ice. No gradients, no shadows, no glass. Space separates things, not lines.
 - **🧊 is the symbol of the app:** in the menu bar, in the Dock, on the login, and in the panel for the main window. It is the only emoji.
-- **Nothing to set up.** The settings are the default reminder time, start at login on the Mac, and log out.
+
+When something new needs a place, look for it among these first. A second accent, a card, a filled button or a third typeface means that something else is wrong.
 
 ## Look
 
-- Light and dark, following the system, without a setting.
-- The system's font. Two sizes: items, and the small text for dates and headings.
-- A warm off-white ground with near-black text, and a soft near-black with off-white text. One muted green for what is selected and for the button that saves.
-- Space separates things, not lines or boxes.
-- Movement only where it explains something. For now there is none.
-- Readable at large text sizes, usable with a screen reader, and at least 48 dp for everything you tap.
+The colours are in `apps/desktop/palette.blood`, by role. Light and dark follow the system, without a setting.
+
+| | Light | Dark | For |
+|---|---|---|---|
+| ground | `#f5f8fa` | `#121518` | everything stands on it |
+| ink | `#14212b` | `#e9eff3` | your words, and what is chosen |
+| quiet | `#566570` | `#97a3ad` | what can wait. Always readable |
+| ice | `#7cbce2` | `#9accea` | cubes that are due, the chosen day, the bar under a word |
+| thin ice | `#cde5f3` | `#34586f` | cubes that have time |
+| field | `#c3e0f1` | `#21475e` | the one thing to do |
+| accent | `#24688f` | `#9accea` | ice that has to be read: today, the ring of the keyboard |
+| danger | `#a93226` | `#f0958a` | what can't be undone, and what went wrong |
+
+- **Type:** New York, Apple's serif, at 32 for a title, 28 while you write, 20 for what is due and 16 for the rest. The system's font at 15 for choices and 13 for notes. Both know Ukrainian. The phone needs another serif, since New York is only for Apple's devices.
+- **One margin** of 24 points. Titles, cubes, words and numbers all begin on it. A row under the mouse is coloured from edge to edge.
+- **A cube** is 18 points, with a darker lower edge, and light on it if it is due.
+- **Movement:** a cube takes 0.4 seconds to melt, while the words fade. It is already saved by then. With Reduce Motion it is gone at once. Nothing else moves.
+- Everything works from the keyboard, with a ring in the accent, and with a screen reader.
 
 ## The list
 
 ```
 ╭──────────────────────────────╮
-│ ● ● ●                ▤  ⚙  ＋ │   archive, settings, new item
+│ ● ● ●                    ▤ ⚙ │   archive, settings
 │                              │
-│ ○ Pay for the internet       │
-│   yesterday                  │
-│ ○ Call mum                   │
-│   today 14:30                │
+│ Tuesday  5 January           │   32
+│                              │
+│ ■ Pay for the internet       │   20
+│   Yesterday                  │
+│ ■ Call mum                   │
+│   14:30                      │
 │                              │
 │ Later                        │
-│ ○ Water the plants           │
-│   Monday · every Monday      │
+│ ▨ Water the plants  ↻ Monday │   16
 │                              │
-│ No date                      │
-│ ○ The wine was Saperavi 2021 │
+│ Any time                     │
+│ □ The wine was Saperavi 2021 │
+│                              │
+│██ Write something down ██ ⌘N █│   the field of ice
 ╰──────────────────────────────╯
 ```
 
-- The circle finishes an item. Pressing the text opens it in the quick window.
-- What is overdue or due today has no heading: it is what the app is for. An empty group isn't shown. An empty list only offers to write something down.
-- An item shows about 2 lines, and of a text with several lines the first.
+- The cube finishes an item. Pressing the text opens it in the quick window.
+- The title is the day, so what is due today says only its time, and what is overdue says since when.
+- What is due shows up to 3 lines, the rest one. Of a text with several lines, it is the first.
+- An empty group isn't shown. A day without anything due says "Nothing to do today".
 - Archive and settings take the place of the list, and pressing them again, or esc, leads back.
-- When something fails, one line above the list says why.
+- When something fails, one line under the title says why.
 
 ## Writing
 
@@ -53,33 +72,32 @@ One editor adds and changes. On the Mac it is the quick window: floating, withou
 
 ```
 ╭────────────────────────────────────────────────────╮
-│ Water the plants                                   │
+│ Water the plants                                   │   28
 │                                                    │
-│ [No date] [Today] [Tomorrow] [Mon 11 Jan]  Archive │
-│                                                    │
-│ January 2027      ‹ ›     Time     9:00            │
+│ Any time   Today   Tomorrow   Mon 11 Jan   Archive │
+│                               ▔▔▔▔▔▔▔▔▔▔           │
+│ January 2027      ‹ ›     At       9:00            │
 │ Mo Tu We Th Fr Sa Su      Repeat   Never Day Week… │
-│              1  2  3      Every    −  2 weeks  +   │
+│              1  2  3      Every    − +  2 weeks    │
 │ 4  5  6  7  8  9 10       On       Mo Tu We Th …   │
-│ …                                                  │
+│ ■  12 13 …                         ▔▔              │
 │                                                    │
-│ Every 2 weeks on Mon at 9:00 from 11 Jan, then …   │
-│                                           [Save ↩] │
+│██ Every 2 weeks on Mon at 9:00 from 11 Jan, then… ↩│
 ╰────────────────────────────────────────────────────╯
 ```
 
-- It opens small, with only the text and the days, on "No date". Type, press ↩, done. "More…" adds the calendar, the time and the repeat.
+- It opens small, with only the text and the days, on "Any time". Type, press ↩, done. "Another day" adds the calendar, the time and the repeat.
+- **The field of ice says what will happen,** and pressing it does it. If it can't, it says why.
 - A repeat starts from the day you picked: every week on that weekday, every month on that date, the last day, or a weekday such as the second Tuesday.
-- One plain sentence at the bottom says what will happen, or what is wrong.
 - "Archive" is only there when you change an item.
 - It closes when you save, press esc or click elsewhere. What you wrote is still there the next time, until you save it or log out.
-- The field has one line, and shows a line break as ⏎.
+- The text has one line, and shows a line break as ⏎.
 
 | Key | On the Mac |
 |---|---|
 | ↩ | save and close |
 | ⇧↩ | line break |
-| ⌘1 ⌘2 ⌘3 ⌘4 | no date, today, tomorrow, the calendar |
+| ⌘1 ⌘2 ⌘3 ⌘4 | any time, today, tomorrow, the calendar |
 | arrows | move through the days, once you are in the calendar |
 | ⇥ | from one control to the next |
 | esc | close |
@@ -87,28 +105,30 @@ One editor adds and changes. On the Mac it is the quick window: floating, withou
 
 ## Menu bar
 
-A 🧊, without a number. Clicking it opens a panel in the system's own material. **There is nothing to type in it.** One strong button, a quiet box, and plain commands:
+A 🧊, without a number. Clicking it opens a panel. **There is nothing to type in it.** The field of ice is at the top, where the mouse already is:
 
 ```
 ╭──────────────────────────╮
-│ [       New item       ] │   opens the quick window
-│ ╭──────────────────────╮ │
-│ │ ○ Pay for…  yesterday│ │
-│ │ ○ Call mum      14:30│ │
-│ │ ○ The wine was Sap…  │ │
-│ ╰──────────────────────╯ │
+│██ Write something down ⌘N│   opens the quick window
+│                          │
+│ ■ Pay for the…  Yesterday│
+│ ■ Call mum          14:30│
+│ □ The wine was Saperavi… │
+│                          │
 │ 🧊                    ⌘O │   opens the main window
 │ Settings              ⌘, │
 │ Quit                  ⌘Q │
 ╰──────────────────────────╯
 ```
 
-The circle finishes the item, the text opens it. Without items there is no box. When you are logged out, the button says "Continue with Google".
+When you are logged out, the field says "Continue with Google".
+
+## Archive and settings
+
+- **Archive:** one quiet line per item, the last one archived first. Each can be brought back or deleted, and deleting asks once, because nothing undoes it.
+- **Settings:** when to remind you, whether to open at login, and logging out. Each is a small question with its answer below.
+- **Login:** one large 🧊 and the field of ice.
 
 ## Notifications
 
 The text of the item, and "Done". No app slogan, no "Reminder:", no emoji. The normal system sound, which you can turn off in the system's settings.
-
-## Archive
-
-One line per item, the last one archived first. Each can be brought back or deleted, and deleting asks once, because nothing undoes it.

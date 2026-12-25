@@ -1,24 +1,38 @@
 /// Colours and type by role. Views never name a colour themselves.
 namespace chill_desktop
 
-/// Faces, registered when a window opens: the system font.
-pub const REGULAR: u8 = 16
+/// Faces, registered when a window opens. The first two are the system's, for what the app says.
+pub const PLAIN: u8 = 16
 pub const STRONG: u8 = 17
+/// New York, for what you wrote and for what is large.
+pub const SERIF: u8 = 18
 
+/// Cold and flat: one ground, one ink, one ice.
 pub struct Palette {
     pub ground: ui.Color
-    /// Of the quick window and the panel, which lets the system's material behind it through.
-    pub glass: ui.Color
-    pub text: ui.Color
+    pub ink: ui.Color
+    /// Words that can wait. Still easy to read.
     pub quiet: ui.Color
-    /// A box or a button on any ground, and the same under the mouse.
-    pub raised: ui.Color
+    /// Under the mouse.
     pub hover: ui.Color
-    pub rule: ui.Color
-    /// What is chosen, and the button that saves.
+    /// The ice of a cube that is due, one that has time, and the edge of one without a date.
+    pub ice: ui.Color
+    pub thin_ice: ui.Color
+    /// Its lower edge, in the shade.
+    pub ice_shade: ui.Color
+    pub thin_shade: ui.Color
+    pub edge: ui.Color
+    /// The light on a cube.
+    pub glint: ui.Color
+    /// The field at the edge of a window that does the one thing there is to do, also under the mouse, and what is on it.
+    pub field: ui.Color
+    pub field_hover: ui.Color
+    pub on_field: ui.Color
+    /// Ice that can be read: a bar under a chosen word, the ring of the keyboard, today.
     pub accent: ui.Color
-    pub on_accent: ui.Color
-    /// Only for what can't be undone.
+    /// On `ice`.
+    pub on_ice: ui.Color
+    /// Only for what can't be undone, and what went wrong.
     pub danger: ui.Color
 }
 
@@ -27,29 +41,41 @@ priv fn rgb(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
 pub fn Palette.of(looks: chill.mac.Looks) -> Palette {
     if looks.dark {
         Palette {
-            ground: rgb(0x1b1a18)
-            glass: ui.Color.from_rgb(0x1b1a18, 0.86)
-            text: rgb(0xeeebe5)
-            quiet: rgb(0xa29d93)
-            raised: ui.Color.from_rgb(0xffffff, 0.035)
-            hover: ui.Color.from_rgb(0xffffff, 0.07)
-            rule: ui.Color.from_rgb(0xffffff, 0.05)
-            accent: rgb(0x8fb596)
-            on_accent: rgb(0x10180f)
-            danger: rgb(0xe08a7d)
+            ground: rgb(0x121518)
+            ink: rgb(0xe9eff3)
+            quiet: rgb(0x97a3ad)
+            hover: rgb(0x1a1f23)
+            ice: rgb(0x9accea)
+            thin_ice: rgb(0x34586f)
+            ice_shade: rgb(0x5f9cc2)
+            thin_shade: rgb(0x27475b)
+            edge: rgb(0x566773)
+            glint: ui.Color.from_rgb(0xffffff, 0.75)
+            field: rgb(0x21475e)
+            field_hover: rgb(0x28546f)
+            on_field: rgb(0xe2f2fc)
+            accent: rgb(0x9accea)
+            on_ice: rgb(0x0b1d29)
+            danger: rgb(0xf0958a)
         }
     } else {
         Palette {
-            ground: rgb(0xfbf9f5)
-            glass: ui.Color.from_rgb(0xf3f0ea, 0.9)
-            text: rgb(0x23211d)
-            quiet: rgb(0x6f6a60)
-            raised: ui.Color.from_rgb(0x4a4030, 0.17)
-            hover: ui.Color.from_rgb(0x4a4030, 0.28)
-            rule: ui.Color.from_rgb(0x4a4030, 0.28)
-            accent: rgb(0x47704f)
-            on_accent: rgb(0xffffff)
-            danger: rgb(0xa8392b)
+            ground: rgb(0xf5f8fa)
+            ink: rgb(0x14212b)
+            quiet: rgb(0x566570)
+            hover: rgb(0xe9eff3)
+            ice: rgb(0x7cbce2)
+            thin_ice: rgb(0xcde5f3)
+            ice_shade: rgb(0x4c95c2)
+            thin_shade: rgb(0xa9cde3)
+            edge: rgb(0x9fb1bd)
+            glint: ui.Color.from_rgb(0xffffff, 0.85)
+            field: rgb(0xc3e0f1)
+            field_hover: rgb(0xb3d7ec)
+            on_field: rgb(0x0f2a3a)
+            accent: rgb(0x24688f)
+            on_ice: rgb(0x0b2230)
+            danger: rgb(0xa93226)
         }
     }
 }

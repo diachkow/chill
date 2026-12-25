@@ -35,6 +35,9 @@ pub struct State {
     /// The time in the settings, as typed.
     pub remind_at: ui.TextField = ui.TextField {}
     pub opens_at_login: bool
+    /// The items whose cubes are melting. Until they are gone, `next` waits.
+    priv melting: Vec<u64> = []
+    priv next: Option<News> = .None
     /// What the worker still has to be asked.
     pub asks: Vec<Ask> = []
     /// Where the keyboard is on its way to.
@@ -67,12 +70,13 @@ pub enum Msg {
     Save
     PutAway
     Finish(u64)
+    Melted(u64)
     Restore(u64)
     /// Asks first.
     Delete(u64)
     ReallyDelete(u64)
     RemindAt(ui.FieldChange)
-    AtLogin
+    AtLogin(bool)
 }
 
 pub fn State.new(looks: chill.mac.Looks, now: chill.Moment) -> State needs { chill.mac.AtLogin } {
@@ -100,6 +104,15 @@ pub fn State.groups(s: State) -> chill.Groups {
 /// What the quick window is about.
 pub fn State.editor(s: State) -> Editor { if s.old is .Some(old) { old.clone() } else { s.fresh.clone() } }
 
+/// Shows the news that waited for a cube.
+priv fn catch_up(mut s: State) {
+    if s.next is .Some(_) { s.news = std.mem.replace(mut s.next, .None) }
+}
+
+pub fn State.is_melting(s: State, id: u64) -> bool { s.melting.contains(id) }
+
+/// How long a cube takes to melt, in milliseconds.
+const MELT_MS: i64 = 420
 /// How long to wait for a control that isn't drawn yet, in nanoseconds.
 const PATIENCE: u64 = 1_000_000_000
 /// The longest a click takes, in nanoseconds.
@@ -142,7 +155,17 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
             s.old = .None
             close(mut s, .Quick)
         }
-        .Finish(id) => s.asks.push(.Finish(id))
+        .Finish(id) => if !s.melting.contains(id) {
+            // Saved at once. Only what you see takes its time.
+            s.asks.push(.Finish(id))
+            if s.looks.less_motion { return }
+            s.melting.push(id)
+            cmds.after(std.time.millis(MELT_MS), .Melted(id))
+        }
+        .Melted(id) => {
+            s.melting.retain { each => each != id }
+            if s.melting.is_empty() { catch_up(mut s) }
+        }
         .Restore(id) => s.asks.push(.Restore(id))
         .Delete(id) => s.deleting = if s.deleting == .Some(id) { .None } else { .Some(id) }
         .ReallyDelete(id) => {
@@ -155,8 +178,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
                 s.asks.push(.RemindAt(minute))
             }
         }
-        .AtLogin => {
-            chill.mac.AtLogin.set(!s.opens_at_login)
+        .AtLogin(on) => {
+            chill.mac.AtLogin.set(on)
             // macOS may have refused.
             s.opens_at_login = chill.mac.AtLogin.is_on()
         }
@@ -180,7 +203,7 @@ priv fn receive(mut s: State, move answer: Answer) {
     s.problem = if is_save { "" } else { problem }
     if news is .Some(latest) {
         if s.news is .None { s.remind_at.set(latest.settings.remind_at.text()) }
-        s.news = .Some(move latest)
+        if s.melting.is_empty() { s.news = .Some(move latest) } else { s.next = .Some(move latest) }
     }
 }
 
@@ -225,7 +248,12 @@ priv fn close(mut s: State, place: Place) {
             s.deleting = .None
         }
         .Quick => s.quick_open = false
-        .Panel => s.panel_open = false
+        .Panel => {
+            s.panel_open = false
+            // Its window can't tell any more that they have melted.
+            s.melting.clear()
+            catch_up(mut s)
+        }
     }
 }
 
