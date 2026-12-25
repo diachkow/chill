@@ -138,9 +138,10 @@ priv fn shell() -> str needs { Environment } fails { std.Malformed } {
 
 ## Tests
 
-End-to-end only, in Blood, under `tests/`. No `test` block next to the code, whatever `blood guide testing` says (see AGENTS.md).
+As few as possible, only against severe harm, and only under `tests/`: read "Testing" in AGENTS.md before adding one. No `test` block next to the code, whatever `blood guide testing` says.
 
-- Every test gets a new folder and closes it with `defer`. `../kasa-blood/tests/apps` shows how to run a program in one.
+- Prefer `ensures`, or one `verify.property` in `tests/rules`, to several examples of the same rule.
+- Every test that runs a program gets a new folder and closes it with `defer`. `../kasa-blood/tests/apps` shows how to run a program in one.
 - Name the test after the behaviour: `test "a finished task leaves the list and can be brought back"`.
 - Check what a user could see: output, exit code, the next command's answer. Don't open the database to check a result. Preparing a broken or newer file is fine.
 - Never wait with a sleep, nor for a reminder to be due: give the program a clock.

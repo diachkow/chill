@@ -1,0 +1,38 @@
+namespace chill.rule_tests
+
+/// Weeks since a Monday long ago.
+priv fn week(day: std.time.Date) -> i64 { (std.time.days_from_civil(day) + 3) / 7 }
+
+/// Otherwise being late would move a schedule for good, and reminders would come on the wrong days or not at all.
+test "however late you finish, a repeating item goes on where it would have been anyway" {
+    verify.property(seed: 5, trials: 400) { mut t =>
+        let every = chill.Every((t.pick(5) + 1).to_u16())
+        let weekday = chill.WEEKDAYS[t.pick(7)]
+        let on: chill.MonthDay = match t.pick(3) {
+            0 => .Day(std.time.Day((t.pick(31) + 1).to_u8()))
+            1 => .Last
+            _ => .Nth { week: [chill.Week.First, .Second, .Third, .Fourth, .Last][t.pick(5)], day: weekday }
+        }
+        let repeat: chill.Repeat = match t.pick(4) {
+            0 => .Days { every }
+            1 => .Weeks { every, on: [day for day in chill.WEEKDAYS if day == weekday || t.pick(2) == 0] }
+            2 => .Months { every, on }
+            _ => .Years { every, month: std.time.Month((t.pick(12) + 1).to_u8()), day: std.time.Day((t.pick(28) + 1).to_u8()) }
+        }
+        // From 1 January 2024, so with leap days.
+        let due = repeat.first(std.time.civil_from_days(19_723 + t.pick(1500).to_i64()))
+        let today = std.time.add_days(due, t.pick(800).to_i64())
+        let after = repeat.next(due, due)
+        let is_in_step = match repeat {
+            .Days { .. } => after == std.time.add_days(due, every.to_i64())
+            // Another day of the same week, or `every` weeks on.
+            .Weeks { .. } => week(after) - week(due) == 0 || week(after) - week(due) == every.to_i64()
+            .Months { .. } => (after.year - due.year).to_i64() * 12 + after.month.to_i64() - due.month.to_i64() == every.to_i64()
+            .Years { .. } => (after.year - due.year).to_i64() == every.to_i64()
+        }
+        // Finished on the day itself, every time.
+        let punctual = repeat.next(due, due)
+        while punctual <= today { punctual = repeat.next(punctual, punctual) }
+        is_in_step && repeat.next(due, today) == punctual
+    }
+}

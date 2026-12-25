@@ -1,35 +1,12 @@
 namespace chill.app_tests
 
-test "a new item is listed, and its id is printed" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        assert s.ok(["list"])? == ""
-        assert s.ok(["add", "  купити молоко 🥛 "])? == "1"
-        assert s.ok(["list"])? == "1  купити молоко 🥛"
-    }
-}
-
-test "text of several lines is kept as it is" {
+test "text is kept exactly as it was written" {
     provide { std.sys.Host } {
         let s = Sandbox.new()?
         defer Sandbox.close(move s)
         let _ = s.ok(["add", "Wine\nSaperavi 2021"])?
         assert s.ok(["list"])? == "1  Wine …"
         assert std.json.decode<Vec<Shown>>(s.ok(["list", "--json"])?)?[0].text == "Wine\nSaperavi 2021"
-    }
-}
-
-test "an item without text, or with too much of it, is refused" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        assert s.refused(["add", " \n "], 1)? == "chill: write something first\n"
-        let long = ""
-        for _ in 0..10_000u64 { long.push("ї") }
-        assert s.ok(["add", long.clone()])? == "1"
-        assert s.refused(["add", "${long}ї"], 1)?.contains("longer than 10000")
-        assert s.refused(["edit", "1", ""], 1)?.contains("write something")
     }
 }
 
@@ -44,108 +21,6 @@ test "a finished item goes to the archive and can be brought back with its remin
         let _ = s.ok(["restore", "1"])?
         assert s.ok(["list"])? == "1  Call mum · today 14:30"
         assert s.ok(["archive"])? == ""
-    }
-}
-
-test "the archive shows what went there last first" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        for text in ["one", "two", "three"] { let _ = s.ok(["add", text.clone()])? }
-        for id in ["2", "3", "1"] { let _ = s.ok(["done", id.clone()])? }
-        assert s.ok(["archive"])? == "1  one\n3  three\n2  two"
-    }
-}
-
-test "a deleted item is gone from everywhere, and its id is never used again" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        for text in ["active", "archived"] { let _ = s.ok(["add", text.clone()])? }
-        let _ = s.ok(["archive", "2"])?
-        let _ = s.ok(["delete", "1"])?
-        let _ = s.ok(["delete", "2"])?
-        assert s.ok(["list"])? == ""
-        assert s.ok(["archive"])? == ""
-        assert s.ok(["add", "new"])? == "3"
-    }
-}
-
-test "a command for an item that isn't there is refused" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        for command in ["done", "archive", "restore", "delete", "edit"] {
-            assert s.refused([command.clone(), "7"], 1)? == "chill: there is no such item\n"
-        }
-    }
-}
-
-test "due items come first, then later ones, then those without a date" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        let _ = s.ok(["add", "old note"])?
-        let _ = s.ok(["add", "in a week", "--on", "2027-01-12"])?
-        let _ = s.ok(["add", "tomorrow", "--on", "2027-01-06"])?
-        let _ = s.ok(["add", "today late", "--on", TUESDAY, "--at", "18:00"])?
-        // At 9:00, like everything without a time.
-        let _ = s.ok(["add", "today", "--on", TUESDAY])?
-        let _ = s.ok(["add", "overdue", "--on", "2027-01-04", "--at", "23:00"])?
-        let _ = s.ok(["add", "new note"])?
-        let shown = [item.text.clone() for item in std.json.decode<Vec<Shown>>(s.ok(["list", "--json"])?)?]
-        assert shown == ["overdue", "today", "today late", "tomorrow", "in a week", "new note", "old note"]
-    }
-}
-
-test "dates are written the way people say them" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        for (day, said) in [
-            ("2027-01-03", "3 Jan"), ("2027-01-04", "yesterday"), ("2027-01-05", "today"), ("2027-01-06", "tomorrow")
-            ("2027-01-11", "Monday"), ("2027-01-12", "12 Jan"), ("2028-01-05", "5 Jan 2028")
-        ] {
-            let id = s.ok(["add", "it", "--on", day.clone()])?
-            assert s.ok(["edit", id.clone()])? == "$id  it · $said"
-        }
-    }
-}
-
-test "an edit changes only what it names" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        let _ = s.ok(["add", "Water", "--on", "2027-01-11", "--at", "8:05", "--every", "week on mon"])?
-        assert s.ok(["edit", "1", "Water the plants"])? == "1  Water the plants · Monday 8:05 · every Monday"
-        assert s.ok(["edit", "1", "--at", "10:00"])? == "1  Water the plants · Monday 10:00 · every Monday"
-        assert s.ok(["edit", "1", "--every", "never"])? == "1  Water the plants · Monday 10:00"
-        assert s.ok(["edit", "1", "--no-reminder"])? == "1  Water the plants"
-    }
-}
-
-test "an account holds a thousand active items" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        let _ = s.ok(["add", "first"])?
-        let fill = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 999)
-            INSERT INTO items (text, archived, revision) SELECT 'filler', 0, i FROM n"
-        let command = std.sys.command("/usr/bin/sqlite3")
-        command.args = ["${s.path()}/data/chill/items.db", fill]
-        let _ = std.sys.Process.run(command)?
-        assert s.refused(["add", "one more"], 1)?.contains("already 1000 items")
-        let _ = s.ok(["done", "1"])?
-        assert s.ok(["add", "one more"])? == "1001"
-        assert s.refused(["restore", "1"], 1)?.contains("already 1000 items")
-    }
-}
-
-test "problems are JSON when JSON was asked for" {
-    provide { std.sys.Host } {
-        let s = Sandbox.new()?
-        defer Sandbox.close(move s)
-        assert s.refused(["done", "7", "--json"], 1)? == "{\"error\":\"there is no such item\"}\n"
     }
 }
 
@@ -184,5 +59,23 @@ test "the installed programs don't listen to development variables" {
             assert std.text.from_utf8_lossy(std.sys.Fs.read(binary(development)?)?).contains("CHILL_")
             assert !std.text.from_utf8_lossy(std.sys.Fs.read(binary(installed)?)?).contains("CHILL_")
         }
+    }
+}
+
+test "an item reminds you once a day from its date on, until it is done" {
+    provide { std.sys.Host } {
+        let s = Sandbox.new()?
+        defer Sandbox.close(move s)
+        let _ = s.ok(["add", "Call mum", "--on", "2027-01-06", "--at", "14:30"])?
+        for (now, reminds) in [
+            ("2027-01-05 23:59", false), ("2027-01-06 14:29", false), ("2027-01-06 14:30", true), ("2027-01-06 23:59", false)
+            ("2027-01-07 14:29", false), ("2027-01-07 16:00", true), ("2027-01-08 14:30", true)
+        ] {
+            s.at(now)
+            assert s.ok(["remind"])?.is_empty() == !reminds
+        }
+        let _ = s.ok(["done", "1"])?
+        s.at("2027-01-09 14:30")
+        assert s.ok(["remind"])? == ""
     }
 }

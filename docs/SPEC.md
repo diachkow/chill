@@ -245,7 +245,7 @@ apps/desktop   chill_desktop
 
 ### Testing
 
-Tests run the built CLI, on data in a temporary folder. Once there is a server, they run it against the real one, in Cloudflare's local runtime. A small stand-in for Google answers the login, so no test skips it. Development builds only ever talk to a server on this Mac.
+Features are tested by using the built apps, and only severe harm gets a written test: see "Testing" in [AGENTS.md](../AGENTS.md). Those run the built CLI, on data in a temporary folder. Once there is a server, they run it against the real one, in Cloudflare's local runtime. A small stand-in for Google answers the login, so no test skips it. Development builds only ever talk to a server on this Mac.
 
 ## Accepted for now
 

@@ -73,26 +73,5 @@ pub fn Sandbox.refused(s: Sandbox, args: Vec<str>, code: u8) -> str
     ran.err
 }
 
-/// The date an item has after being added with `on` and `every`, and after each of `finished`, the days it is done on.
-pub fn dates(on: str, every: str, finished: Vec<str>) -> Vec<str>
-    needs { std.r#test.Asserts, std.sys.Env, std.sys.Fs, std.sys.Process }
-    fails { std.NotFound, std.json.Bad, std.sys.IoError } {
-    let s = Sandbox.new()?
-    defer Sandbox.close(move s)
-    let id = s.ok(["add", "it", "--on", on.clone(), "--every", every.clone()])?
-    let seen = [due(s.ok(["list", "--json"])?)?]
-    for day in finished {
-        s.at("$day 12:00")
-        let _ = s.ok(["done", id.clone()])?
-        seen.push(due(s.ok(["list", "--json"])?)?)
-    }
-    seen
-}
-
 @derive(std.Json)
 pub struct Shown { pub id: u64, pub text: str, pub due: Option<str>, pub at: Option<str>, pub repeat: Option<str>, pub archived: bool }
-
-priv fn due(list: str) -> str fails { std.json.Bad } {
-    let items = std.json.decode<Vec<Shown>>(list)?
-    items[0].due.clone() ?? "none"
-}

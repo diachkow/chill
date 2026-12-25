@@ -1,6 +1,6 @@
 # chill: roadmap
 
-What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.md). Every step ends with something that works and is tested.
+What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.md). Every step ends with something that works and has been tried out.
 
 ## First version
 
@@ -20,7 +20,7 @@ What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.
 
 ### 1. Version 0.1: on this Mac only
 
-- [x] The rules and the CLI, on a file. Every rule in the spec has a test that uses the CLI
+- [x] The rules and the CLI, on a file
 - [ ] The window: login, the list, adding, changing, the archive, settings
 - [ ] The menu bar icon with its panel, and the quick window, opened from Raycast
 - [ ] Reminders, with Done on the notification
@@ -37,7 +37,7 @@ Storage, login and everything else from outside are services, so that the next s
 ### 3. Login
 
 - [ ] Login with Google, sessions, logout, for the CLI first
-- [ ] A test that one account can't reach another's items
+- [ ] Proof that one account can't reach another's items
 
 ### 4. On Cloudflare
 

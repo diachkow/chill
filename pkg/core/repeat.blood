@@ -36,7 +36,8 @@ pub fn Repeat.first(r: Repeat, day: std.time.Date) -> std.time.Date {
 }
 
 /// The first scheduled day after both `due` and `today`.
-pub fn Repeat.next(r: Repeat, due: std.time.Date, today: std.time.Date) -> std.time.Date {
+pub fn Repeat.next(r: Repeat, due: std.time.Date, today: std.time.Date) -> std.time.Date
+    ensures { day => day > due && day > today } {
     // One day at a time. The rarest, every 999 years, takes 365 000 steps, which nobody notices.
     let day = std.time.add_days(std.num.max(due, today), 1)
     while !(r.fits(day) && r.is_in_step(due, day)) { day = std.time.add_days(day, 1) }

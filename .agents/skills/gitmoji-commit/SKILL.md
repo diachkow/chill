@@ -10,7 +10,7 @@ description: Commit work in the chill repo with gitmoji messages and small, comp
 One commit is one finished increment. If someone installed the app from it, everything visible would work.
 
 - It does one thing. If the message needs "and", split it.
-- It includes its tests, its document changes and its `package.lock` changes.
+- It includes its document changes and its `package.lock` changes.
 - `mise run check` passes. Skip it only if no Blood, C, Java or script file changed.
 - If the phone or desktop app could look or behave differently, you have looked at it.
 
