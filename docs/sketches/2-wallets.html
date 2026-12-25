@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chill: ten wallets</title>
+<style>
+@font-face { font-family: "Chill Mono"; src: url("file:///System/Library/Fonts/SFNSMono.ttf"); font-weight: 300 900; }
+:root { --page: #ffffff; --page-ink: #16191c; --page-quiet: #5c656d; --stage: #dfe4e8; color-scheme: light; }
+[data-theme=dark] { --page: #0c0e10; --page-ink: #eef1f3; --page-quiet: #98a1a9; --stage: #23282d; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { background: var(--page); color: var(--page-ink); font: 16px/1.5 system-ui, -apple-system, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The page around the sketches */
+.top { position: sticky; top: 0; z-index: 5; background: var(--page); display: flex; align-items: center; gap: 22px; padding: 14px 32px; flex-wrap: wrap; }
+.top a { color: var(--page-quiet); text-decoration: none; font-size: 15px; }
+.top a:hover { color: var(--page-ink); }
+.top button { margin-left: auto; font-size: 15px; font-weight: 600; }
+.intro { padding: 56px 32px 24px; max-width: 900px; }
+h1 { font-size: clamp(40px, 6vw, 68px); line-height: 1; letter-spacing: -0.035em; font-weight: 700; }
+.intro p { margin-top: 20px; font-size: 19px; max-width: 60ch; }
+section { padding: 64px 32px 24px; }
+.head { display: grid; grid-template-columns: minmax(260px, 420px) minmax(260px, 560px); gap: 12px 56px; margin-bottom: 26px; }
+h2 { font-size: 36px; line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; }
+.head p { max-width: 58ch; }
+.head .catch { color: var(--page-quiet); margin-top: 6px; }
+.stage { background: var(--stage); border-radius: 20px; padding: 44px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 36px 44px; align-items: start; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; justify-items: start; min-width: 0; }
+.end { padding: 72px 32px 120px; max-width: 900px; }
+.end p { margin-top: 16px; font-size: 19px; max-width: 60ch; }
+@media (max-width: 1080px) { .stage { grid-template-columns: minmax(0, 1fr); padding: 24px 16px; } .head { grid-template-columns: 1fr; } section, .intro, .end { padding-inline: 16px; } .top { padding-inline: 16px; gap: 14px; } }
+
+/* What every sketch shares: the frame of a window */
+.w { position: relative; overflow: hidden; background: var(--bg); color: var(--ink); font: 15px/1.35 system-ui, -apple-system, sans-serif; box-shadow: 0 24px 60px -18px rgb(10 25 40 / .35), 0 0 0 .5px rgb(10 25 40 / .22); display: flex; flex-direction: column; max-width: 100%; }
+.main { width: 420px; height: 640px; border-radius: 22px; }
+.quick { width: 600px; border-radius: 14px; }
+.panel { width: 340px; border-radius: 14px; }
+.lights { display: flex; gap: 8px; padding: 18px 18px 0; height: 46px; flex: none; align-items: flex-start; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .lights i + i { background: #febc2e; } .lights i + i + i { background: #28c840; }
+.lights span { margin-left: auto; display: flex; gap: 16px; color: var(--quiet); }
+.q { color: var(--quiet); }
+.it { width: 100%; display: flex; }
+.it .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it .d { margin-left: auto; padding-left: 14px; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; display: inline-flex; gap: 6px; align-items: center; }
+.it { transition: opacity .35s; } .it.done { opacity: .28; }
+.grow { flex: 1; min-height: 0; overflow: hidden; }
+.caret { display: inline-block; width: 2px; height: 1.1em; background: var(--blue); vertical-align: -.18em; margin-left: 1px; }
+
+/* The additions of the second book */
+.top { gap: 8px 18px; } .top a { font-size: 14px; }
+.head { grid-template-columns: minmax(260px, 420px) minmax(260px, 600px); }
+.name { display: flex; gap: 18px; align-items: center; } .name svg { width: 60px; height: 60px; stroke: none; flex: none; border-radius: 14px; }
+.head .mix { font-weight: 600; margin-bottom: 6px; }
+.part { padding: 72px 32px 0; } .part p { margin-top: 12px; font-size: 19px; max-width: 60ch; }
+.stage.wide { grid-template-columns: minmax(0, 1fr); } .stage.wide .side { grid-template-columns: auto auto; justify-content: start; align-items: start; }
+.mb { width: 340px; max-width: 100%; } .mbar { height: 28px; border-radius: 7px; background: var(--page); color: var(--page-ink); display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 12px; font-size: 13px; margin-bottom: 8px; } .mbar span { margin-right: auto; margin-left: 90px; height: 24px; padding: 0 7px; border-radius: 5px; background: var(--stage); display: grid; place-items: center; } .mbar svg { width: 17px; height: 17px; }
+.cmd { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 4px 20px; } .cmd svg { width: 18px; height: 18px; }
+.mono { font-family: "Chill Mono", ui-monospace, monospace; }
+
+/* The wallet */
+.head dl { display: grid; grid-template-columns: 96px 1fr; gap: 4px 0; margin-top: 10px; font-size: 15px; } .head dt { color: var(--page-quiet); } .head dd { margin: 0; }
+.w.x { background: var(--bg); color: var(--ink); } .w.x.main { height: 660px; } .x button { user-select: none; } .x .caret { background: currentColor; }
+.deck { position: relative; flex: 1; margin: 0 14px; } .x.panel .deck { flex: none; margin: 14px 14px 10px; }
+.cd { position: absolute; left: 0; right: 0; border-radius: 16px; color: var(--k); text-align: left; } .cd.b { display: flex; align-items: flex-start; gap: 12px; padding: 11px 18px; } .cd.b .t { font-weight: 600; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .cd.b .d { margin-left: auto; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cd.b:hover .t { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; } .x :focus-visible { outline: 2.5px solid currentColor; outline-offset: -5px; }
+.cd.f { color: var(--k0); padding: 20px; display: flex; flex-direction: column; align-items: flex-start; } .cd.f .t { font-size: calc(var(--z, 46px) * var(--l)); line-height: 1; font-weight: 700; letter-spacing: -.042em; overflow-wrap: anywhere; } .cd.f small { font-size: 17px; font-weight: 500; padding-top: 12px; } .cd.f .act { margin-top: auto; width: 100%; display: flex; justify-content: space-between; font-weight: 700; } .x.panel .cd.f { --z: 25px; padding: 15px 18px; } .x.panel .cd.f small { font-size: 14px; padding-top: 6px; } .x.panel .cd.f .act { display: none; } .x.panel .cd.b { padding: 9px 16px; } .x.panel .cd.b .t { font-size: 14.5px; }
+.flt { display: flex; gap: 20px; padding: 14px 28px 0; font-size: 15px; flex: none; } .flt button { color: var(--quiet); } .flt .on { color: var(--ink); font-weight: 700; } .x .foot { display: flex; justify-content: space-between; padding: 13px 28px 18px; font-weight: 700; width: 100%; flex: none; } .x.panel { padding-bottom: 10px; } .x.panel .new { font-weight: 700; }
+.x.quick { padding: 14px; } .qc { position: relative; background: var(--qb, var(--c1)); color: var(--qk, var(--k)); border-radius: 14px; padding: 20px 20px 17px; } .qc .text { font-size: 32px; font-weight: 700; letter-spacing: -.036em; line-height: 1.15; } .qc .say { display: flex; justify-content: space-between; padding-top: 9px; } .edge { height: 15px; border-radius: 12px 12px 0 0; margin: 0 14px -3px; background: var(--c3); } .edge + .edge { margin: 0 7px -3px; background: var(--c2); } .qs { display: flex; gap: 22px; padding: 14px 20px 6px; color: var(--quiet); } .qs .on { color: var(--ink); font-weight: 700; }
+::view-transition-group(*) { animation-duration: .38s; animation-timing-function: cubic-bezier(.3, .9, .3, 1); } ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+
+/* 1 Moss */
+.x1 { --bg: #f2f4f1; --ink: #0c3526; --quiet: #54695f; --k0: #f2fbf6; --k: #0c3526; --c0: #0e5a42; --c1: #86c7ab; --c2: #a3d5be; --c3: #bce1cf; --c4: #d1eadf; --c5: #e0f1e9; --c6: #ffffff; } [data-theme=dark] .x1 { --bg: #0d1713; --ink: #dff5ea; --quiet: #8fb0a1; --k0: #05281b; --k: #dff5ea; --c0: #7fdcb3; --c1: #256b51; --c2: #1f5c46; --c3: #1a4e3b; --c4: #164032; --c5: #133529; --c6: #1b2a24; }
+.x1 .cd.b { align-items: flex-end; } .x1.panel .cd.b { padding-bottom: 9px; } .x1 .edge { border-radius: 0 0 12px 12px; margin: -3px 7px 0; background: var(--c2); } .x1 .edge + .edge { margin: -3px 14px 0; background: var(--c3); } .x1.quick .qc { z-index: 2; background: var(--c0); color: var(--k0); } .x1 .edge { position: relative; z-index: 1; } .x1 .edge + .edge { z-index: 0; }
+
+/* 2 Signal */
+.x2 { --bg: #e6e7e9; --ink: #17181a; --quiet: #5e6166; --k: #17181a; --k0: #ffffff; --c1: #ffffff; --c2: #fafafa; --c3: #f5f5f6; --c4: #f0f0f1; --c5: #ebebed; --c6: #e6e7e9; --late: #cf2e17; --f: #17181a; --ln: #cdcfd3; } [data-theme=dark] .x2 { --bg: #101112; --ink: #f1f2f3; --quiet: #9b9ea3; --k: #f1f2f3; --k0: #ffffff; --c1: #303236; --c2: #2a2c2f; --c3: #242629; --c4: #1f2023; --c5: #191b1d; --c6: #141516; --late: #d8381f; --f: #f1f2f3; --ln: #45484d; }
+.x2 .cd.b { box-shadow: 0 -1px var(--ln); } .x2 .cd.f { background: var(--f); } .x2 .cd.f.late { background: var(--late); } [data-theme=dark] .x2 .cd.f:not(.late) { color: #111; } .x2 .tb { position: absolute; left: 92px; top: 13px; display: flex; gap: 16px; font-size: 14px; } .x2 .flt { padding: 0; gap: 16px; font-size: 14px; } .x2 .edge { box-shadow: 0 -1px var(--ln); } .x2.quick .qc { background: var(--f); color: var(--bg); }
+
+/* 3 Pockets */
+.x3 { --bg: #20372f; --ink: #edf5f0; --quiet: #a5bdb2; --k: #1d1b14; --k0: #1d1b14; --now: #ff9c7a; --later: #a6d8c6; --any: #dfe3dc; --c0: #ffd057; --lip: #2c4b40; --c1: #a6d8c6; --c2: #ff9c7a; --c3: #ffd057; } [data-theme=light] .x3 { --bg: #cfdcd4; --ink: #17312a; --quiet: #4b665c; --lip: #a9c0b4; }
+.x3 .deck { margin: 0 12px; display: flex; flex-direction: column; } .x3 .cd { position: relative; } .x3 .cd.f { background: var(--c0); min-height: 206px; margin: 0 8px; padding-bottom: 26px; } .x3 .cd.b { height: 46px; margin: 0 16px -13px; border-radius: 12px 12px 0 0; padding: 7px 14px; box-shadow: 0 -1px rgb(255 255 255 / .35); background: var(--g); width: calc(100% - 32px); } .x3 .pk { margin-top: -10px; position: relative; } .x3 .lip { position: relative; display: flex; justify-content: space-between; width: 100%; background: var(--lip); border-radius: 7px 7px 16px 16px; padding: 9px 20px 10px; font-weight: 600; box-shadow: inset 0 2px rgb(255 255 255 / .1); } .x3 .lip.on { background: var(--ink); color: var(--bg); } .x3 .pk + .pk { margin-top: 8px; } .x3.panel .cd.f { min-height: 108px; } .x3.panel .deck { margin-bottom: 12px; } .x3.panel .cd.b { height: 42px; }
+
+/* 4 Index */
+.x4 { --bg: #dfe3e6; --ink: #1d252b; --quiet: #56616a; --k: #1d252b; --k0: #1d252b; --c0: #ffffff; --c1: #f3b9a6; --c2: #f2d58f; --c3: #cddba4; --c4: #a9d2c3; --c5: #a9c8de; --c6: #c6cdd2; --red: #c9331d; } [data-theme=dark] .x4 { --bg: #171c20; --ink: #e9eef1; --quiet: #9aa6af; --c0: #f4f6f7; --c1: #e0a391; --c2: #dcc07c; --c3: #b7c58f; --c4: #94bdae; --c5: #93b3c9; --c6: #a7b0b6; }
+.x4 .cd.b { border-radius: 10px; padding: 9px 18px; } .x4 .cd.f { border-radius: 10px; } .x4 .tab { position: absolute; top: -21px; height: 23px; border-radius: 8px 8px 0 0; background: inherit; padding: 4px 12px 0; font: 600 12.5px/18px "Chill Mono", ui-monospace, monospace; white-space: nowrap; } .x4 .cd.f .tab { left: 0; background: var(--c0); } .x4 .cd.f.late .tab { color: var(--red); } .x4 .flt { gap: 3px; padding: 0 14px; margin-top: 14px; } .x4 .flt button { flex: 1; text-align: center; background: var(--fb, #cdd3d8); border-radius: 0 0 9px 9px; padding: 8px 0 9px; color: var(--ink); font-size: 14px; } .x4 .flt .on { background: var(--c0); color: var(--k0); padding-top: 13px; } [data-theme=dark] .x4 { --fb: #2a3238; } .x4.quick { padding-top: 38px; } .x4.quick .qc { background: var(--c0); color: var(--k0); border-radius: 0 10px 10px 10px; } .x4.quick .tab { background: var(--c0); color: var(--k0); left: 0; }
+
+/* 5 Spines */
+.x5 { --bg: #d6d9dd; --ink: #17191d; --quiet: #565b63; --k: #ffffff; --k0: #15181c; --c0: #f6f8fa; --c1: #d4452d; --c2: #a8610c; --c3: #2c7a62; --c4: #22688f; --c5: #58616c; --c6: #2b2f36; } [data-theme=dark] .x5 { --bg: #121317; --ink: #f3f4f6; --quiet: #9a9fa8; --c6: #3a3f48; }
+.w.x5.main { width: 800px; height: 456px; border-radius: 20px; } .x5 .cd { top: 0; bottom: 0; right: auto; } .x5 .cd.f { --z: 60px; } .x5 .cd.b { writing-mode: vertical-rl; padding: 16px 11px 16px 0; align-items: center; } .x5 .cd.b .t { font-size: 16px; } .x5 .cd.b .d { margin: auto 0 0; } .x5.panel .cd.b { padding: 12px 9px 12px 0; } .x5.panel .deck { height: 176px; } .x5.quick .qc { background: var(--c0); color: var(--k0); margin-right: 34px; z-index: 3; } .x5 .edge { position: absolute; border-radius: 0 12px 12px 0; width: 40px; height: auto; top: 14px; bottom: 58px; right: 28px; margin: 0; background: var(--c1); z-index: 2; } .x5 .edge + .edge { right: 12px; background: var(--c2); margin: 0; z-index: 1; }
+
+/* 6 Shell */
+.x6 { --bg: #f7f9f7; --ink: #15211a; --quiet: #5f7066; --k: #15211a; --k0: #f3fff8; --a: #11683f; --ln: #8fa297; font: 13.5px/20px "Chill Mono", ui-monospace, monospace; } [data-theme=dark] .x6 { --bg: #0d110f; --ink: #d9e6de; --quiet: #84948b; --k: #d9e6de; --k0: #06140c; --a: #66dc9b; --ln: #42524a; }
+.x6 .cd { border-radius: 0; background: var(--bg); } .x6 .cd.b { border: 1.5px solid var(--ln); padding: 9px 13px; gap: 2ch; } .x6 .cd.b .t { font-weight: 400; font-size: 13.5px; } .x6 .cd.b .d { margin: 0; order: -1; width: 7ch; color: var(--quiet); font-size: 13.5px; } .x6 .cd.b:hover { border-color: var(--a); } .x6 .cd.f { background: var(--a); padding: 18px 16px; --z: 35px; } .x6 .cd.f .t { line-height: 1.12; letter-spacing: -.035em; } .x6 .cd.f small { font-size: 13.5px; } .x6 .cd.f .act { font-weight: 400; } .x6 .flt { gap: 2ch; font-size: 13.5px; padding: 14px 16px 0; } .x6 .flt .on { background: var(--ink); color: var(--bg); padding: 0 1ch; margin: 0 -1ch; font-weight: 400; } .x6 .foot { padding: 12px 16px 18px; font-weight: 400; } .x6.panel .cd.f { --z: 21px; } .x6.panel .cd.f small { font-size: 13px; } .x6.panel .cd.b .t { font-size: 13px; } .x6 .cmd { padding: 2px 18px; } .x6 .qc { border-radius: 0; background: var(--a); color: var(--k0); } .x6 .qc .text { font-size: 25px; } .x6 .edge { border-radius: 0; border: 1.5px solid var(--ln); border-bottom: 0; background: none; margin: 0 14px; height: 9px; } .x6 .edge + .edge { background: none; margin: 0 7px; } .x6 .qs .on { background: var(--ink); color: var(--bg); padding: 0 1ch; margin: 0 -1ch; font-weight: 400; } .x6 .qs { padding-inline: 14px; }
+
+/* 7 Sheets */
+.x7 { --bg: #f2f8fb; --ink: #0b2a3a; --quiet: #4f6b7a; --k: #0b2a3a; --k0: #06222f; --s: rgb(98 178 220 / .27); --hi: rgb(255 255 255 / .95); --lid: #c4e9f9; --ice: #8fd0ee; --shade: #58a9d0; } [data-theme=dark] .x7 { --bg: #0a161d; --ink: #e6f5fc; --quiet: #8badbd; --k: #e6f5fc; --k0: #f2fbff; --s: rgb(72 150 192 / .24); --hi: rgb(170 222 246 / .5); --lid: #4b9fc8; --ice: #29799f; --shade: #195a7a; }
+.x7 .cd.b { background: var(--s); box-shadow: inset 0 1.5px var(--hi); } .x7 .cd.f { background: var(--ice); box-shadow: inset 0 9px var(--lid), inset 0 -11px var(--shade); padding: 30px 20px 26px; } .x7.panel .cd.f { padding: 23px 18px; box-shadow: inset 0 7px var(--lid), inset 0 -8px var(--shade); } .x7 .edge { background: var(--s) !important; box-shadow: inset 0 1.5px var(--hi); } .x7.quick .qc { background: var(--ice); color: var(--k0); box-shadow: inset 0 7px var(--lid), inset 0 -8px var(--shade); padding: 25px 20px 23px; }
+
+/* 8 Passes */
+.x8 { --bg: #ece9e6; --ink: #2a1408; --quiet: #75604f; --k: #2a1408; --k0: #2a1408; --c0: #ff7f36; --c1: #ffa269; --c2: #ffb688; --c3: #ffc8a4; --c4: #fdd8be; --c5: #f9e4d3; --c6: #f6efe8; } [data-theme=dark] .x8 { --bg: #1b1410; --ink: #fbeee5; --quiet: #b7a090; --c0: #ff8a45; --c1: #ea915f; --c2: #d98d66; --c3: #cb8c6d; --c4: #bf8f78; --c5: #b49384; --c6: #a9968c; }
+.x8 .cd { border-radius: 12px; mask: radial-gradient(circle 8px at calc(100% - 96px) 0, #0000 97%, #000); } .x8 .cd.b { padding: 13px 0 0 18px; } .x8 .cd.b .d { width: 96px; flex: none; text-align: center; font: 600 14px/20px "Chill Mono", ui-monospace, monospace; } .x8 .cd.b::after, .x8 .cd.f::after { content: ""; position: absolute; right: 95px; top: 13px; bottom: 13px; border-left: 2px dashed rgb(42 20 8 / .42); } .x8 .cd.f { padding-right: 112px; mask: radial-gradient(circle 8px at calc(100% - 96px) 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat, radial-gradient(circle 8px at calc(100% - 96px) 100%, #0000 97%, #000) 0 100% / 100% 50% no-repeat; } .x8 .stub { position: absolute; right: 0; top: 0; bottom: 0; width: 95px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 22px 6px 20px; text-align: center; font: 600 14px/18px "Chill Mono", ui-monospace, monospace; } .x8 .stub button { text-align: center; font: 700 15px system-ui; } .x8 .stub svg { width: 34px; height: 34px; margin: 0 auto 6px; stroke-width: 1.8; } .x8 .cd.f { --z: 42px; } .x8.panel .stub button { display: none; } .x8.panel .cd.b { padding-top: 10px; } .x8.quick .qc { background: var(--c0); color: var(--k0); }
+
+/* 9 Depth */
+.x9 { --bg: #faf6f5; --ink: #330d18; --quiet: #7b5862; --k: #330d18; --k0: #fff5f6; --c0: #b3163c; --c1: #ee8ea0; --c2: #f3a9b5; --c3: #f6c0c8; --c4: #f7d3d8; --c5: #f6e2e4; --c6: #f3ebeb; } [data-theme=dark] .x9 { --bg: #160b0e; --ink: #fbe9ec; --quiet: #ba98a1; --k: #ffeef1; --k0: #35000f; --c0: #ff8ba0; --c1: #8f2a43; --c2: #752338; --c3: #5e1d2f; --c4: #4a1927; --c5: #3a1520; --c6: #2d1219; }
+.x9 .cd.b { align-items: center; padding-block: 0; line-height: 1.1; } .x9 .cd.b .t { font-size: var(--fz); letter-spacing: -.02em; } .x9 .cd.b .d { font-size: calc(var(--fz) * .86); } .x9 .cd.b > span { transform: translateY(calc(var(--ov) / -2)); } .x9 .cd.f { --z: 52px; } .x9.quick .qc { background: var(--c0); color: var(--k0); }
+
+/* 10 Edge */
+.x10 { --bg: #141d1b; --ink: #f5fbd9; --quiet: #8fa39c; --k: #0f1a17; --k0: #141d08; --c0: #d9f24f; --c1: #7fdcc0; --c2: #4fb8a0; --c3: #2f8f7d; --c4: #1f6a5e; --c5: #194f48; --c6: #143a36; --li: #f5fbd9; }
+.x10 .deck { margin: 0; } .x10 .lights { position: absolute; z-index: 40; left: 0; right: 0; } .x10 .lights span { color: var(--li); } .x10 .cd { border-radius: 0; } .x10 .cd.b { padding: 12px 24px; } .x10 .cd.b.n3, .x10 .cd.b.n4, .x10 .cd.b.n5, .x10 .cd.b.n6 { color: #f2fbf6; } .x10 .cd.f { padding: 22px 24px 18px; --z: 56px; } .x10 .cd.f .act { padding: 0 0 16px; } .x10 .flt { padding: 0; width: 100%; justify-content: space-between; } .x10 .flt button { color: inherit; opacity: .72; } .x10 .flt .on { opacity: 1; } .x10 .cd.f .foot { padding: 16px 0 0; } .x10.panel .deck { margin: 0 0 10px; } .x10.panel .cd.f { padding: 15px 20px; --z: 26px; } .x10.panel .cd.b { padding: 9px 20px; } .x10.panel .cmd, .x10.panel .cmd .q { color: var(--ink); } .x10.quick { padding: 0; } .x10.quick .qc { background: var(--c0); color: var(--k0); border-radius: 0; padding: 20px 24px; } .x10 .edge { border-radius: 0; margin: 0; background: var(--c3); height: 12px; } .x10 .edge + .edge { margin: 0; background: var(--c1); } .x10 .qs { padding: 14px 24px 16px; }
+
+/* Corrections */
+.x2 .cd.b.late .d { color: var(--late); font-weight: 600; } [data-theme=dark] .x2 .cd.b.late .d { color: #ff7a63; }
+.x3 .cd.f { min-height: 226px; } .x3 .pk { margin-top: -3px; } .x3 .foot { padding-top: 12px; padding-bottom: 14px; } .x3 .deck { flex: 1; }
+.x4 .cd.b { padding: 6px 18px; } .x4.panel .cd.b { padding: 6px 16px; }
+.x5 .cd.b, .x5.panel .cd.b { padding: 16px 0 16px 24px; } .x5.panel .cd.b { padding-block: 13px; } .x5 .flt, .x5 .foot { padding-block: 15px 19px; }
+.w.x5 .foot { padding-top: 15px !important; } .x6 .flt { padding-left: calc(14px + 1ch); } .x6 .foot { padding-left: 14px; }
+.x8.panel .cd.b { padding: 10px 0 0 16px; } .x8.panel .cd.f { padding-right: 108px; --z: 23px; }
+.stage:not(.live) .cd { view-transition-name: none !important; }
+@media (max-width: 1080px) { .stage.wide .side { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1080px) { .head { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="box" viewBox="0 0 20 20"><path d="M3 4h14v3.5H3zM4.2 7.5V16h11.6V7.5M8 11h4"/></symbol>
+<symbol id="set" viewBox="0 0 20 20"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></symbol>
+<symbol id="plus" viewBox="0 0 20 20"><path d="M10 3.5v13M3.5 10h13"/></symbol>
+<symbol id="rep" viewBox="0 0 20 20"><path d="M4 9V8a2.5 2.5 0 0 1 2.500-2.500H16M13.500 3 16 5.500 13.500 8M16 11v1a2.500 2.500 0 0 1-2.500 2.500H4M6.500 17 4 14.500 6.500 12"/></symbol>
+</defs></svg>
+
+<nav class="top" id="nav"></nav>
+<div class="intro">
+  <h1>Ten wallets</h1>
+  <p>One idea in ten ways: what matters now is the big card in front, and the others stay in sight behind it. They differ in colour, in how the cards are stacked, and in how you filter.</p>
+  <p>The decks work. Press a card to bring it to the front, press Done or Tomorrow, and try the filters.</p>
+</div>
+<main id="book"></main>
+<div class="end">
+  <h2>How to answer</h2>
+  <p>Colour, stack and filter can be mixed freely, such as “the stack of 9, the colours of 2, the filter of 3”.</p>
+</div>
+
+<script>
+const TEXT = "Water the plants", SAY = "Every Monday at 9:00, then daily until done";
+const ic = (n, s = 18) => `<svg width="${s}" height="${s}" aria-hidden="true"><use href="#${n}"/></svg>`;
+const lights = () => `<div class="lights"><i></i><i></i><i></i><span>${ic("box")}${ic("set")}</span></div>`;
+const caret = `<span class="caret"></span>`;
+const icon = (bg, inner) => `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="${bg}"/>${inner}</svg>`;
+const glyph = inner => `<svg viewBox="0 0 20 20" aria-hidden="true">${inner}</svg>`;
+const cmdsOf = g => [[g, "⌘O"], ["Settings", "⌘,"], ["Quit", "⌘Q"]].map(([a, b]) => `<button class="cmd">${a}<span class="q">${b}</span></button>`).join("");
+const win = (n, kind, html) => `<div class="w ${n} ${kind}">${html}</div>`;
+const tray = (g, panel) => `<div class="mb"><div class="mbar"><span>${g}</span>Tue 5 Jan&ensp;12:20</div>${panel}</div>`;
+// The decks work: press a card to bring it to the front, finish it, put it off, or filter.
+const ITEMS = [
+  { k: "pay", t: "Pay for the internet", w: "Yesterday", s: "Since yesterday", g: "now", late: 1 },
+  { k: "mum", t: "Call mum about the weekend", w: "14:30", s: "In 2 h 10 min", g: "now" },
+  { k: "dia", t: "Подзвонити в Дію", w: "16:00", s: "In 3 h 40 min", g: "now" },
+  { k: "pla", t: "Water the plants", w: "Monday", s: "11 January, and every Monday", g: "later" },
+  { k: "ren", t: "Rent", w: "1 Feb", s: "1 February, and every month", g: "later" },
+  { k: "pas", t: "Passport expires", w: "1 Apr", s: "1 April", g: "later" },
+  { k: "doo", t: "Door code at Olena’s: 4417", w: "", s: "Any time", g: "any" },
+  { k: "kny", t: "Книги: Тигролови, Місто", w: "", s: "Any time", g: "any" },
+  { k: "win", t: "The wine was Saperavi 2021", w: "", s: "Any time", g: "any" },
+];
+const FILTERS = [["all", "All"], ["now", "Today"], ["later", "Later"], ["any", "Any time"]];
+const NONE = { k: "none", t: "Nothing left", s: "Enjoy it", g: "none" };
+const fresh = () => ({ list: ITEMS.map(x => ({ ...x })), f: "all" });
+/** The cards to show, the front one first. What doesn't fit shares the last card. */
+const cards = (st, most = 6) => {
+  const l = st.list.filter(x => st.f === "all" || x.g === st.f);
+  if (!l.length) return [NONE];
+  return l.length > most + 1 ? [...l.slice(0, most), { k: "more", t: `${l.length - most} ${l.slice(most).every(x => x.g === "any") ? "any time" : "more"}`, w: "", go: "any" }] : l;
+};
+const fit = t => t.length <= 20 ? 1 : t.length <= 27 ? .84 : .7;
+const acts = x => x.k === "none" ? `<button data-a="reset">Start over</button>` : `<button data-a="done">Done</button><button data-a="off">Tomorrow</button>`;
+const vt = (x, p) => p ? "" : `view-transition-name:c-${x.k};`;
+const F = (x, p, style = "", more = "", act = acts(x)) => `<div class="cd f ${x.late ? "late" : ""}" style="${vt(x, p)}--l:${fit(x.t)};background:var(--c0);z-index:30;${style}">${more}<span class="t">${x.t}</span><small>${x.s}</small><span class="act">${act}</span></div>`;
+const B = (x, i, p, style, more = "") => `<button class="cd b n${i} ${x.late ? "late" : ""}" ${x.go ? `data-f="${x.go}"` : `data-k="${x.k}"`} style="${vt(x, p)}background:var(--c${Math.min(i, 6)});z-index:${20 - i};${style}">${more}<span class="t">${x.t}</span><span class="d">${x.w}</span></button>`;
+const filters = (st, names = FILTERS) => `<div class="flt">${names.map(([f, n]) => `<button data-f="${f}" class="${st.f === f ? "on" : ""}" aria-pressed="${st.f === f}">${n}</button>`).join("")}</div>`;
+/** Cards that stand behind the front one and show their top edge. Drawn from the back, so that the front is on top. */
+const up = (l, h, pitch, p, { inset = 5, more = () => "", front = x => F(x, p, "", "") , full = 0, top = 0 } = {}) => {
+  const n = l.length - 1, y = i => top + (n - i) * pitch;
+  return l.slice(1).map((x, j) => { const i = j + 1; return B(x, i, p, `top:${y(i)}px;left:${i * inset}px;right:${i * inset}px;height:${full ? h - y(i) : pitch + 34}px`, more(x, i)); }).reverse().join("") + front(l[0]).replace("style=\"", `style="top:${top + n * pitch}px;height:${h - top - n * pitch}px;`);
+};
+const foot = `<button class="foot">New<span>⌘N</span></button>`;
+const deck = (h, html) => `<div class="deck" style="${h ? `height:${h}px` : ""}">${html}</div>`;
+const quickW = (n, { text = TEXT, more = "", before = `<div class="edge"></div><div class="edge"></div>`, after = "", days = ["Any time", "Today", "Tomorrow", "Mon 11 Jan"] } = {}) => win(`x x${n}`, "quick", `${before}<div class="qc">${more}<div class="text">${text}${caret}</div><div class="say"><span>${SAY}</span><span>↩</span></div></div>${after}<div class="qs">${days.map((d, i) => `<span class="${i === 3 ? "on" : ""}">${d}</span>`).join("")}</div>`);
+const G = glyph(`<path d="M5 3h10M4 6h12"/><rect x="3" y="9" width="14" height="8" rx="2" fill="currentColor"/>`);
+const panelW = (n, html) => tray(G, win(`x x${n}`, "panel", `${html}<button class="cmd new">New<span>⌘N</span></button>${cmdsOf(G)}`));
+const badge = (bg, a, b, c, r = 5) => icon(bg, `<rect x="16" y="11" width="32" height="24" rx="${r}" fill="${a}"/><rect x="13" y="18" width="38" height="24" rx="${r}" fill="${b}"/><rect x="10" y="26" width="44" height="28" rx="${r}" fill="${c}"/>`);
+const SHORT = { mum: "Call mum" }, few = st => { const l = cards({ ...st, f: "all" }, 9).slice(0, 3); return l.map((x, i) => i && SHORT[x.k] ? { ...x, t: SHORT[x.k] } : x); };
+
+const book = [
+  { name: "Moss", icon: icon("#f2f4f1", `<rect x="17" y="30" width="30" height="25" rx="5" fill="#bce1cf"/><rect x="14" y="24" width="36" height="24" rx="5" fill="#86c7ab"/><rect x="10" y="10" width="44" height="30" rx="6" fill="#0e5a42"/>`),
+    colour: "One green that fades with time", stack: "Turned over: the front card is at the top, and the others hang below it", filter: "Words under the deck",
+    why: "You read from the top down, so the most important thing should be at the top. The deck then runs in the order of time, as a list does.",
+    main: st => { const l = cards(st), n = l.length - 1, H = 526, P = 44, fh = H - n * P; return win("x x1", "main", `${lights()}${deck(0, l.slice(1).map((x, j) => B(x, j + 1, 0, `top:${fh + j * P - 40}px;height:${P + 40}px;left:${(j + 1) * 5}px;right:${(j + 1) * 5}px`)).reverse().join("") + F(l[0], 0, `top:0;height:${fh}px`))}${filters(st)}${foot}`); },
+    quick: () => quickW(1, { before: "", after: `<div class="edge"></div><div class="edge"></div>` }),
+    panel: st => { const l = few(st), n = l.length - 1, H = 194, P = 38, fh = H - n * P; return panelW(1, deck(H, l.slice(1).map((x, j) => B(x, j + 1, 1, `top:${fh + j * P - 40}px;height:${P + 40}px;left:${(j + 1) * 5}px;right:${(j + 1) * 5}px`)).reverse().join("") + F(l[0], 1, `top:0;height:${fh}px`))); } },
+  { name: "Signal", icon: badge("#d5d7da", "#f0f0f1", "#ffffff", "#cf2e17"),
+    colour: "None, until something is late. Then the front card is red, otherwise black", stack: "As before, all the same width, like a drawer of paper", filter: "In the title bar",
+    why: "Colour means exactly one thing here: you missed something. Bring another card to the front, and only the date of the late one stays red.",
+    main: st => win("x x2", "main", `${lights()}<div class="tb">${filters(st)}</div>${deck(0, up(cards(st), 558, 42, 0, { inset: 0 }).replace(/(class="cd f[^>]*?)background:var\(--c0\);/, "$1"))}${foot}`),
+    quick: () => quickW(2),
+    panel: st => panelW(2, deck(196, up(few(st), 196, 38, 1, { inset: 0 }).replace(/(class="cd f[^>]*?)background:var\(--c0\);/, "$1"))) },
+  { name: "Pockets", icon: icon("#20372f", `<rect x="12" y="10" width="40" height="28" rx="5" fill="#ffd057"/><rect x="14" y="27" width="36" height="16" rx="4" fill="#ff9c7a"/><path d="M8 36h48v13a7 7 0 0 1-7 7H15a7 7 0 0 1-7-7z" fill="#4b7565"/>`),
+    colour: "Green, with one colour for each pocket", stack: "Three pockets, for today, later and any time. The card you need is out", filter: "Press a pocket to open only that one",
+    why: "The filters are the wallet itself, so there is nothing to add. You see how full each pocket is before you open it.",
+    main: st => { const shown = st.list.filter(x => st.f === "all" || x.g === st.f), first = shown[0] ?? NONE; return win("x x3", "main", `${lights()}<div class="deck">${F(first, 0)}${FILTERS.slice(1).filter(([g]) => st.f === "all" || g === st.f).map(([g, n]) => { const l = st.list.filter(x => x.g === g && x !== first), max = st.f !== "all" ? 8 : g === "any" ? 1 : 3; return `<div class="pk" style="--g:var(--${g})">${l.slice(0, max).reverse().map((x, i) => B(x, 1, 0, `background:var(--${g});z-index:${i + 1}`)).join("")}<button class="lip ${st.f === g ? "on" : ""}" data-f="${st.f === g ? "all" : g}" style="z-index:20"><span>${n}</span><span>${st.f === g ? "Show all" : l.length || ""}</span></button></div>`; }).join("")}</div>${foot}`); },
+    quick: () => quickW(3, { days: ["Any time", "Today", "Tomorrow", "Later: Mon 11 Jan"] }),
+    panel: st => { const l = few(st); return panelW(3, `<div class="deck" style="height:auto">${F(l[0], 1)}<div class="pk">${l.slice(1).reverse().map((x, i) => B(x, 1, 1, `background:var(--${x.g});z-index:${i + 1}`)).join("")}<span class="lip" style="z-index:20"><span>Today</span></span></div></div>`); } },
+  { name: "Index", icon: icon("#dfe3e6", `<path d="M34 10h12v7h6v20H16V17h18z" fill="#f2d58f"/><path d="M22 20h13v6h17v20H12V26h10z" fill="#f3b9a6"/><path d="M8 29h16v6h32v20H8z" fill="#fff"/>`),
+    colour: "Muted office colours, and white for the front", stack: "Each card has a tab with its time, and the tabs step to the side", filter: "Tabs at the bottom, as in a spreadsheet",
+    why: "The times stand in a row of their own, so you can go by when or by what. A name gets the full width of its card.",
+    main: st => win("x x4", "main", `${lights()}${deck(0, up(cards(st), 520, 52, 0, { inset: 0, top: 6, more: (x, i) => x.w ? `<span class="tab" style="left:${(i * 62) % 322}px">${x.w}</span>` : "", front: x => F(x, 0, "", x.w ? `<span class="tab">${x.w}</span>` : "") }).replace(/<span class="d">[^<]*<\/span>/g, ""))}${filters(st)}${foot}`),
+    quick: () => quickW(4, { before: "", more: `<span class="tab">Mon 11 Jan 9:00</span>` }),
+    panel: st => panelW(4, deck(246, up(few(st), 246, 52, 1, { inset: 0, top: 22, more: (x, i) => x.w ? `<span class="tab" style="left:${i * 92}px">${x.w}</span>` : "", front: x => F(x, 1, "", x.w ? `<span class="tab">${x.w}</span>` : "") }).replace(/<span class="d">[^<]*<\/span>/g, ""))) },
+  { name: "Spines", wide: 1, icon: icon("#121317", `<rect x="37" y="13" width="19" height="38" rx="5" fill="#2c7a62"/><rect x="28" y="13" width="20" height="38" rx="5" fill="#d4452d"/><rect x="8" y="11" width="31" height="42" rx="5" fill="#f6f8fa"/>`),
+    colour: "A light card, with deep colours beside it", stack: "Sideways: the others stand to the right, like books on a shelf", filter: "Words at the bottom",
+    why: "Macs are wide, and a stack that grows sideways leaves the front card its full height. The most room for one thing of all ten.",
+    main: st => { const l = cards(st), n = l.length - 1, W = 772, P = 54, fw = W - n * P; return win("x x5", "main", `${lights()}${deck(0, l.slice(1).map((x, j) => B(x, j + 1, 0, `left:${fw + j * P - 24}px;width:${P + 24}px`)).reverse().join("") + F(l[0], 0, `left:0;width:${fw}px`))}<div style="display:flex;align-items:center;justify-content:space-between">${filters(st)}<button class="foot" style="width:auto;gap:22px;padding-top:15px">New<span>⌘N</span></button></div>`); },
+    quick: () => quickW(5),
+    panel: st => { const l = few(st), n = l.length - 1, W = 312, P = 40, fw = W - n * P; return panelW(5, deck(176, l.slice(1).map((x, j) => B(x, j + 1, 1, `left:${fw + j * P - 24}px;width:${P + 24}px`)).reverse().join("") + F(l[0], 1, `left:0;width:${fw}px`))); } },
+  { name: "Shell", icon: icon("#0d110f", `<path d="M17 12h30v10M13 20h38v10" fill="none" stroke="#5c7266" stroke-width="3"/><path d="M13 20v10M17 12v8" stroke="#5c7266" stroke-width="3"/><rect x="9" y="29" width="46" height="25" fill="#66dc9b"/>`),
+    colour: "One green on black, or on paper white", stack: "Outlines instead of fills, only the front card is solid", filter: "Keys: 1 to 4",
+    why: "The wallet for a terminal. From Log it has the monospaced type, the times on the left and a key for everything. Only the front card is large.",
+    main: st => win("x x6", "main", `${lights()}${deck(0, up(cards(st), 530, 39, 0, { inset: 0, front: x => F(x, 0, "background:var(--a)", "", x.k === "none" ? acts(x) : `<button data-a="done">x done</button><button data-a="off">→ tomorrow</button>`) }))}${filters(st, [["all", "1 all"], ["now", "2 today"], ["later", "3 later"], ["any", "4 any time"]])}<button class="foot">n new</button>`).replaceAll("background:var(--c", "--x:var(--c"),
+    quick: () => quickW(6, { text: "water the plants", days: ["any time", "today", "tomorrow", "mon 11 jan"] }).replace(SAY, SAY.toLowerCase()),
+    panel: st => tray(G, win("x x6", "panel", `${deck(192, up(few(st), 192, 38, 1, { inset: 0, front: x => F(x, 1, "background:var(--a)") }))}<button class="cmd">new<span class="q">⌘N</span></button>${cmdsOf(G).replace("Settings", "settings").replace("Quit", "quit")}`.replaceAll("background:var(--c", "--x:var(--c"))) },
+  { name: "Sheets", icon: icon("#eaf5fa", `<rect x="17" y="10" width="30" height="38" rx="6" fill="#62b2dc" opacity=".3"/><rect x="13" y="17" width="38" height="33" rx="6" fill="#62b2dc" opacity=".35"/><rect x="9" y="27" width="46" height="28" rx="7" fill="#58a9d0"/><rect x="9" y="27" width="46" height="23" rx="7" fill="#8fd0ee"/>`),
+    colour: "Ice blue, and nothing else", stack: "Clear sheets on top of each other, so the pile gets deeper in colour towards the front", filter: "Words under the deck",
+    why: "Here the ice comes back. A long day looks deep blue, and a free one almost white, without anyone choosing a colour.",
+    main: st => win("x x7", "main", `${lights()}${deck(0, up(cards(st), 526, 44, 0, { inset: 0, full: 1 }).replace(/background:var\(--c\d\);/g, ""))}${filters(st)}${foot}`),
+    quick: () => quickW(7),
+    panel: st => panelW(7, deck(200, up(few(st), 200, 38, 1, { inset: 0, full: 1 }).replace(/background:var\(--c\d\);/g, ""))) },
+  { name: "Passes", icon: icon("#ece9e6", `<rect x="10" y="11" width="44" height="22" rx="4" fill="#ffc8a4"/><rect x="10" y="19" width="44" height="22" rx="4" fill="#ffa269"/><rect x="10" y="28" width="44" height="26" rx="4" fill="#ff7f36"/><path d="M41 31v21" stroke="#2a1408" stroke-width="2.500" stroke-dasharray="3 4"/>`),
+    colour: "Stub’s orange, paler towards the back", stack: "Every card is a ticket with a notch and a stub that has the time", filter: "Words under the deck",
+    why: "Stub and Wallet in one. The notches line up through the whole deck, and finishing means tearing off the stub.",
+    main: st => win("x x8", "main", `${lights()}${deck(0, up(cards(st), 526, 46, 0, { inset: 0, front: x => F(x, 0, "", `<span class="stub"><span>${x.w || "—"}</span>${x.k === "none" ? "" : `<button data-a="done">${`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10.500 4 4 8-9"/></svg>`}Done</button>`}</span>`, x.k === "none" ? acts(x) : `<button data-a="off">Tomorrow</button>`) }))}${filters(st)}${foot}`),
+    quick: () => quickW(8),
+    panel: st => panelW(8, deck(196, up(few(st), 196, 38, 1, { inset: 0, front: x => F(x, 1, "", `<span class="stub"><span>${x.w || "—"}</span></span>`) }))) },
+  { name: "Depth", icon: badge("#faf6f5", "#f6c0c8", "#ee8ea0", "#b3163c"),
+    colour: "One red, from deep to almost white", stack: "The sooner it is due, the more of a card you see, and the larger its text", filter: "Words under the deck",
+    why: "The sizes from Ice, inside the wallet. The next thing is nearly as clear as the front one, and April is a thin line that you can ignore.",
+    main: st => { const l = cards(st), n = l.length - 1, H = 526, P = [0, 66, 52, 42, 34, 28, 24, 24, 24], S = [0, 21, 18, 16, 14.5, 13, 12.5, 12.5, 12.5]; let y = 0; const out = []; for (let i = n; i > 0; i--) { out.push(B(l[i], i, 0, `top:${y}px;height:${P[i] + 26}px;--ov:26px;--fz:${S[i]}px;left:${i * 3}px;right:${i * 3}px`)); y += P[i]; } return win("x x9", "main", `${lights()}${deck(0, out.join("") + F(l[0], 0, `top:${y}px;height:${H - y}px`))}${filters(st)}${foot}`); },
+    quick: () => quickW(9),
+    panel: st => { const l = few(st), P = [0, 46, 34], S = [0, 17, 14.5]; let y = 0; const out = []; for (let i = l.length - 1; i > 0; i--) { out.push(B(l[i], i, 1, `top:${y}px;height:${P[i] + 26}px;--ov:26px;--fz:${S[i]}px;left:${i * 3}px;right:${i * 3}px`)); y += P[i]; } return panelW(9, deck(200, out.join("") + F(l[0], 1, `top:${y}px;height:${200 - y}px`))); } },
+  { name: "Edge", icon: icon("#143a36", `<clipPath id="ce"><rect width="64" height="64" rx="15"/></clipPath><g clip-path="url(#ce)"><rect y="9" width="64" height="9" fill="#2f8f7d"/><rect y="18" width="64" height="12" fill="#7fdcc0"/><rect y="30" width="64" height="34" fill="#d9f24f"/></g>`),
+    colour: "Lime in front, sinking into dark teal. The same by day and by night", stack: "No background and no gaps: the window is the deck, from edge to edge", filter: "On the front card itself",
+    why: "Without a wallet around them, the cards are the app. The least chrome and the largest front card of the ones that stand upright.",
+    main: st => win("x x10", "main", `${lights()}${deck(0, up(cards(st), 660, 42, 0, { inset: 0, top: 46, front: x => F(x, 0, "", "").replace(/<\/div>$/, `${filters(st)}${foot}</div>`) }))}`).replace('class="deck" style="', 'class="deck" style="background:var(--c6);'),
+    quick: () => quickW(10),
+    panel: st => panelW(10, deck(196, up(few(st), 196, 38, 1, { inset: 0 }))) },
+];
+const states = book.map(fresh);
+const stage = i => { const b = book[i], st = states[i]; return `${b.main(st)}<div class="side">${b.quick()}${b.panel(st)}</div>`; };
+document.getElementById("nav").innerHTML = book.map((b, i) => `<a href="#s${i + 1}">${i + 1} ${b.name}</a>`).join("") + `<button id="mode">Dark</button>`;
+document.getElementById("book").innerHTML = book.map((b, i) => `<section id="s${i + 1}"><div class="head"><div class="name">${b.icon}<h2>${i + 1} ${b.name}</h2></div><div><p>${b.why}</p><dl><dt>Colour</dt><dd>${b.colour}</dd><dt>Stack</dt><dd>${b.stack}</dd><dt>Filter</dt><dd>${b.filter}</dd></dl></div></div><div class="stage ${b.wide ? "wide" : ""}" data-i="${i}">${stage(i)}</div></section>`).join("");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+document.getElementById("book").addEventListener("click", e => {
+  const hit = e.target.closest("[data-k],[data-a],[data-f]"), box = hit?.closest(".stage");
+  if (!hit) return;
+  const st = states[box.dataset.i], { k, a, f } = hit.dataset;
+  const front = st.list.find(x => st.f === "all" || x.g === st.f);
+  if (f) st.f = f;
+  else if (k) st.list = [st.list.find(x => x.k === k), ...st.list.filter(x => x.k !== k)];
+  else if (a === "reset") Object.assign(st, fresh());
+  else st.list = st.list.filter(x => x !== front);
+  if (a === "off") { const at = st.list.findIndex(x => x.g !== "now"); st.list.splice(at < 0 ? st.list.length : at, 0, { ...front, w: "Tomorrow", s: "Tomorrow at 9:00", g: "later", late: 0 }); }
+  const redraw = () => { box.innerHTML = stage(box.dataset.i); };
+  // Only the deck that was touched may name its cards, since a name may exist once on a page.
+  document.querySelectorAll(".stage").forEach(s => s.classList.toggle("live", s === box));
+  if (document.startViewTransition && !still.matches) document.startViewTransition(redraw); else redraw();
+});
+const mode = document.getElementById("mode"), root = document.documentElement;
+const set = t => { root.dataset.theme = t; mode.textContent = t === "dark" ? "Light" : "Dark"; };
+mode.onclick = () => set(root.dataset.theme === "dark" ? "light" : "dark");
+set(new URLSearchParams(location.search).get("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+</script>
