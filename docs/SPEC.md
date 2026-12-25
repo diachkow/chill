@@ -29,7 +29,7 @@ An item is either **active** or in the **archive**.
 | **Done** | It moves to the archive. If it repeats, it stays, and its date moves to the next one |
 | **Archive** | It moves to the archive, even if it repeats. This is how you stop a repeating item |
 | **Restore** | It comes back from the archive as it was, with its reminder |
-| **Delete** | It is gone for good. Only from the archive, and only in the apps |
+| **Delete** | It is gone for good. The apps offer it only in the archive, the CLI for any item |
 
 If two devices change the same item, the later change wins.
 
@@ -111,6 +111,7 @@ chill edit <id> [text] [when]
 chill done <id>
 chill archive [<id>]             without an id, lists the archive
 chill restore <id>
+chill delete <id>                gone for good, without asking
 
 when:  --on 2027-01-05  --at 14:30  --no-reminder
        --every "3 days"
@@ -123,7 +124,6 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 - `add` and `edit` read the text from stdin when it is `-`.
 - `--every` without `--on` starts on the first day that fits, today included. `--at` alone means today.
 - A refusal prints one message to stderr, starting with `chill: `, and exits with 1. A command that makes no sense exits with 2.
-- It can't delete for good. An agent's mistake can always be undone in the archive.
 
 ## Mac app
 
@@ -182,7 +182,8 @@ pub fn next(repeat: Repeat, due: std.time.Date, today: std.time.Date) -> std.tim
 | `POST /v1/items`, `PUT /v1/items/{id}` | add, change |
 | `POST /v1/items/{id}/done`, `/archive`, `/restore` | `done` sends the device's date, since the server doesn't know where you are |
 | `POST /v1/items/{id}/claim` | "may I remind?", with the device's date and time. Yes, once per item and day |
-| `GET /v1/archive`, `DELETE /v1/items/{id}` | list the archive, delete from it |
+| `GET /v1/archive` | the archive |
+| `DELETE /v1/items/{id}` | delete for good, archived or not |
 | `PUT /v1/settings` | the default time |
 | `GET /v1/live` | WebSocket. It says `changed`, and the client then asks for the items |
 | `/login`, `/login/google`, `POST /v1/session`, `DELETE /v1/session` | below |
@@ -200,6 +201,22 @@ Tried in a scratch folder on 25 December 2026, with Blood 0.0.22 and Cloudflare'
 
 If Blood turns out to be a real problem there, the server moves to Rust, behind the same requests.
 
+### Deploying
+
+[Thermite](https://github.com/anomalyco/thermite) describes everything on Cloudflare in `infra/thermite.js`, shows what will change, and applies it. Wrangler only runs the server on this Mac, for tests.
+
+Tried on 25 December 2026 with Thermite 0.0.7 against the fake Cloudflare it comes with: deploying, deploying again with nothing to do, an update, and a refused destroy. **Not yet against Cloudflare itself.**
+
+- **`workers.Worker`, `Version` and `Deployment`,** not the simpler `workers.Script`, which can't create a Durable Object class. `Version` can: `exports: { Account: { type: "durable-object", storage: "sqlite" } }`.
+- **No binding for the Durable Object.** Cloudflare refuses one before the class exists, so a first deploy would take two rounds. The host uses `ctx.exports.Account` instead, which needs none and works in the local runtime.
+- **The Worker is `protect: true`,** because deleting it deletes everyone's items. Thermite then refuses to.
+- `Version` takes its files as base64 text, and a Thermite program can't read files. So the deploy task writes them into `infra/modules.js`, which is not in git.
+- **Google's client secret** goes from `thermite secret set` into Cloudflare's Secrets Store, since `Version` accepts no secrets. The store is a beta, and an account can have only one: if yours has one already, we adopt it.
+- **Thermite's own records** stay on this Mac, in `infra/.thermite`, which is not in git. If they get lost, nothing on Cloudflare breaks, but each part has to be adopted again. Keeping them in Cloudflare's R2 is possible later.
+- The Cloudflare plugin is pinned to a version in `infra/thermite.lock`, which is in git.
+
+If something here fails on the real Cloudflare, the fallback is `wrangler deploy` with the same files.
+
 ### Security
 
 - **No connection uses Blood's own TLS,** which is unaudited. The clients use what macOS and Android have, and Cloudflare handles the server's side.
@@ -214,6 +231,7 @@ If Blood turns out to be a real problem there, the server moves to Rust, behind 
 pkg/core       chill            items, repeating, what is due, the format of requests
 pkg/client     chill.client     talks to the server from a Mac: HTTPS, live changes, Keychain
 apps/server    chill_server     the core on Cloudflare, and host.mjs
+infra                           what runs on Cloudflare, for Thermite
 apps/cli       chill_cli
 apps/android   chill_android    has its own connection, since only Java has HTTPS there
 apps/desktop   chill_desktop
@@ -228,4 +246,4 @@ Tests run the built CLI against the real server, in Cloudflare's local runtime, 
 - No connection, no changes.
 - A closed phone learns of changes late.
 - Everyone who logs in shares your free plan. If strangers use up a day's limit, it stops for you too.
-- Blood is pre-alpha, and its versions break things. The server has the only copy of the items, but Cloudflare can take a database back to any moment of the last 30 days. We try that in step 3 of the roadmap, before real use.
+- Blood and Thermite are both very young, and their versions break things. The server has the only copy of the items, but Cloudflare can take a database back to any moment of the last 30 days. We try that in step 3 of the roadmap, before real use.

@@ -39,6 +39,7 @@ pkg/drive          chill.drive          hides and drives the window of a develop
 pkg/core           chill                rules, the format of requests, and the services the outside world provides
 pkg/client         chill.client         talks to the server from a Mac
 apps/server        chill_server         the core on Cloudflare, as WebAssembly, with a small host in JavaScript
+infra                                   what runs on Cloudflare, for Thermite
 apps/cli           chill_cli            for agents, also how the rules are tested
 apps/android       chill_android        the phone app
 apps/desktop       chill_desktop        the macOS app
@@ -73,7 +74,7 @@ The first program brings a `test` task with it, which builds every program and t
 
 **Never get in the user's way,** not even for one test. They work and watch videos on this Mac while you test. The emulator runs without a window or sound, and a window of ours opens only through `mise run desktop`, which keeps it under the wallpaper. Never open the app, the emulator or Android Studio in any other way, and never take the keyboard, mouse, clipboard or browser.
 
-**Never touch real data or a real phone.** Development builds only talk to a server on this Mac. Never deploy unless the user asks. Development builds use only throwaway data, in the folder `CHILL_SANDBOX` names, and must refuse to run without it. Installed builds never read a `CHILL_*` variable. Use `mise run phone adb`, never plain `adb`, which could reach the user's own phone.
+**Never touch real data or a real phone.** Development builds only talk to a server on this Mac. Never deploy unless the user asks: no `thermite apply` or `destroy`, and no `wrangler deploy`. Development builds use only throwaway data, in the folder `CHILL_SANDBOX` names, and must refuse to run without it. Installed builds never read a `CHILL_*` variable. Use `mise run phone adb`, never plain `adb`, which could reach the user's own phone.
 
 ## Commits
 

@@ -7,6 +7,7 @@ What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.
 ### 0. Find out what could still change the plan
 
 - [x] A server in Blood on Cloudflare's local runtime
+- [x] Describing it in Thermite, against its fake Cloudflare
 - [ ] Upgrade Blood to 0.0.23, in a commit of its own. It moves its cache and packages out of `.blood/`, which `mise-tasks/apk` relies on
 - [ ] In a scratch folder, on the emulated phone:
   - [ ] typing text, also Ukrainian, with the keyboard open
@@ -19,7 +20,7 @@ What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.
 
 ### 1. The rules, from the command line
 
-- [ ] `pkg/core`, `apps/server` and `apps/cli`: add, list, edit, done, archive, restore
+- [ ] `pkg/core`, `apps/server` and `apps/cli`: add, list, edit, done, archive, restore, delete
 - [ ] Reminders and every way to repeat
 - [ ] The `test` task: builds everything, starts the server on this Mac, and runs the CLI against it
 
@@ -32,13 +33,14 @@ What each step builds is described in [SPEC.md](SPEC.md) and [DESIGN.md](DESIGN.
 
 ### 3. On Cloudflare
 
-- [ ] A task that deploys, and runs only when you ask for it
+- [ ] `infra` with Thermite, pinned in `mise.toml`, and a task that shows the plan and then deploys. It runs only when you ask for it
+- [ ] Deploy twice with items in between: they have to survive an update
 - [ ] Limits on how often one account or address can ask
 - [ ] Try bringing back an earlier state of the data
 
 *Done when you and your agents use the CLI for real.*
 
-**Needs you:** a Cloudflare account, and a Google Cloud project with a login client.
+**Needs you:** a Cloudflare account with an API token, and a Google Cloud project with a login client.
 
 ### 4. Android
 
