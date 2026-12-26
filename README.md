@@ -1,21 +1,53 @@
-# chill
+<p align="center"><img src="docs/images/icon.png" width="128" alt=""></p>
 
-A minimal, distraction-free app for tasks, reminders and pieces of text you don't want to forget. For Android and macOS, written in [Blood](https://github.com/anomalyco/blood).
+<h1 align="center">chill</h1>
 
-It runs on a Mac and on an Android phone, each on its own, since there is no server yet. On the Mac, `mise run install` puts the app into `/Applications` and the `chill` command into `~/.local/bin`. For the quick window, make a Raycast Quicklink to `chill://add` and give it a hotkey. On the phone, `mise run release` publishes each version on GitHub, and [Obtainium](https://github.com/ImranR98/Obtainium) installs it from there. [The spec](docs/SPEC.md) says what it does, and [the roadmap](docs/ROADMAP.md) what comes next.
+<p align="center"><b>Shows you the one thing that matters now.</b><br>
+Everything else waits behind it, until its time comes.</p>
 
-## Develop
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
+  <img src="docs/images/hero-light.png" alt="chill on a Mac and on an Android phone. One large blue card is in front, “Call Anna back” at 14:30, and the other items stand behind it, each with its name and day.">
+</picture></p>
 
-You need a Mac with Apple silicon, Xcode, and [mise](https://mise.jdx.dev), which installs the rest:
+chill is for tasks, reminders and small notes you don't want to forget. Write one down, say when it matters if it does, and stop thinking about it.
 
-```sh
-mise trust
-mise install      # Blood, Java and Android's installer
-mise run setup    # the Android SDK and an emulated phone, 6.5 GB. Asks you to accept Google's licences
-```
+There are no folders, tags, priorities or badges, and nothing asks for your attention. You see a stack of cards. Finish the front one, and the next takes its place.
 
-The SDK goes into mise's own folder, and the phone into `.android` here, where it grows to a few more GB. Nothing else on your Mac changes. `mise tasks` lists what you can run.
+**It knows what goes on top.** First what is about to happen, then what is due, then what can wait. If you see it differently, press any card, and it stays in front until you are done with it.
 
-Neither the phone nor the macOS app ever shows up on your screen while it is tested. Look at them through screenshots: `mise run phone shot home` and `mise run desktop shot home`. The second needs the Screen Recording permission for your terminal.
+## On your Mac
 
-[AGENTS.md](AGENTS.md) has the architecture and the rules for working on the code.
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-dark.png">
+  <img src="docs/images/mac-light.png" alt="The menu bar icon with its panel, which shows only “Call Anna back”, and the quick window, in which “Dinner with Marta” is set for Friday at 19:00.">
+</picture></p>
+
+- **One click in the menu bar** shows the one thing to do now.
+- **A quick window** opens over whatever you are doing. Type, press return, carry on. Give `chill://add` a hotkey, in Raycast for example.
+- **A command line,** so that scripts and AI agents can add and finish things too.
+
+## On your phone
+
+<p><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-dark.png">
+  <img src="docs/images/phone-light.png" alt="The widget with “Pick up the parcel”, the sheet for writing with its calendar, and a reminder with a Done button.">
+</picture></p>
+
+- **A widget** keeps the front card on your home screen.
+- **Swipe right** when it is done, **left** for tomorrow.
+- **Reminders** come back once a day until you are done, and Done is right on them.
+
+## Get it
+
+**Android 9 or later:** add `https://github.com/diachkow/chill` to [Obtainium](https://github.com/ImranR98/Obtainium), which also keeps it up to date. Or download the [latest version](https://github.com/diachkow/chill/releases/latest) yourself.
+
+**macOS 15 or later, on Apple silicon:** there is no download yet. [Build it yourself](docs/DEVELOPMENT.md#set-up), then run `mise run install`.
+
+You need no account, and your items stay on your device. For now, each device has a list of its own. Sharing one between them is [what comes next](docs/ROADMAP.md).
+
+## More
+
+[What it does in detail](docs/SPEC.md) · [Why it looks like this](docs/DESIGN.md) · [How to work on it](docs/DEVELOPMENT.md)
+
+Written in [Blood](https://github.com/anomalyco/blood).

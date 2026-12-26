@@ -10,66 +10,11 @@ What it does is in `docs/SPEC.md`, and what comes next in `docs/ROADMAP.md`. Rea
 
 Calm, minimal, nothing that asks for attention. When in doubt, leave it out: every element, colour, movement, setting and notification has to earn its place. The details are in `docs/DESIGN.md`.
 
-## Tools
+## Development
 
-[mise](https://mise.jdx.dev) manages everything: versions and environment in `mise.toml`, tasks in `mise-tasks/`. Add a tool or a task there, not to a README or a shell profile. Outside a shell with mise, prefix a command with `mise exec --`, such as `mise exec -- blood check`.
+**Read `docs/DEVELOPMENT.md` before you write or build anything.** It has the tasks, how to look things up in Blood, and the architecture with its rules. They hold for you too. The one thing to know here: outside a shell with mise, prefix a command with `mise exec --`, such as `mise exec -- blood check`.
 
-| Task | What it does |
-|---|---|
-| `mise run setup` | installs the Android SDK and creates the emulated phone, once |
-| `mise run check` | type check, lint and tests |
-| `mise run test` | builds every program and runs the few tests there are |
-| `mise run app` | builds the macOS app. Never open it: it uses the user's real items |
-| `mise run install` | installs the macOS app and the CLI. Only when the user asks |
-| `mise run apk` | builds the Android app |
-| `mise run release` | publishes it on GitHub for the user's phone. Only when the user asks |
-| `mise run phone` | drives it on the emulated phone, see the `verify-phone` skill |
-| `mise run desktop` | drives the macOS app in a hidden window, see the `verify-desktop` skill |
-
-## Blood
-
-Blood is pre-alpha, and nothing you remember about it is reliable. Look things up instead:
-
-- `blood guide <topic>` prints short guides: `language`, `effects`, `ownership`, `ffi`, `testing`, `packages`, `ui`, `traps`, `std`.
-- `blood map --sig 'std.text.*pad*'` finds functions by name, and `blood show --docs std.sys.run_batch` explains one.
-- The `blood-style` skill has our rules and the traps we already hit.
-
-The version is `0.0.22`, pinned in `workspace.blood` and `mise.toml`. Upgrade both together, in a commit of its own, never on the way to something else. Blood's own packages follow it by themselves with `source: .Blood`: run `blood pkg update`, then look at `pkg/drive/drive.m` and the Android host in `apps/android`, which rely on what pkg/ui does inside.
-
-## Architecture
-
-```
-pkg/drive          chill.drive          hides and drives the window of a development build
-pkg/core           chill                rules, the format of requests, and the services the outside world provides
-pkg/look           chill.look           colours, type and how words fit on a card, for every app
-pkg/sqlite         chill.sqlite         `Storage` in a file
-pkg/mac            chill.mac            the menu bar icon, notifications, opening at login
-pkg/phone          chill.phone          notifications, alarms and the widget on Android, and all our Java
-pkg/local          chill.local          stands in for the server until there is one
-pkg/client         chill.client         talks to the server from a Mac
-apps/server        chill_server         the core on Cloudflare, as WebAssembly, with a small host in JavaScript
-infra                                   what runs on Cloudflare, for Thermite
-apps/cli           chill_cli            for agents, also how the rules are tested
-apps/cli-dev       chill_cli_dev        the same on throwaway data, for the tests
-apps/android       chill_android        the phone app
-apps/desktop       chill_desktop        the macOS app
-apps/desktop-dev   chill_desktop_dev    the same on throwaway data, driven by a script
-tests/apps                              runs the built programs
-tests/rules                             proofs about the core
-```
-
-`infra`, `pkg/client` and `apps/server` don't exist yet. That is where they go, and the names the tasks expect.
-
-- **Every rule is in `Items.Local`.** The apps and the CLI show items and say what the user did, and only through `Items`, never `Storage`. So the rules can move to a server.
-- **Dependencies point inward.** Everything depends on `chill`, which depends on nothing. Apps never depend on each other, except a `-dev` app on the one it runs.
-- **Apps are thin.** They turn input into core calls and results into output. If two apps would need a piece of logic, it belongs in the core.
-- **The outside world is a `service`** the core owns, in the core's words. An implementation is a `layer` in its own package, and only an app's entry point names one, in its `provide`.
-- **A package begins where C code, a capability or an optional dependency begins,** not around every topic.
-- **A signature tells what a function touches.** In the core, `needs` may name the core's own services and `std.sys.Clock`, nothing else.
-- **No type of a library in the core's surface.** `std` types are fine.
-- **JavaScript only where Cloudflare insists:** `apps/server/host.mjs`. It passes on to Blood and decides nothing.
-- **Never use Blood's own TLS,** which is unaudited. Connections go through macOS or Android.
-- **Java only where Android insists:** the Activity, and what the system calls, such as receivers for alarms. It passes on to Blood and decides nothing.
+`README.md` is for people who have never seen chill: what it is, how it looks, how to get it. Nothing about development goes there.
 
 ## Testing
 
@@ -85,7 +30,7 @@ tests/rules                             proofs about the core
 
 **Never get in the user's way,** not even for one test. They work and watch videos on this Mac while you test. The emulator runs without a window or sound, and a window of ours opens only through `mise run desktop`, which keeps it under the wallpaper. Never open the app, the emulator or Android Studio in any other way, and never take the keyboard, mouse, clipboard or browser.
 
-**Never touch real data or a real phone.** Development builds only talk to a server on this Mac. Never deploy unless the user asks: no `thermite apply` or `destroy`, no `wrangler deploy`, and no `mise run release`. Development builds use only throwaway data, in the folder `CHILL_SANDBOX` names, and must refuse to run without it. Installed builds never read a `CHILL_*` variable. The Android app has no such build: everything on the emulated phone is throwaway data. Use `mise run phone adb`, never plain `adb`, which could reach the user's own phone.
+**Never touch real data or a real phone.** Development builds only talk to a server on this Mac. Never deploy unless the user asks: no `thermite apply` or `destroy`, no `wrangler deploy`, no `mise run release`, and no `mise run install`, which replaces the app they use. Never open what `mise run app` builds: it reads their real items. Development builds use only throwaway data, in the folder `CHILL_SANDBOX` names, and must refuse to run without it. Installed builds never read a `CHILL_*` variable. The Android app has no such build: everything on the emulated phone is throwaway data. Use `mise run phone adb`, never plain `adb`, which could reach the user's own phone.
 
 ## Commits
 
