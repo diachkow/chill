@@ -204,7 +204,7 @@ const save = () => {
 const act = (d, list, at = st) => {
   const first = list[0];
   if ("done" in d && first) { take(first); st.old.unshift(first); }
-  else if ("off" in d && first && first.g !== "any") { take(first); if (first.g === "any") st.list.push(first); else put({ ...first, ...DATES.tom }); }
+  else if ("off" in d && first) { take(first); if (first.g === "any") st.list.push(first); else put({ ...first, ...DATES.tom }); }
   else if (d.k) { at.top = d.k; st.all = false; }
   else if ("all" in d) st.all = true;
   else if (d.ask) st.asks = d.ask;
