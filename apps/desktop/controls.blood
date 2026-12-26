@@ -6,44 +6,6 @@ const FIELD_MARGIN: f32 = 8.0
 const SMALL: f32 = 13.0
 const TEXT: f32 = 15.0
 
-priv fn font(size: f32, face: u8) -> ui.Font { ui.Font.sized(size, face) }
-
-priv fn sides(left: f32, top: f32, right: f32, bottom: f32) -> ui.Insets { ui.Insets { left, top, right, bottom, specified: true } }
-
-priv fn text(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, color: ui.Color) {
-    v.text(key, words, v.style(ui.Style { font: font(size, face), color: .Some(color) }))
-}
-
-/// Words that may need several lines. pkg/ui counts them a little too low and cuts off the lower end of the last one. So an
-/// invisible copy decides the height, and the real one gets a few points more.
-priv fn paragraph(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, color: ui.Color, align: ui.TextAlign) {
-    let used = ui.Font.aligned(size, face, align)
-    v.stack(key, ui.Box {}) { mut v =>
-        v.text("height", words, v.style(ui.Style { font: used, opacity: 0.0, pad: sides(0.0, 0.0, 0.0, size * 0.12) }))
-        v.decorative()
-        v.text_box("words", words, .Fill, .Fill, v.style(ui.Style { font: used, color: .Some(color) }))
-    }
-}
-
-/// The start of `words` that fits into `room` points, with `…` if something is missing.
-priv fn cut(mut v: ui.View<Msg>, words: str, size: f32, face: u8, room: f32) -> str {
-    let used = font(size, face)
-    if v.measure_text(words, used) <= room { return words.clone() }
-    let kept = ""
-    for ch in words.chars() {
-        let longer = "$kept${std.text.from_scalar(ch)}"
-        if v.measure_text("$longer…", used) > room { break }
-        kept = longer
-    }
-    "${kept.trim()}…"
-}
-
-/// Paints on the container that is open, before anything is in it.
-priv fn paint(mut v: ui.View<Msg>, at: ui.Rect, fill: ui.Color, radius: f32, edge: Option<ui.Color> = .None) {
-    let border_w: f32 = if edge is .Some(_) { 1.0 } else { 0.0 }
-    let _ = v.paint_rect(ui.PaintRect { at, fill, radius, border_w, border_color: edge ?? ui.Color.clear() })
-}
-
 /// The ring around what the keyboard acts on. Call it first in a container of that size. `outset` below 0 is inside.
 priv fn ring(s: State, id: ui.Id, color: ui.Color, w: f32, h: f32, radius: f32, outset: f32, mut v: ui.View<Msg>) {
     if s.ring != id { return }
@@ -64,13 +26,14 @@ priv struct Word {
 
 priv fn word(s: State, w: Word, move msg: Msg, mut v: ui.View<Msg>) {
     // As wide as when it is chosen, so that nothing moves.
-    let wide = v.measure_text(w.label, font(w.size, BOLD)) + 2.0
+    let wide = v.measure_text(w.label, chill.look.font(w.size, chill.look.BOLD)) + 2.0
     v.row(w.key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: w.high }, align: .Center }) { mut v =>
         v.on_click(move msg)
         v.describe(ui.SELECTABLE | (if w.on { ui.SELECTED } else { 0u8 }), w.label)
         ring(s, v.scope_id(), w.ink, wide, w.high, 6.0, 4.0, mut v)
         let color = if w.on { w.ink } else { w.quiet }
-        let style = ui.Style { font: font(w.size, if w.on { BOLD } else { PLAIN }), color: .Some(color), hover_color: .Some(w.ink), inherit_hover: true }
+        let face = if w.on { chill.look.BOLD } else { chill.look.PLAIN }
+        let style = ui.Style { font: chill.look.font(w.size, face), color: .Some(color), hover_color: .Some(w.ink), inherit_hover: true }
         v.text("label", w.label, v.style(style))
         v.decorative()
     }
@@ -91,9 +54,9 @@ priv fn symbol(s: State, b: Symbol, move msg: Msg, mut v: ui.View<Msg>) {
 }
 
 /// A button that looks like one. `wide` is 0 for as wide as its words.
-priv fn button(s: State, p: Palette, key: str, label: str, wide: f32, high: f32, move msg: Msg, mut v: ui.View<Msg>) {
+priv fn button(s: State, p: chill.look.Palette, key: str, label: str, wide: f32, high: f32, move msg: Msg, mut v: ui.View<Msg>) {
     let size: f32 = if high > 30.0 { 14.0 } else { 13.5 }
-    let w = if wide > 0.0 { wide } else { v.measure_text(label, font(size, MEDIUM)) + 26.0 }
+    let w = if wide > 0.0 { wide } else { v.measure_text(label, chill.look.font(size, chill.look.MEDIUM)) + 26.0 }
     let radius: f32 = if high > 30.0 { 9.0 } else { 7.0 }
     let under = p.button.mix_srgb(p.ink, 0.07)
     let look = v.style(ui.Style {
@@ -104,37 +67,20 @@ priv fn button(s: State, p: Palette, key: str, label: str, wide: f32, high: f32,
         v.on_click(move msg)
         v.describe(0, label)
         ring(s, v.scope_id(), p.on, w, high, radius + 3.0, 3.0, mut v)
-        text(mut v, "label", label, size, MEDIUM, p.ink)
+        chill.look.text(mut v, "label", label, size, chill.look.MEDIUM, p.ink)
         v.decorative()
     }
 }
 
 /// On or off, as in the settings of the Mac.
-priv fn switch(s: State, p: Palette, key: str, label: str, on: bool, move msg: Msg, mut v: ui.View<Msg>) {
+priv fn switch(s: State, p: chill.look.Palette, key: str, label: str, on: bool, move msg: Msg, mut v: ui.View<Msg>) {
     v.row(key, ui.Box { w: .Fixed { pt: 38.0 }, h: .Fixed { pt: 22.0 } }) { mut v =>
         v.on_click(move msg)
         v.describe(0, label)
         v.describe_switch(on)
         ring(s, v.scope_id(), p.on, 38.0, 22.0, 14.0, 3.0, mut v)
         let moved = v.spring("on", if on { 1.0 } else { 0.0 }, ui.motion.REFLOW)
-        paint(mut v, ui.Rect.new(0.0, 0.0, 38.0, 22.0), p.off.mix_srgb(p.on, moved), 11.0)
-        paint(mut v, ui.Rect.new(2.0 + 16.0 * moved, 2.0, 18.0, 18.0), ui.Color.from_rgb(0xffffff, 1.0), 9.0)
+        chill.look.paint(mut v, ui.Rect.new(0.0, 0.0, 38.0, 22.0), p.off.mix_srgb(p.on, moved), 11.0)
+        chill.look.paint(mut v, ui.Rect.new(2.0 + 16.0 * moved, 2.0, 18.0, 18.0), ui.Color.from_rgb(0xffffff, 1.0), 9.0)
     }
-}
-
-/// The icon of the app: three cards on a soft square. The same as in `tools/icon.swift`.
-priv fn emblem(mut v: ui.View<Msg>, side: f32) {
-    let one = side / 64.0
-    v.row("emblem", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side } }) { mut v =>
-        paint(mut v, ui.Rect.new(0.0, 0.0, side, side), ui.Color.from_rgb(0xd9dbde, 1.0), 15.0 * one)
-        for (y, high, color) in [(11.0f32, 24.0f32, 0xffffffu32), (18.5, 24.0, 0x8fb9e8), (26.0, 28.0, 0x1a5bab)] {
-            paint(mut v, ui.Rect.new(11.0 * one, y * one, 42.0 * one, high * one), ui.Color.from_rgb(color, 1.0), 6.0 * one)
-        }
-    }
-}
-
-/// Several lines are too much for one.
-priv fn first_line(item: chill.Item) -> str {
-    let lines = item.text.lines()
-    if lines.len() > 1 { "${lines[0]} …" } else { item.text.clone() }
 }

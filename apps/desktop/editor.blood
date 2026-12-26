@@ -5,13 +5,9 @@ pub struct Editor {
     /// The item you are changing. None for a new one.
     pub id: Option<u64> = .None
     pub text: ui.TextField = ui.TextField {}
-    pub remind: Option<chill.Remind> = .None
+    pub plan: chill.Plan
     /// As typed. Empty for the time in the settings.
     pub time: ui.TextField = ui.TextField {}
-    /// Whether the calendar, the time and the repeat are there to choose from.
-    pub is_open: bool = false
-    /// Any day of the month in the calendar.
-    pub month: std.time.Date
     pub problem: str = ""
 }
 
@@ -21,162 +17,36 @@ const BREAK: str = "⏎"
 pub enum Edit {
     Text(ui.FieldChange)
     Break
-    NoDate
-    /// How many days from today.
-    In(i64)
-    /// Opens the calendar.
-    Choose
-    Day(std.time.Date)
-    /// Moves the date, by so many days.
-    Move(i64)
-    /// Shows another month, so many further on.
-    Turn(i64)
     Time(ui.FieldChange)
-    Rhythm(Rhythm)
-    /// One more or one less between two.
-    Every(i64)
-    /// On or off.
-    Weekday(std.time.Weekday)
-    On(chill.MonthDay)
+    Plan(chill.Step)
 }
 
-/// The kinds of repeat to choose from.
-@derive(Copy, Eq)
-pub enum Rhythm { Never, Days, Weeks, Months, Years }
-
-pub const RHYTHMS: [Rhythm; 5] = [.Never, .Days, .Weeks, .Months, .Years]
-
-pub fn Editor.blank(today: std.time.Date) -> Editor { Editor { month: today } }
+pub fn Editor.blank(today: std.time.Date) -> Editor { Editor { plan: chill.Plan.of(.None, today) } }
 
 pub fn Editor.of(item: chill.Item, today: std.time.Date) -> Editor {
-    let e = Editor { id: .Some(item.id), remind: item.remind.clone(), month: today }
+    let e = Editor { id: .Some(item.id), plan: chill.Plan.of(item.remind, today) }
     e.text.set(item.text.replace("\n", BREAK))
-    if item.remind is .Some(remind) {
-        e.is_open = true
-        e.month = remind.due
-        if remind.at is .Some(at) { e.time.set(at.text()) }
-    }
+    if item.remind is .Some(remind) && remind.at is .Some(at) { e.time.set(at.text()) }
     e
 }
 
-pub fn Editor.draft(e: Editor) -> chill.Draft { chill.Draft { text: e.text.value.replace(BREAK, "\n"), remind: e.remind.clone() } }
+pub fn Editor.draft(e: Editor) -> chill.Draft { chill.Draft { text: e.text.value.replace(BREAK, "\n"), remind: e.plan.remind.clone() } }
 
 /// Whether what is typed as the time is one, or nothing.
 pub fn Editor.is_time_clear(e: Editor) -> bool { e.time.value.trim().is_empty() || chill.Minute.parse(e.time.value.trim()) is .Some(_) }
-
-pub fn Editor.rhythm(e: Editor) -> Rhythm {
-    let .Some(remind) = e.remind else { return .Never }
-    let .Some(repeat) = remind.repeat else { return .Never }
-    match repeat {
-        .Days { .. } => .Days
-        .Weeks { .. } => .Weeks
-        .Months { .. } => .Months
-        .Years { .. } => .Years
-    }
-}
 
 pub fn Editor.apply(mut e: Editor, edit: Edit, today: std.time.Date) {
     e.problem = ""
     match edit {
         .Text(change) => { let _ = e.text.apply_change(change) }
         .Break => { let _ = e.text.commit(BREAK, 0) }
-        .NoDate => {
-            e.remind = .None
-            e.time.set("")
-            e.is_open = false
-        }
-        .In(days) => set_day(mut e, std.time.add_days(today, days))
-        .Choose => {
-            e.is_open = true
-            if e.remind is .None { set_day(mut e, today) }
-        }
-        .Day(day) => set_day(mut e, day)
-        .Move(days) => if e.remind is .Some(remind) { set_day(mut e, std.time.add_days(remind.due, days)) }
-        .Turn(months) => e.month = std.time.add_months(e.month, months)
         .Time(change) => {
             let _ = e.time.apply_change(change)
-            let typed = chill.Minute.parse(e.time.value.trim())
-            if e.remind is .Some(remind) { e.remind = .Some(chill.Remind { due: remind.due, at: typed, repeat: remind.repeat.clone(), planned: remind.planned }) }
+            e.plan.apply(.At(chill.Minute.parse(e.time.value.trim())), today)
         }
-        .Rhythm(rhythm) => if e.remind is .Some(remind) { set_repeat(mut e, rhythm.starting(remind.due)) }
-        .Every(more) => step_every(mut e, more)
-        .Weekday(day) => toggle_weekday(mut e, day)
-        .On(on) => if e.remind is .Some(remind) && remind.repeat is .Some(repeat) && repeat is .Months { every, .. } {
-            set_repeat(mut e, .Some(.Months { every, on }))
+        .Plan(step) => {
+            if step is .NoDate { e.time.set("") }
+            e.plan.apply(step, today)
         }
-    }
-}
-
-/// The repeat goes with it: "every Tuesday" becomes "every Friday" when the date moves to a Friday.
-priv fn set_day(mut e: Editor, day: std.time.Date) {
-    e.month = day
-    let .Some(remind) = e.remind else {
-        e.remind = .Some(chill.Remind { due: day })
-        return
-    }
-    let repeat = remind.repeat.clone()
-    match remind.repeat {
-        .Some(.Weeks { every, on }) if on.len() == 1 => repeat = .Some(.Weeks { every, on: [std.time.weekday(day)] })
-        .Some(.Months { every, on: .Day(_) }) => repeat = .Some(.Months { every, on: .Day(day.day) })
-        .Some(.Months { every, on: .Nth { .. } }) => repeat = .Some(.Months { every, on: nth(day) })
-        .Some(.Years { every, .. }) => repeat = .Some(.Years { every, month: day.month, day: day.day })
-        _ => {}
-    }
-    e.remind = .Some(chill.Remind { due: day, at: remind.at, repeat })
-}
-
-priv fn set_repeat(mut e: Editor, repeat: Option<chill.Repeat>) {
-    if e.remind is .Some(remind) { e.remind = .Some(chill.Remind { due: remind.due, at: remind.at, repeat: repeat.clone() }) }
-}
-
-/// Every single one, on the day that `day` is.
-priv fn Rhythm.starting(r: Rhythm, day: std.time.Date) -> Option<chill.Repeat> {
-    let every = chill.Every(1)
-    match r {
-        .Never => .None
-        .Days => .Some(.Days { every })
-        .Weeks => .Some(.Weeks { every, on: [std.time.weekday(day)] })
-        .Months => .Some(.Months { every, on: .Day(day.day) })
-        .Years => .Some(.Years { every, month: day.month, day: day.day })
-    }
-}
-
-/// `the second Tuesday`, for the day that is one. A fifth is the last.
-pub fn nth(day: std.time.Date) -> chill.MonthDay {
-    let week: chill.Week = match (day.day.to_u64() - 1) / 7 {
-        0 => .First
-        1 => .Second
-        2 => .Third
-        3 => .Fourth
-        _ => .Last
-    }
-    .Nth { week, day: std.time.weekday(day) }
-}
-
-pub fn Editor.every(e: Editor) -> u64 {
-    let .Some(remind) = e.remind else { return 1 }
-    let .Some(repeat) = remind.repeat else { return 1 }
-    match repeat { .Days { every } | .Weeks { every, .. } | .Months { every, .. } | .Years { every, .. } => every.to_u64() }
-}
-
-priv fn step_every(mut e: Editor, more: i64) {
-    let .Some(every) = chill.Every.check(std.num.clamp(e.every().to_i64() + more, 1, 999).to_u16()) else { return }
-    let .Some(remind) = e.remind else { return }
-    let .Some(repeat) = remind.repeat else { return }
-    let stepped: chill.Repeat = match repeat {
-        .Days { .. } => .Days { every }
-        .Weeks { on, .. } => .Weeks { every, on: on.clone() }
-        .Months { on, .. } => .Months { every, on }
-        .Years { month, day, .. } => .Years { every, month, day }
-    }
-    set_repeat(mut e, .Some(stepped))
-}
-
-/// At least one stays.
-priv fn toggle_weekday(mut e: Editor, day: std.time.Weekday) {
-    let .Some(remind) = e.remind else { return }
-    if remind.repeat is .Some(repeat) && repeat is .Weeks { every, on } {
-        let kept = [each for each in chill.WEEKDAYS if on.contains(each) != (each == day)]
-        if !kept.is_empty() { set_repeat(mut e, .Some(.Weeks { every, on: kept })) }
     }
 }

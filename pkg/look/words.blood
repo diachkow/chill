@@ -1,0 +1,97 @@
+/// Words and simple shapes, and the icon of the app.
+namespace chill.look
+
+pub fn font(size: f32, face: u8) -> ui.Font { ui.Font.sized(size, face) }
+
+pub fn sides(left: f32, top: f32, right: f32, bottom: f32) -> ui.Insets { ui.Insets { left, top, right, bottom, specified: true } }
+
+pub fn text<Msg>(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, color: ui.Color) {
+    v.text(key, words, v.style(ui.Style { font: font(size, face), color: .Some(color) }))
+}
+
+/// Words that may need several lines. pkg/ui counts them a little too low and cuts off the lower end of the last one. So an
+/// invisible copy decides the height, and the real one gets a few points more.
+pub fn paragraph<Msg>(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, color: ui.Color, align: ui.TextAlign) {
+    let used = ui.Font.aligned(size, face, align)
+    v.stack(key, ui.Box {}) { mut v =>
+        v.text("height", words, v.style(ui.Style { font: used, opacity: 0.0, pad: sides(0.0, 0.0, 0.0, size * 0.12) }))
+        v.decorative()
+        v.text_box("words", words, .Fill, .Fill, v.style(ui.Style { font: used, color: .Some(color) }))
+    }
+}
+
+/// The start of `words` that fits into `room` points, with `…` if something is missing.
+pub fn cut<Msg>(mut v: ui.View<Msg>, words: str, size: f32, face: u8, room: f32) -> str {
+    let used = font(size, face)
+    if v.measure_text(words, used) <= room { return words.clone() }
+    let kept = ""
+    for ch in words.chars() {
+        let longer = "$kept${std.text.from_scalar(ch)}"
+        if v.measure_text("$longer…", used) > room { break }
+        kept = longer
+    }
+    "${kept.trim()}…"
+}
+
+/// Paints on the container that is open, before anything is in it.
+pub fn paint<Msg>(mut v: ui.View<Msg>, at: ui.Rect, fill: ui.Color, radius: f32, edge: Option<ui.Color> = .None) {
+    let border_w: f32 = if edge is .Some(_) { 1.0 } else { 0.0 }
+    let _ = v.paint_rect(ui.PaintRect { at, fill, radius, border_w, border_color: edge ?? ui.Color.clear() })
+}
+
+/// The icon of the app: three cards on a soft square. The same as in `tools/icon.swift`.
+pub fn emblem<Msg>(mut v: ui.View<Msg>, side: f32) {
+    let one = side / 64.0
+    v.row("emblem", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side } }) { mut v =>
+        paint(mut v, ui.Rect.new(0.0, 0.0, side, side), ui.Color.from_rgb(0xd9dbde, 1.0), 15.0 * one)
+        for (y, high, color) in [(11.0f32, 24.0f32, 0xffffffu32), (18.5, 24.0, 0x8fb9e8), (26.0, 28.0, 0x1a5bab)] {
+            paint(mut v, ui.Rect.new(11.0 * one, y * one, 42.0 * one, high * one), ui.Color.from_rgb(color, 1.0), 6.0 * one)
+        }
+    }
+}
+
+/// The largest of `sizes` at which `words` look like a headline and fit into `high`. At the smallest, the end may be missing.
+pub fn fitted<Msg>(mut v: ui.View<Msg>, words: str, sizes: Vec<f32>, wide: f32, high: f32) -> (str, f32) {
+    let last = sizes.len() - 1
+    for i in 0..last {
+        // The larger the type, the fewer lines it should have.
+        let most = std.num.min(i + 2, 4).to_f32()
+        let used = font(sizes[i], BOLD)
+        let lines = lines_of(mut v, words, used, wide)
+        let count = lines.len().to_f32()
+        // A word that is wider than the card would break in the middle.
+        let widest: f32 = 0.0
+        for line in lines { widest = std.num.max(widest, v.measure_text(line, used)) }
+        if count <= most && count * sizes[i] * LEADING <= high && widest <= wide { return (words.clone(), sizes[i]) }
+    }
+    let lines = lines_of(mut v, words, font(sizes[last], BOLD), wide)
+    let most = std.num.clamp((high / (sizes[last] * LEADING)).floor().to_i64(), 1, 6).to_u64()
+    if lines.len() <= most { return (words.clone(), sizes[last]) }
+    // The last line takes as much of the next one as it can, and says that there is more.
+    let end = cut(mut v, "${lines[most - 1]} ${lines[most]} …", sizes[last], BOLD, wide)
+    let kept = lines.slice(0, most - 1)
+    kept.push(end)
+    (std.text.join(kept, "\n"), sizes[last])
+}
+
+/// The height of a line for every point of its size.
+pub const LEADING: f32 = 1.2
+
+/// How the text breaks, until it is clear that it is too long. pkg/ui does it the same way, but doesn't say how many lines
+/// it needs.
+pub fn lines_of<Msg>(mut v: ui.View<Msg>, words: str, used: ui.Font, wide: f32) -> Vec<str> {
+    let lines: Vec<str> = []
+    for part in words.lines() {
+        let line = ""
+        for word in std.text.split_whitespace(part) {
+            if lines.len() > 6 { return lines }
+            let longer = if line.is_empty() { word.clone() } else { "$line $word" }
+            if line.is_empty() || v.measure_text(longer, used) <= wide { line = longer } else {
+                lines.push(line)
+                line = word.clone()
+            }
+        }
+        lines.push(line)
+    }
+    lines
+}

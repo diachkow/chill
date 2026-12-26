@@ -236,6 +236,7 @@ If something here fails on the real Cloudflare, the fallback is `wrangler deploy
 
 ```
 pkg/core       chill            items, repeating, what is due, the format of requests
+pkg/look       chill.look       colours, type and how words fit on a card, for every app
 pkg/sqlite     chill.sqlite     `Storage` in a file
 pkg/mac        chill.mac        the menu bar icon, notifications, opening at login
 pkg/local      chill.local      what stands in for the server until there is one: a user without an account, the folder

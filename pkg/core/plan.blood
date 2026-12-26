@@ -1,0 +1,174 @@
+/// Choosing when an item reminds you, one step at a time, as a calendar and a few words let you do it.
+namespace chill
+
+pub struct Plan {
+    pub remind: Option<Remind> = .None
+    /// Whether the calendar, the time and the repeat are there to choose from.
+    pub is_open: bool = false
+    /// Any day of the month in the calendar.
+    pub month: std.time.Date
+}
+
+@derive(Copy)
+pub enum Step {
+    NoDate
+    /// How many days from today.
+    In(i64)
+    /// Opens the calendar.
+    Choose
+    Day(std.time.Date)
+    /// Moves the date, by so many days.
+    Move(i64)
+    /// Shows another month, so many further on.
+    Turn(i64)
+    /// None for the time in the settings.
+    At(Option<Minute>)
+    Rhythm(Rhythm)
+    /// One more or one less between two.
+    Every(i64)
+    /// On or off.
+    Weekday(std.time.Weekday)
+    On(MonthDay)
+}
+
+/// The kinds of repeat to choose from.
+@derive(Copy, Eq)
+pub enum Rhythm { Never, Days, Weeks, Months, Years }
+
+pub const RHYTHMS: [(Rhythm, str); 5] = [(.Never, "Never"), (.Days, "Day"), (.Weeks, "Week"), (.Months, "Month"), (.Years, "Year")]
+
+pub fn Plan.of(remind: Option<Remind>, today: std.time.Date) -> Plan {
+    let month = if remind is .Some(known) { known.due } else { today }
+    Plan { remind: remind.clone(), is_open: remind is .Some(_), month }
+}
+
+pub fn Plan.rhythm(p: Plan) -> Rhythm {
+    let .Some(remind) = p.remind else { return .Never }
+    let .Some(repeat) = remind.repeat else { return .Never }
+    match repeat {
+        .Days { .. } => .Days
+        .Weeks { .. } => .Weeks
+        .Months { .. } => .Months
+        .Years { .. } => .Years
+    }
+}
+
+/// How many days, weeks, months or years lie between two. 1 without a repeat.
+pub fn Plan.every(p: Plan) -> u64 {
+    let .Some(remind) = p.remind else { return 1 }
+    let .Some(repeat) = remind.repeat else { return 1 }
+    match repeat { .Days { every } | .Weeks { every, .. } | .Months { every, .. } | .Years { every, .. } => every.to_u64() }
+}
+
+/// `week`, `2 weeks`. Empty without a repeat.
+pub fn Plan.stretch(p: Plan) -> str {
+    let unit = match p.rhythm() { .Never => "", .Days => "day", .Weeks => "week", .Months => "month", .Years => "year" }
+    if p.every() == 1 { unit } else { "${p.every()} ${unit}s" }
+}
+
+/// How many days from today, if there is a date.
+pub fn Plan.away(p: Plan, today: std.time.Date) -> Option<i64> {
+    if p.remind is .Some(remind) { .Some(number(remind.due) - number(today)) } else { .None }
+}
+
+/// The Monday on or before the first of the month in the calendar, and how many days there are to show.
+pub fn Plan.sheet(p: Plan) -> (std.time.Date, u64) {
+    let first = std.time.add_days(p.month, 1 - p.month.day.to_i64())
+    let before = number(first) - monday(first)
+    let days = before.to_u64() + last_day(p.month)
+    (std.time.add_days(first, -before), (days + 6) / 7 * 7)
+}
+
+pub fn Plan.apply(mut p: Plan, step: Step, today: std.time.Date) {
+    match step {
+        .NoDate => {
+            p.remind = .None
+            p.is_open = false
+        }
+        .In(days) => set_day(mut p, std.time.add_days(today, days))
+        .Choose => {
+            p.is_open = true
+            if p.remind is .None { set_day(mut p, today) }
+        }
+        .Day(day) => set_day(mut p, day)
+        .Move(days) => if p.remind is .Some(remind) { set_day(mut p, std.time.add_days(remind.due, days)) }
+        .Turn(months) => p.month = std.time.add_months(p.month, months)
+        .At(at) => if p.remind is .Some(remind) {
+            p.remind = .Some(Remind { due: remind.due, at, repeat: remind.repeat.clone(), planned: remind.planned })
+        }
+        .Rhythm(rhythm) => if p.remind is .Some(remind) { set_repeat(mut p, rhythm.starting(remind.due)) }
+        .Every(more) => step_every(mut p, more)
+        .Weekday(day) => toggle_weekday(mut p, day)
+        .On(on) => if p.remind is .Some(remind) && remind.repeat is .Some(repeat) && repeat is .Months { every, .. } {
+            set_repeat(mut p, .Some(.Months { every, on }))
+        }
+    }
+}
+
+/// The repeat goes with it: "every Tuesday" becomes "every Friday" when the date moves to a Friday.
+priv fn set_day(mut p: Plan, day: std.time.Date) {
+    p.month = day
+    let .Some(remind) = p.remind else {
+        p.remind = .Some(Remind { due: day })
+        return
+    }
+    let repeat = remind.repeat.clone()
+    match remind.repeat {
+        .Some(.Weeks { every, on }) if on.len() == 1 => repeat = .Some(.Weeks { every, on: [std.time.weekday(day)] })
+        .Some(.Months { every, on: .Day(_) }) => repeat = .Some(.Months { every, on: .Day(day.day) })
+        .Some(.Months { every, on: .Nth { .. } }) => repeat = .Some(.Months { every, on: MonthDay.nth(day) })
+        .Some(.Years { every, .. }) => repeat = .Some(.Years { every, month: day.month, day: day.day })
+        _ => {}
+    }
+    p.remind = .Some(Remind { due: day, at: remind.at, repeat })
+}
+
+priv fn set_repeat(mut p: Plan, repeat: Option<Repeat>) {
+    if p.remind is .Some(remind) { p.remind = .Some(Remind { due: remind.due, at: remind.at, repeat: repeat.clone() }) }
+}
+
+/// Every single one, on the day that `day` is.
+priv fn Rhythm.starting(r: Rhythm, day: std.time.Date) -> Option<Repeat> {
+    let every = Every(1)
+    match r {
+        .Never => .None
+        .Days => .Some(.Days { every })
+        .Weeks => .Some(.Weeks { every, on: [std.time.weekday(day)] })
+        .Months => .Some(.Months { every, on: .Day(day.day) })
+        .Years => .Some(.Years { every, month: day.month, day: day.day })
+    }
+}
+
+/// `the second Tuesday`, for the day that is one. A fifth is the last.
+pub fn MonthDay.nth(day: std.time.Date) -> MonthDay {
+    let week: Week = match (day.day.to_u64() - 1) / 7 {
+        0 => .First
+        1 => .Second
+        2 => .Third
+        3 => .Fourth
+        _ => .Last
+    }
+    .Nth { week, day: std.time.weekday(day) }
+}
+
+priv fn step_every(mut p: Plan, more: i64) {
+    let .Some(every) = Every.check(std.num.clamp(p.every().to_i64() + more, 1, 999).to_u16()) else { return }
+    let .Some(remind) = p.remind else { return }
+    let .Some(repeat) = remind.repeat else { return }
+    let stepped: Repeat = match repeat {
+        .Days { .. } => .Days { every }
+        .Weeks { on, .. } => .Weeks { every, on: on.clone() }
+        .Months { on, .. } => .Months { every, on }
+        .Years { month, day, .. } => .Years { every, month, day }
+    }
+    set_repeat(mut p, .Some(stepped))
+}
+
+/// At least one stays.
+priv fn toggle_weekday(mut p: Plan, day: std.time.Weekday) {
+    let .Some(remind) = p.remind else { return }
+    if remind.repeat is .Some(repeat) && repeat is .Weeks { every, on } {
+        let kept = [each for each in WEEKDAYS if on.contains(each) != (each == day)]
+        if !kept.is_empty() { set_repeat(mut p, .Some(.Weeks { every, on: kept })) }
+    }
+}

@@ -21,7 +21,7 @@ When something new needs a place, look for it among these first. Another colour,
 
 ## Look
 
-The colours are in `apps/desktop/palette.blood`, by role. Light and dark follow the system, without a setting.
+The colours are in `pkg/look/palette.blood`, by role. Light and dark follow the system, without a setting.
 
 | | Light | Dark | For |
 |---|---|---|---|

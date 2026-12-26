@@ -1,0 +1,75 @@
+/// How an app asks for things, and learns what there is to show. The same on every device.
+namespace chill
+
+pub enum Ask {
+    /// Remind of what is due, and see whether something changed, here or elsewhere.
+    Look
+    Enter
+    Leave
+    Save { id: Option<u64>, draft: Draft }
+    Act { id: u64, deed: Deed }
+    RemindAt(Minute)
+}
+
+/// Everything there is to show, as of `now`.
+pub struct News {
+    /// None before you came in, and then there are no items either.
+    pub user: Option<User>
+    pub active: Vec<Item>
+    pub archive: Vec<Item>
+    pub settings: Settings
+    pub now: Moment
+}
+
+pub struct Answer {
+    /// Whether it was a `Save`, for which whoever writes is waiting.
+    pub is_save: bool
+    /// Why it didn't work, or empty.
+    pub problem: str
+    /// None if nothing is new.
+    pub news: Option<News>
+}
+
+/// What the last news were about, to tell one `Look` from the next.
+@derive(Eq)
+pub struct Seen { priv version: u64, priv user: Option<User>, priv now: Moment }
+
+/// Does what was asked, reminds you of what is due, and says what is new since `seen`.
+pub fn answer(ask: Ask, mut seen: Option<Seen>) -> Answer needs { Auth, Items, Notices, std.sys.Clock } {
+    let answer = Answer { is_save: ask is .Save { .. }, problem: "", news: .None }
+    try {
+        obey(ask)?
+        answer.news = look(mut seen)?
+    } catch { problem => answer.problem = problem.message() }
+    answer
+}
+
+priv fn obey(ask: Ask) needs { Auth, Items, std.sys.Clock } fails { Problem } {
+    match ask {
+        .Look => {}
+        .Enter => { let _ = Auth.enter()? }
+        .Leave => Auth.leave()?
+        .Save { id, draft } => {
+            let now = now()?
+            let _ = if id is .Some(old) { Items.act(old, .Change(draft.clone()), now)? } else { Items.add(draft, now)? }
+        }
+        .Act { id, deed } => { let _ = Items.act(id, deed, now()?)? }
+        .RemindAt(minute) => Items.save_settings(Settings { remind_at: minute })?
+    }
+}
+
+priv fn look(mut seen: Option<Seen>) -> Option<News> needs { Auth, Items, Notices, std.sys.Clock } fails { Problem } {
+    let user = Auth.user()?
+    let now = now()?
+    if user is .None {
+        let is_new = !(seen is .Some(last) && last.user is .None)
+        seen = .Some(Seen { version: 0, user: .None, now })
+        Notices.keep_only([])
+        return if is_new { .Some(News { user, active: [], archive: [], settings: Settings {}, now }) } else { .None }
+    }
+    if seen == .Some(Seen { version: Items.version()?, user: user.clone(), now }) { return .None }
+    remind(now)?
+    let Current { version, active, settings } = Items.current()?
+    seen = .Some(Seen { version, user: user.clone(), now })
+    .Some(News { user, active, archive: Items.archive()?, settings, now })
+}

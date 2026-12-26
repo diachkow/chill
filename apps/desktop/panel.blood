@@ -15,11 +15,11 @@ priv fn panel_height(s: State) -> f32 {
 }
 
 pub fn draw_panel(s: State, mut v: ui.View<Msg>) {
-    let p = Palette.of(s.looks)
+    let p = chill.look.Palette.of(s.looks.dark)
     v.col("root", ui.Box { style: v.style(ui.Style { bg: .Some(p.ground) }), w: .Fill, h: .Fill }) { mut v =>
         if s.first() is .Some(item) {
-            v.col("card", ui.Box { pad: sides(0.0, PANEL_EDGE, 0.0, 0.0) }) { mut v =>
-                let paper = if is_due(item, s.today()) { p.due(0) } else { p.waits(0) }
+            v.col("card", ui.Box { pad: chill.look.sides(0.0, PANEL_EDGE, 0.0, 0.0) }) { mut v =>
+                let paper = paper(p, item, 0, s.today())
                 let room = Room { edge: PANEL_EDGE, words: PANEL_WORDS, wide: PANEL_WIDTH - 2.0 * PANEL_EDGE, high: PANEL_CARD }
                 front_card(s, item, paper, room, .Panel, mut v)
             }
@@ -38,16 +38,17 @@ pub fn draw_panel(s: State, mut v: ui.View<Msg>) {
     v.key(.Char { ch: 'q' }, held, .Quit)
 }
 
-priv fn command(s: State, p: Palette, words: str, keys: str, is_first: bool, move msg: Msg, mut v: ui.View<Msg>) {
+priv fn command(s: State, p: chill.look.Palette, words: str, keys: str, is_first: bool, move msg: Msg, mut v: ui.View<Msg>) {
     v.row(words, ui.Box { h: .Fixed { pt: COMMAND }, align: .Center, pad: ui.Insets.xy(PANEL_EDGE + PANEL_WORDS, 0.0) }) { mut v =>
         v.on_click(move msg)
         v.describe(0, words)
         let id = v.scope_id()
         let at = ui.Rect.new(PANEL_EDGE, 0.0, PANEL_WIDTH - 2.0 * PANEL_EDGE, COMMAND)
-        if v.is_hovered(id) { paint(mut v, at, p.ground.mix_srgb(p.ink, 0.09), 7.0) }
+        if v.is_hovered(id) { chill.look.paint(mut v, at, p.ground.mix_srgb(p.ink, 0.09), 7.0) }
         if s.ring == id { ring_at(at, p.ink, mut v) }
-        text(mut v, "words", words, TEXT, if is_first { BOLD } else { PLAIN }, p.ink)
+        let face = if is_first { chill.look.BOLD } else { chill.look.PLAIN }
+        chill.look.text(mut v, "words", words, TEXT, face, p.ink)
         v.space()
-        text(mut v, "keys", keys, TEXT, if is_first { BOLD } else { PLAIN }, if is_first { p.ink } else { p.quiet })
+        chill.look.text(mut v, "keys", keys, TEXT, face, if is_first { p.ink } else { p.quiet })
     }
 }

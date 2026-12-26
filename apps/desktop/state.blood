@@ -8,21 +8,15 @@ pub enum Place { Main, Quick, Panel }
 @derive(Copy, Eq)
 pub enum Page { Stack, Archive, Settings }
 
-/// Which items are in the stack.
-@derive(Copy, Eq)
-pub enum Filter { All, Today, Later, AnyTime }
-
-pub const FILTERS: [(Filter, str); 4] = [(.All, "All"), (.Today, "Today"), (.Later, "Later"), (.AnyTime, "Any time")]
-
 pub struct State {
     /// None until the first answer.
-    pub news: Option<News> = .None
+    pub news: Option<chill.News> = .None
     /// Why the last thing you did, or the last look, failed. Empty if it didn't.
     pub problem: str = ""
     priv started: chill.Moment
     pub looks: chill.mac.Looks
     pub page: Page = .Stack
-    pub filter: Filter = .All
+    pub filter: chill.Filter = .All
     /// The item you pressed, which stands in front until you are done with it.
     priv raised: Option<u64> = .None
     /// Whether the whole stack is there to scroll, however long it is.
@@ -51,7 +45,7 @@ pub struct State {
     pub remind_at: ui.TextField = ui.TextField {}
     pub opens_at_login: bool
     /// What the worker still has to be asked.
-    pub asks: Vec<Ask> = []
+    pub asks: Vec<chill.Ask> = []
     /// Where the keyboard is on its way to.
     pub wish: Option<Wish> = .None
     /// What the keyboard acts on, if it is worth a ring.
@@ -68,7 +62,7 @@ pub enum Msg {
     /// Something happened outside the windows.
     Wake
     Look
-    Answered(Answer)
+    Answered(chill.Answer)
     Outside(chill.mac.Event)
     Window { place: Place, info: ui.WindowInfo }
     /// Closes the window, or only puts it away.
@@ -78,7 +72,7 @@ pub enum Msg {
     Quit
     /// Leaves the archive or the settings.
     Back
-    Show(Filter)
+    Show(chill.Filter)
     /// To the front.
     Raise(u64)
     /// Shows the cards that have no room.
@@ -126,19 +120,7 @@ pub fn State.groups(s: State) -> chill.Groups {
 pub fn State.editor(s: State) -> Editor { if s.old is .Some(old) { old.clone() } else { s.fresh.clone() } }
 
 /// What the filter lets through, the front one first.
-pub fn State.stack(s: State) -> Vec<chill.Item> {
-    let groups = s.groups()
-    let items = match s.filter {
-        .All => groups.in_order()
-        .Today => groups.now.clone()
-        .Later => groups.later.clone()
-        .AnyTime => groups.undated.clone()
-    }
-    let front = [item.clone() for item in items if s.raised == .Some(item.id)]
-    if front.is_empty() { return items }
-    for item in items { if s.raised != .Some(item.id) { front.push(item.clone()) } }
-    front
-}
+pub fn State.stack(s: State) -> Vec<chill.Item> { s.groups().stack(s.filter, s.raised) }
 
 pub fn State.front(s: State) -> Option<chill.Item> { first_of(s.stack()) }
 
@@ -241,8 +223,8 @@ priv fn save_time(mut s: State) {
     if chill.Minute.parse(s.remind_at.value.trim()) is .Some(minute) && minute != s.settings().remind_at { s.asks.push(.RemindAt(minute)) }
 }
 
-priv fn receive(mut s: State, move answer: Answer) {
-    let Answer { is_save, problem, news } = move answer
+priv fn receive(mut s: State, move answer: chill.Answer) {
+    let chill.Answer { is_save, problem, news } = move answer
     if is_save {
         s.is_saving = false
         if problem.is_empty() {
@@ -353,10 +335,10 @@ priv fn open_item(mut s: State, id: u64) needs { chill.mac.Mac, std.sys.Clock } 
 priv fn change(mut s: State, edit: Edit) needs { std.sys.Clock } {
     let today = s.today()
     // The keyboard goes along with the day.
-    let follows = edit is .Choose | .Move(_)
+    let follows = edit is .Plan(step) && step is .Choose | .Move(_)
     let changed: Editor = if s.old is .Some(old) { old.clone() } else { s.fresh.clone() }
     changed.apply(edit, today)
-    if follows && changed.remind is .Some(remind) { focus(mut s, .Quick, day_id(remind.due)) }
+    if follows && changed.plan.remind is .Some(remind) { focus(mut s, .Quick, day_id(remind.due)) }
     if s.old is .Some(_) { s.old = .Some(move changed) } else { s.fresh = move changed }
 }
 

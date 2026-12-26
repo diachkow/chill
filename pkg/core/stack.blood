@@ -1,0 +1,61 @@
+/// Which items are in the stack of cards, and in what order.
+namespace chill
+
+@derive(Copy, Eq)
+pub enum Filter { All, Today, Later, AnyTime }
+
+pub const FILTERS: [(Filter, str); 4] = [(.All, "All"), (.Today, "Today"), (.Later, "Later"), (.AnyTime, "Any time")]
+
+/// What the filter lets through, the front one first. `raised` stands in front of the others if it is among them.
+pub fn Groups.stack(g: Groups, filter: Filter, raised: Option<u64>) -> Vec<Item> {
+    let items = match filter {
+        .All => g.in_order()
+        .Today => g.now.clone()
+        .Later => g.later.clone()
+        .AnyTime => g.undated.clone()
+    }
+    let front = [item.clone() for item in items if raised == .Some(item.id)]
+    if front.is_empty() { return items }
+    for item in items { if raised != .Some(item.id) { front.push(item.clone()) } }
+    front
+}
+
+/// How many cards of its own kind, due or not, stand in front of each. The first card of all counts for neither.
+pub fn depths(items: Vec<Item>, today: std.time.Date) -> Vec<u64> {
+    let (due, waiting): (u64, u64) = (0, 0)
+    let all: Vec<u64> = []
+    for i in 0..items.len() {
+        if items[i].is_now(today) {
+            if i > 0 { due += 1 }
+            all.push(due)
+        } else {
+            if i > 0 { waiting += 1 }
+            all.push(waiting)
+        }
+    }
+    all
+}
+
+/// What the last card stands for if only `shown` fit behind the front one: how many, and whether these are all the ones without a
+/// date, which have a filter of their own.
+pub fn hidden(items: Vec<Item>, shown: u64) -> (u64, bool) {
+    let rest = items.slice(shown + 1, items.len())
+    let notes = undated(rest)
+    (rest.len(), notes == rest.len() && notes == undated(items))
+}
+
+priv fn undated(items: Vec<Item>) -> u64 {
+    let count: u64 = 0
+    for item in items { if item.remind is .None { count += 1 } }
+    count
+}
+
+/// Whether its day has come, whatever the time.
+pub fn Item.is_now(item: Item, today: std.time.Date) -> bool { item.remind is .Some(remind) && remind.due <= today }
+
+pub fn Item.is_late(item: Item, today: std.time.Date) -> bool { item.remind is .Some(remind) && remind.due < today }
+
+/// Without a date there is nothing to put off, and what is for tomorrow is already.
+pub fn Item.can_wait(item: Item, today: std.time.Date) -> bool {
+    item.remind is .Some(remind) && remind.due != std.time.add_days(today, 1)
+}

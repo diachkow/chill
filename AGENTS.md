@@ -40,6 +40,7 @@ The version is `0.0.22`, pinned in `workspace.blood` and `mise.toml`. Upgrade bo
 ```
 pkg/drive          chill.drive          hides and drives the window of a development build
 pkg/core           chill                rules, the format of requests, and the services the outside world provides
+pkg/look           chill.look           colours, type and how words fit on a card, for every app
 pkg/sqlite         chill.sqlite         `Storage` in a file
 pkg/mac            chill.mac            the menu bar icon, notifications, opening at login
 pkg/local          chill.local          stands in for the server until there is one

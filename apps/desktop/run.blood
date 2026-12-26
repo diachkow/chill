@@ -11,8 +11,8 @@ pub fn run() -> u8
     fails { chill.Problem } {
     let wake = chill.mac.Mac.start()
     let s = State.new(chill.mac.looks(), chill.now()?)
-    let asks = std.sync.Channel.unbounded<Ask>()
-    let answers = std.sync.Channel.unbounded<Answer>()
+    let asks = std.sync.Channel.unbounded<chill.Ask>()
+    let answers = std.sync.Channel.unbounded<chill.Answer>()
     scope {
         let worker = fork { work(asks, answers) }
         let code = show(mut s, wake, asks, answers)
@@ -26,11 +26,10 @@ pub fn run() -> u8
     0
 }
 
-priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<Ask>, answers: std.sync.Channel<Answer>) -> u8
+priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<chill.Ask>, answers: std.sync.Channel<chill.Answer>) -> u8
     needs { chill.mac.AtLogin, chill.mac.Mac, std.os.Libc, std.sys.Clock, ui.WindowHost } {
     let r = ui.app.Runner.open<Place, Msg>()
     r.set_quit_policy(.Explicit)
-    r.set_fonts(fonts())
     let dressed: Vec<Place> = []
     let is_new = true
     let in_dock = true
@@ -183,13 +182,4 @@ priv fn panel_window(s: State) -> ui.app.WindowSpec {
         theme: theme(s)
         motion: motion(s)
     }
-}
-
-priv fn fonts() -> ui.app.FontSet {
-    let set = ui.app.FontSet.new()
-    set.add(PLAIN, ".AppleSystemUIFont", 0)
-    set.add(MEDIUM, ".AppleSystemUIFont", 1)
-    set.add(STRONG, ".AppleSystemUIFont", 2)
-    set.add(BOLD, ".AppleSystemUIFont", 3)
-    set
 }

@@ -10,7 +10,7 @@ const WORDS: f32 = 31.0
 const FOOT: f32 = 50.0
 
 pub fn draw_main(s: State, mut v: ui.View<Msg>) {
-    let p = Palette.of(s.looks)
+    let p = chill.look.Palette.of(s.looks.dark)
     v.col("root", ui.Box { style: v.style(ui.Style { bg: .Some(p.ground) }), w: .Fill, h: .Fill }) { mut v =>
         // Until the first answer there is nothing to say yet.
         if s.news is .Some(news) {
@@ -37,18 +37,18 @@ priv fn keys(s: State, mut v: ui.View<Msg>) {
     v.key(.Escape, ui.Mods {}, .Back)
     // In the settings, a number is part of a time.
     if s.page is .Settings { return }
-    for i in 0..FILTERS.len() { v.key(.Char { ch: ('1' + i.to_u8()).to_u32() }, ui.Mods {}, .Show(FILTERS[i].0)) }
+    for i in 0..chill.FILTERS.len() { v.key(.Char { ch: ('1' + i.to_u8()).to_u32() }, ui.Mods {}, .Show(chill.FILTERS[i].0)) }
     // pkg/ui would give these to the window even while a control has the keyboard, and then space on `Today` would finish an item.
     if s.page is .Archive || !s.ring.is_none() { return }
     let .Some(front) = s.front() else { return }
     v.key(.Space, ui.Mods {}, .Finish(front.id))
     v.key(.Enter, ui.Mods {}, .Open(front.id))
-    if can_wait(front, s.today()) { v.key(.Right, ui.Mods {}, .PutOff(front.id)) }
+    if front.can_wait(s.today()) { v.key(.Right, ui.Mods {}, .PutOff(front.id)) }
 }
 
-priv fn bar(s: State, p: Palette, mut v: ui.View<Msg>) {
-    v.row("bar", ui.Box { h: .Fixed { pt: BAR }, align: .Center, gap: 13.0, pad: sides(93.0, 5.0, 11.0, 0.0) }) { mut v =>
-        for (filter, label) in FILTERS {
+priv fn bar(s: State, p: chill.look.Palette, mut v: ui.View<Msg>) {
+    v.row("bar", ui.Box { h: .Fixed { pt: BAR }, align: .Center, gap: 13.0, pad: chill.look.sides(93.0, 5.0, 11.0, 0.0) }) { mut v =>
+        for (filter, label) in chill.FILTERS {
             let on = s.page is .Stack && s.filter == filter
             word(s, Word { key: label.clone(), label: label.clone(), on, ink: p.ink, quiet: p.quiet, size: 14.0 }, .Show(filter), mut v)
         }
@@ -64,23 +64,23 @@ priv fn bar(s: State, p: Palette, mut v: ui.View<Msg>) {
 }
 
 /// Why the last thing didn't work, and how high that is.
-priv fn trouble(s: State, p: Palette, mut v: ui.View<Msg>) -> f32 {
+priv fn trouble(s: State, p: chill.look.Palette, mut v: ui.View<Msg>) -> f32 {
     if s.problem.is_empty() { return 0.0 }
     let high: f32 = 44.0
-    v.row("problem", ui.Box { h: .Fixed { pt: high }, pad: sides(EDGE + WORDS, 0.0, EDGE + WORDS, 0.0) }) { mut v =>
-        paragraph(mut v, "words", chill.sentence(s.problem), 14.0, PLAIN, p.danger, .Left)
+    v.row("problem", ui.Box { h: .Fixed { pt: high }, pad: chill.look.sides(EDGE + WORDS, 0.0, EDGE + WORDS, 0.0) }) { mut v =>
+        chill.look.paragraph(mut v, "words", chill.sentence(s.problem), 14.0, chill.look.PLAIN, p.danger, .Left)
     }
     high
 }
 
-priv fn cards(s: State, p: Palette, high: f32, mut v: ui.View<Msg>) {
+priv fn cards(s: State, p: chill.look.Palette, high: f32, mut v: ui.View<Msg>) {
     let items = s.stack()
     let wide = v.vp().w - 2.0 * EDGE
     if items.is_empty() {
         let words = if s.filter is .Today || s.filter is .All { "Nothing to do today" } else { "Nothing here" }
         v.col("nothing", sheet_box(high)) { mut v =>
             sheet(p, high, mut v)
-            paragraph(mut v, "words", words, 46.0, BOLD, p.sheet.ink, .Left)
+            chill.look.paragraph(mut v, "words", words, 46.0, chill.look.BOLD, p.sheet.ink, .Left)
         }
         return
     }
@@ -88,30 +88,30 @@ priv fn cards(s: State, p: Palette, high: f32, mut v: ui.View<Msg>) {
 }
 
 /// As large as a front card, but not an item. Call `sheet` first in this box.
-priv fn sheet_box(high: f32) -> ui.Box { ui.Box { h: .Fixed { pt: high }, pad: sides(EDGE + WORDS, 18.0, EDGE + WORDS, 12.0) } }
+priv fn sheet_box(high: f32) -> ui.Box { ui.Box { h: .Fixed { pt: high }, pad: chill.look.sides(EDGE + WORDS, 18.0, EDGE + WORDS, 12.0) } }
 
-priv fn sheet(p: Palette, high: f32, mut v: ui.View<Msg>) {
+priv fn sheet(p: chill.look.Palette, high: f32, mut v: ui.View<Msg>) {
     let wide = v.vp().w - 2.0 * EDGE
-    paint(mut v, ui.Rect.new(EDGE, 0.0, wide, high), p.sheet.fill, ROUND)
+    chill.look.paint(mut v, ui.Rect.new(EDGE, 0.0, wide, high), p.sheet.fill, ROUND)
 }
 
-priv fn foot(s: State, p: Palette, mut v: ui.View<Msg>) {
+priv fn foot(s: State, p: chill.look.Palette, mut v: ui.View<Msg>) {
     let look = v.style(ui.Style { hover_opacity: .Some(0.7) })
     v.row("new", ui.Box { style: look, h: .Fixed { pt: FOOT }, align: .Center, pad: ui.Insets.xy(EDGE + WORDS, 0.0) }) { mut v =>
         v.on_click(.New)
         v.describe(0, "New item")
         ring(s, v.scope_id(), p.ink, v.vp().w, FOOT, 12.0, -7.0, mut v)
-        text(mut v, "words", "New", TEXT, BOLD, p.ink)
+        chill.look.text(mut v, "words", "New", TEXT, chill.look.BOLD, p.ink)
         v.space()
-        text(mut v, "keys", "⌘N", TEXT, BOLD, p.ink)
+        chill.look.text(mut v, "keys", "⌘N", TEXT, chill.look.BOLD, p.ink)
     }
 }
 
-priv fn archive(s: State, p: Palette, news: News, high: f32, mut v: ui.View<Msg>) {
+priv fn archive(s: State, p: chill.look.Palette, news: chill.News, high: f32, mut v: ui.View<Msg>) {
     let room = v.vp().w - 2.0 * (EDGE + WORDS)
     v.col("finished", sheet_box(high)) { mut v =>
         sheet(p, high, mut v)
-        if news.archive.is_empty() { text(mut v, "empty", "What you finish ends up here", TEXT, PLAIN, p.quiet) }
+        if news.archive.is_empty() { chill.look.text(mut v, "empty", "What you finish ends up here", TEXT, chill.look.PLAIN, p.quiet) }
         // shortcut: draws every archived item, 5 000 take 230 MB. Use `v.list` when someone gets there.
         v.scroll("archive", ui.Box { h: .Fill }) { mut v =>
             for item in news.archive { archived(s, p, item, room, mut v) }
@@ -119,13 +119,13 @@ priv fn archive(s: State, p: Palette, news: News, high: f32, mut v: ui.View<Msg>
     }
 }
 
-priv fn archived(s: State, p: Palette, item: chill.Item, room: f32, mut v: ui.View<Msg>) {
+priv fn archived(s: State, p: chill.look.Palette, item: chill.Item, room: f32, mut v: ui.View<Msg>) {
     let is_asking = s.deleting == .Some(item.id)
     let ink = p.sheet.ink
     v.row("item-${item.id}", ui.Box { align: .Center, h: .Fixed { pt: 42.0 }, gap: 4.0 }) { mut v =>
-        paint(mut v, ui.Rect.new(0.0, 41.0, room, 1.0), p.sheet.fill.mix_srgb(ink, 0.14), 0.0)
+        chill.look.paint(mut v, ui.Rect.new(0.0, 41.0, room, 1.0), p.sheet.fill.mix_srgb(ink, 0.14), 0.0)
         let taken: f32 = if is_asking { 176.0 } else { 74.0 }
-        text(mut v, "text", cut(mut v, first_line(item), TEXT, PLAIN, room - taken), TEXT, PLAIN, ink)
+        chill.look.text(mut v, "text", chill.look.cut(mut v, item.first_line(), TEXT, chill.look.PLAIN, room - taken), TEXT, chill.look.PLAIN, ink)
         v.space()
         if is_asking {
             v.row("sure", ui.Box { w: .Hug, gap: 14.0 }) { mut v =>
@@ -133,16 +133,16 @@ priv fn archived(s: State, p: Palette, item: chill.Item, room: f32, mut v: ui.Vi
                 word(s, Word { key: "really", label: "Delete for good", on: true, ink: p.danger, quiet: p.danger }, .Act { id: item.id, deed: .Delete }, mut v)
             }
         } else {
-            let name = first_line(item)
+            let name = item.first_line()
             symbol(s, Symbol { key: "restore", name: "arrow.uturn.backward", label: "Restore $name", ink, quiet: p.quiet }, .Act { id: item.id, deed: .Restore }, mut v)
             symbol(s, Symbol { key: "delete", name: "trash", label: "Delete $name", ink, quiet: p.quiet }, .Delete(item.id), mut v)
         }
     }
 }
 
-priv fn settings(s: State, p: Palette, news: News, mut v: ui.View<Msg>) {
-    v.col("settings", ui.Box { h: .Fill, gap: 14.0, pad: sides(EDGE, 8.0, EDGE, 0.0) }) { mut v =>
-        v.row("title", ui.Box { pad: sides(14.0, 0.0, 0.0, 0.0) }) { mut v => text(mut v, "words", "Settings", 26.0, BOLD, p.ink) }
+priv fn settings(s: State, p: chill.look.Palette, news: chill.News, mut v: ui.View<Msg>) {
+    v.col("settings", ui.Box { h: .Fill, gap: 14.0, pad: chill.look.sides(EDGE, 8.0, EDGE, 0.0) }) { mut v =>
+        v.row("title", ui.Box { pad: chill.look.sides(14.0, 0.0, 0.0, 0.0) }) { mut v => chill.look.text(mut v, "words", "Settings", 26.0, chill.look.BOLD, p.ink) }
         group(p, "reminders", mut v) { mut v =>
             setting(p, "time", "Remind me at", "For items with a day but no time", false, mut v) { mut v => time_field(s, p, mut v) }
             setting(p, "opens", "Open when this Mac starts", "Reminders only come while chill is open", true, mut v) { mut v =>
@@ -160,19 +160,19 @@ priv fn settings(s: State, p: Palette, news: News, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn group(p: Palette, key: str, mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
+priv fn group(p: chill.look.Palette, key: str, mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
     let look = v.style(ui.Style { bg: .Some(p.group), radius: 12.0, border_w: 0.5, border: .Some(p.edge) })
     v.col(key, ui.Box { style: look }) { mut v => body(mut v) }
 }
 
 /// What it is on the left, and what changes it on the right.
-priv fn setting(p: Palette, key: str, name: str, hint: str, is_next: bool, mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
+priv fn setting(p: chill.look.Palette, key: str, name: str, hint: str, is_next: bool, mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
     let wide = v.vp().w - 2.0 * EDGE
     v.row(key, ui.Box { h: .Fixed { pt: 61.0 }, align: .Center, pad: ui.Insets.xy(14.0, 0.0) }) { mut v =>
-        if is_next { paint(mut v, ui.Rect.new(0.0, 0.0, wide, 1.0), p.group.mix_srgb(p.edge, 0.6), 0.0) }
+        if is_next { chill.look.paint(mut v, ui.Rect.new(0.0, 0.0, wide, 1.0), p.group.mix_srgb(p.edge, 0.6), 0.0) }
         v.col("words", ui.Box { w: .Hug, gap: 1.0 }) { mut v =>
-            text(mut v, "name", name, 14.5, MEDIUM, p.ink)
-            text(mut v, "hint", hint, SMALL, PLAIN, p.quiet)
+            chill.look.text(mut v, "name", name, 14.5, chill.look.MEDIUM, p.ink)
+            chill.look.text(mut v, "hint", hint, SMALL, chill.look.PLAIN, p.quiet)
         }
         v.space()
         body(mut v)
@@ -180,11 +180,11 @@ priv fn setting(p: Palette, key: str, name: str, hint: str, is_next: bool, mut v
 }
 
 /// A field with two arrows, half an hour each.
-priv fn time_field(s: State, p: Palette, mut v: ui.View<Msg>) {
+priv fn time_field(s: State, p: chill.look.Palette, mut v: ui.View<Msg>) {
     v.row("time", ui.Box { w: .Hug, align: .Center, gap: 5.0 }) { mut v =>
         let is_time = chill.Minute.parse(s.remind_at.value.trim()) is .Some(_)
         let look = v.style(ui.Style {
-            font: ui.Font.aligned(14.0, MEDIUM, .Center), color: .Some(if is_time { p.ink } else { p.danger }), caret_ink: .Some(p.on)
+            font: ui.Font.aligned(14.0, chill.look.MEDIUM, .Center), color: .Some(if is_time { p.ink } else { p.danger }), caret_ink: .Some(p.on)
             bg: .Some(p.field), radius: 7.0, border_w: 1.0, border: .Some(p.edge)
         })
         let spec = ui.FieldSpec { w: .Fixed { pt: 64.0 }, h: .Fixed { pt: 28.0 }, style: look }
@@ -209,17 +209,17 @@ priv fn time_field(s: State, p: Palette, mut v: ui.View<Msg>) {
 }
 
 /// Nobody uses it yet. There is one way in, without an account.
-priv fn way_in(s: State, p: Palette, mut v: ui.View<Msg>) {
-    v.col("way-in", ui.Box { h: .Fill, align: .Center, justify: .Center, pad: sides(0.0, BAR, 0.0, 58.0) }) { mut v =>
-        emblem(mut v, 88.0)
-        v.row("name", ui.Box { w: .Hug, pad: sides(0.0, 12.0, 0.0, 28.0) }) { mut v => text(mut v, "words", "chill", 32.0, BOLD, p.ink) }
+priv fn way_in(s: State, p: chill.look.Palette, mut v: ui.View<Msg>) {
+    v.col("way-in", ui.Box { h: .Fill, align: .Center, justify: .Center, pad: chill.look.sides(0.0, BAR, 0.0, 58.0) }) { mut v =>
+        chill.look.emblem(mut v, 88.0)
+        v.row("name", ui.Box { w: .Hug, pad: chill.look.sides(0.0, 12.0, 0.0, 28.0) }) { mut v => chill.look.text(mut v, "words", "chill", 32.0, chill.look.BOLD, p.ink) }
         button(s, p, "enter", "Use without an account", 236.0, 40.0, .Enter, mut v)
-        v.row("hint", ui.Box { w: .Fixed { pt: 236.0 }, pad: sides(0.0, 14.0, 0.0, 0.0) }) { mut v =>
-            paragraph(mut v, "words", "Everything you write stays on this Mac.", SMALL, PLAIN, p.quiet, .Center)
+        v.row("hint", ui.Box { w: .Fixed { pt: 236.0 }, pad: chill.look.sides(0.0, 14.0, 0.0, 0.0) }) { mut v =>
+            chill.look.paragraph(mut v, "words", "Everything you write stays on this Mac.", SMALL, chill.look.PLAIN, p.quiet, .Center)
         }
         if !s.problem.is_empty() {
-            v.row("problem", ui.Box { w: .Fixed { pt: 300.0 }, pad: sides(0.0, 14.0, 0.0, 0.0) }) { mut v =>
-                paragraph(mut v, "words", chill.sentence(s.problem), SMALL, PLAIN, p.danger, .Center)
+            v.row("problem", ui.Box { w: .Fixed { pt: 300.0 }, pad: chill.look.sides(0.0, 14.0, 0.0, 0.0) }) { mut v =>
+                chill.look.paragraph(mut v, "words", chill.sentence(s.problem), SMALL, chill.look.PLAIN, p.danger, .Center)
             }
         }
     }

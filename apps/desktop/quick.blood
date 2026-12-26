@@ -13,7 +13,7 @@ const LABEL: f32 = 58.0
 const PEEK: f32 = 8.0
 const CHOICES: f32 = 236.0
 
-priv fn card_height(s: State) -> f32 { 108.0 + (if s.editor().is_open { CHOICES } else { 0.0 }) }
+priv fn card_height(s: State) -> f32 { 108.0 + (if s.editor().plan.is_open { CHOICES } else { 0.0 }) }
 
 priv fn quick_height(s: State) -> f32 { 12.0 + 2.0 * PEEK + card_height(s) + 46.0 }
 
@@ -25,27 +25,29 @@ pub fn day_id(day: std.time.Date) -> ui.Id {
 }
 
 pub fn draw_quick(s: State, mut v: ui.View<Msg>) {
-    let d = Desk.new()
+    let d = chill.look.Desk.new()
     let e = s.editor()
-    v.col("root", ui.Box { style: v.style(ui.Style { bg: .Some(d.ground) }), w: .Fill, h: .Fill, pad: sides(0.0, 12.0, 0.0, 0.0) }) { mut v =>
+    let ground = v.style(ui.Style { bg: .Some(d.ground) })
+    v.col("root", ui.Box { style: ground, w: .Fill, h: .Fill, pad: chill.look.sides(0.0, 12.0, 0.0, 0.0) }) { mut v =>
         for back in [2u64, 1] {
             v.row_ix(back, ui.Box { h: .Fixed { pt: PEEK } }) { mut v =>
                 let at = ui.Rect.new(QUICK_EDGE + INSET[back], 0.0, QUICK_WIDTH - 2.0 * (QUICK_EDGE + INSET[back]), PEEK + UNDER)
-                paint(mut v, at, d.behind[back - 1], ROUND, .Some(d.behind[back - 1].mix_srgb(d.ink, 0.2)))
+                chill.look.paint(mut v, at, d.behind[back - 1], ROUND, .Some(d.behind[back - 1].mix_srgb(d.ink, 0.2)))
             }
         }
         let high = card_height(s)
-        let pad = sides(QUICK_EDGE + QUICK_WORDS - FIELD_MARGIN, 16.0, QUICK_EDGE + QUICK_WORDS - FIELD_MARGIN, 0.0)
+        let pad = chill.look.sides(QUICK_EDGE + QUICK_WORDS - FIELD_MARGIN, 16.0, QUICK_EDGE + QUICK_WORDS - FIELD_MARGIN, 0.0)
         v.col("card", ui.Box { h: .Fixed { pt: high }, pad }) { mut v =>
-            paint(mut v, ui.Rect.new(QUICK_EDGE, 0.0, QUICK_WIDTH - 2.0 * QUICK_EDGE, high), d.card.fill, ROUND)
+            chill.look.paint(mut v, ui.Rect.new(QUICK_EDGE, 0.0, QUICK_WIDTH - 2.0 * QUICK_EDGE, high), d.card.fill, ROUND)
             v.row("line", ui.Box { h: .Fixed { pt: 46.0 } }) { mut v =>
                 let spec = ui.FieldSpec { h: .Fixed { pt: 46.0 }, style: v.style(typing(d, WRITING, e.text.value.is_empty())) }
                 v.text_field("text", "Write something down", e.text, spec) { move change => .Edit(.Text(move change)) }
                 v.on_key(.Enter, ui.Mods {}, .Save)
                 v.on_key(.Enter, ui.Mods { shift: true }, .Edit(.Break))
             }
-            if e.is_open {
-                v.row("choices", ui.Box { h: .Fixed { pt: CHOICES }, gap: 30.0, pad: sides(FIELD_MARGIN, 10.0, FIELD_MARGIN, 0.0) }) { mut v =>
+            if e.plan.is_open {
+                let pad = chill.look.sides(FIELD_MARGIN, 10.0, FIELD_MARGIN, 0.0)
+                v.row("choices", ui.Box { h: .Fixed { pt: CHOICES }, gap: 30.0, pad }) { mut v =>
                     calendar(s, d, e, mut v)
                     v.col("right", ui.Box { gap: 6.0 }) { mut v =>
                         time(d, e, s.settings(), mut v)
@@ -54,7 +56,7 @@ pub fn draw_quick(s: State, mut v: ui.View<Msg>) {
                 }
             }
             v.row("say", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center, pad: ui.Insets.xy(FIELD_MARGIN, 0.0) }) { mut v =>
-                text(mut v, "words", outcome(s, e), TEXT, PLAIN, if e.problem.is_empty() { d.card.ink } else { d.danger })
+                chill.look.text(mut v, "words", outcome(s, e), TEXT, chill.look.PLAIN, if e.problem.is_empty() { d.card.ink } else { d.danger })
                 v.space()
                 word(s, Word { key: "save", label: "↩", on: true, ink: d.card_accent, quiet: d.card_accent, size: 17.0 }, .Save, mut v)
             }
@@ -66,16 +68,16 @@ pub fn draw_quick(s: State, mut v: ui.View<Msg>) {
     v.key(.Enter, held, .Save)
     v.key(.Char { ch: 'n' }, held, .New)
     v.key(.Char { ch: ',' }, held, .OpenMain(.Settings))
-    v.key(.Char { ch: '1' }, held, .Edit(.NoDate))
-    v.key(.Char { ch: '2' }, held, .Edit(.In(0)))
-    v.key(.Char { ch: '3' }, held, .Edit(.In(1)))
-    v.key(.Char { ch: '4' }, held, .Edit(.Choose))
+    v.key(.Char { ch: '1' }, held, .Edit(.Plan(.NoDate)))
+    v.key(.Char { ch: '2' }, held, .Edit(.Plan(.In(0))))
+    v.key(.Char { ch: '3' }, held, .Edit(.Plan(.In(1))))
+    v.key(.Char { ch: '4' }, held, .Edit(.Plan(.Choose)))
 }
 
 /// Something to type into, without a box: the size says what it is, and the caret where the keyboard is.
-priv fn typing(d: Desk, size: f32, is_empty: bool) -> ui.Style {
+priv fn typing(d: chill.look.Desk, size: f32, is_empty: bool) -> ui.Style {
     ui.Style {
-        font: font(size, BOLD)
+        font: chill.look.font(size, chill.look.BOLD)
         color: .Some(if is_empty { d.card_quiet } else { d.card.ink })
         caret_ink: .Some(d.card_accent)
         bg: .Some(ui.Color.clear())
@@ -86,92 +88,74 @@ priv fn typing(d: Desk, size: f32, is_empty: bool) -> ui.Style {
 /// What ↩ will do, or why it did nothing.
 priv fn outcome(s: State, e: Editor) -> str {
     if !e.problem.is_empty() { return chill.sentence(e.problem) }
-    if e.remind is .Some(remind) { remind.promise(s.now(), s.settings()) } else { "No reminder" }
+    if e.plan.remind is .Some(remind) { remind.promise(s.now(), s.settings()) } else { "No reminder" }
 }
 
 /// No date, today, tomorrow, or another day.
-priv fn days(s: State, d: Desk, e: Editor, mut v: ui.View<Msg>) {
+priv fn days(s: State, d: chill.look.Desk, e: Editor, mut v: ui.View<Msg>) {
     let today = s.today()
-    let away: Option<i64> = if e.remind is .Some(remind) {
-        .Some(std.time.days_from_civil(remind.due) - std.time.days_from_civil(today))
-    } else { .None }
+    let away = e.plan.away(today)
     v.row("days", ui.Box { h: .Fixed { pt: 46.0 }, align: .Center, gap: 20.0, pad: ui.Insets.xy(QUICK_EDGE + QUICK_WORDS, 0.0) }) { mut v =>
         let is_other = away is .Some(n) && n != 0 && n != 1
-        let other = if is_other && e.remind is .Some(remind) { long_day(remind.due) } else { "Another day" }
+        let other = if is_other && e.plan.remind is .Some(remind) { chill.button_wording(remind.due) } else { "Another day" }
         for (key, label, on, edit) in [
-            ("none", "Any time", away is .None, Edit.NoDate), ("today", "Today", away == .Some(0), .In(0))
+            ("none", "Any time", away is .None, chill.Step.NoDate), ("today", "Today", away == .Some(0), .In(0))
             ("tomorrow", "Tomorrow", away == .Some(1), .In(1)), ("other", other, is_other, .Choose)
         ] {
-            word(s, Word { key: key.clone(), label: label.clone(), on, ink: d.accent, quiet: d.quiet }, .Edit(edit.clone()), mut v)
+            word(s, Word { key: key.clone(), label: label.clone(), on, ink: d.accent, quiet: d.quiet }, .Edit(.Plan(edit)), mut v)
         }
         v.space()
         if e.id is .Some(_) { word(s, Word { key: "archive", label: "Archive", ink: d.ink, quiet: d.quiet }, .PutAway, mut v) }
     }
 }
 
-/// `Mon 11 Jan`.
-priv fn long_day(day: std.time.Date) -> str {
-    "${std.time.weekday_short(std.time.weekday(day))} ${day.day.to_u64()} ${std.time.month_short(day.month)}"
-}
-
-priv fn calendar(s: State, d: Desk, e: Editor, mut v: ui.View<Msg>) {
+priv fn calendar(s: State, d: chill.look.Desk, e: Editor, mut v: ui.View<Msg>) {
     v.col("calendar", ui.Box { w: .Fixed { pt: 7.0 * CELL } }) { mut v =>
         v.row("month", ui.Box { align: .Center, h: .Fixed { pt: 32.0 } }) { mut v =>
-            text(mut v, "name", "${std.time.month_long(e.month.month)} ${e.month.year}", TEXT, BOLD, d.card.ink)
+            chill.look.text(mut v, "name", "${std.time.month_long(e.plan.month.month)} ${e.plan.month.year}", TEXT, chill.look.BOLD, d.card.ink)
             v.space()
             let (ink, quiet) = (d.card.ink, d.card_quiet)
-            symbol(s, Symbol { key: "before", name: "chevron.left", label: "Month before", ink, quiet }, .Edit(.Turn(-1)), mut v)
-            symbol(s, Symbol { key: "after", name: "chevron.right", label: "Month after", ink, quiet }, .Edit(.Turn(1)), mut v)
+            symbol(s, Symbol { key: "before", name: "chevron.left", label: "Month before", ink, quiet }, .Edit(.Plan(.Turn(-1))), mut v)
+            symbol(s, Symbol { key: "after", name: "chevron.right", label: "Month after", ink, quiet }, .Edit(.Plan(.Turn(1))), mut v)
         }
         v.row("week", ui.Box {}) { mut v =>
             for day in chill.WEEKDAYS {
                 let name = std.time.weekday_short(day)
-                let style = v.style(ui.Style { font: ui.Font.aligned(12.0, PLAIN, .Center), color: .Some(d.card_quiet) })
+                let style = v.style(ui.Style { font: ui.Font.aligned(12.0, chill.look.PLAIN, .Center), color: .Some(d.card_quiet) })
                 v.text_box(name, name[..2], .Fixed { pt: CELL }, .Fixed { pt: 20.0 }, style)
             }
         }
-        // From the Monday on or before the first.
-        let first = std.time.add_days(e.month, 1 - e.month.day.to_i64())
-        let start = std.time.add_days(first, 0 - weekday_number(first))
+        let (start, count) = e.plan.sheet()
         v.grid("days", ui.Box {}, [ui.GridTrack.Fixed(CELL), .Fixed(CELL), .Fixed(CELL), .Fixed(CELL), .Fixed(CELL), .Fixed(CELL), .Fixed(CELL)]) { mut v =>
-            for i in 0..42u64 {
-                let day = std.time.add_days(start, i.to_i64())
-                if i >= 35 && day.month != e.month.month { break }
-                cell(s, d, e, day, mut v)
-            }
+            for i in 0..count { cell(s, d, e, std.time.add_days(start, i.to_i64()), mut v) }
         }
     }
 }
 
-priv fn weekday_number(day: std.time.Date) -> i64 {
-    for i in 0..7u64 { if chill.WEEKDAYS[i] == std.time.weekday(day) { return i.to_i64() } }
-    0
-}
-
-priv fn cell(s: State, d: Desk, e: Editor, day: std.time.Date, mut v: ui.View<Msg>) {
-    let on = e.remind is .Some(remind) && remind.due == day
+priv fn cell(s: State, d: chill.look.Desk, e: Editor, day: std.time.Date, mut v: ui.View<Msg>) {
+    let on = e.plan.remind is .Some(remind) && remind.due == day
     let box = ui.Box { w: .Fixed { pt: CELL }, h: .Fixed { pt: CELL_HIGH }, align: .Center, justify: .Center }
     v.row(std.time.format_date(day), box) { mut v =>
-        v.on_click(.Edit(.Day(day)))
-        v.describe(ui.SELECTABLE | (if on { ui.SELECTED } else { 0u8 }), "${long_day(day)} ${day.year}")
+        v.on_click(.Edit(.Plan(.Day(day))))
+        v.describe(ui.SELECTABLE | (if on { ui.SELECTED } else { 0u8 }), "${chill.button_wording(day)} ${day.year}")
         for (key, by) in [(ui.KeyIn.Left, -1i64), (ui.KeyIn.Right, 1i64), (ui.KeyIn.Up, -7i64), (ui.KeyIn.Down, 7i64)] {
-            v.on_key(key, ui.Mods {}, .Edit(.Move(by)))
+            v.on_key(key, ui.Mods {}, .Edit(.Plan(.Move(by))))
         }
-        if on { paint(mut v, ui.Rect.new(1.0, 0.5, CELL - 2.0, CELL_HIGH - 1.0), d.card_accent, 9.0) }
+        if on { chill.look.paint(mut v, ui.Rect.new(1.0, 0.5, CELL - 2.0, CELL_HIGH - 1.0), d.card_accent, 9.0) }
         // The arrows move the chosen day itself, so it needs no ring.
         if !on { ring(s, v.scope_id(), d.card_accent, CELL, CELL_HIGH, 9.0, -1.0, mut v) }
         let is_today = day == s.today()
-        let ink = if on { d.card.fill } else if is_today { d.card_accent } else if day.month == e.month.month { d.card.ink } else { d.card_quiet }
-        v.text("day", "${day.day.to_u64()}", v.style(ui.Style { font: font(14.0, if on || is_today { BOLD } else { PLAIN }), color: .Some(ink) }))
+        let ink = if on { d.card.fill } else if is_today { d.card_accent } else if day.month == e.plan.month.month { d.card.ink } else { d.card_quiet }
+        chill.look.text(mut v, "day", "${day.day.to_u64()}", 14.0, if on || is_today { chill.look.BOLD } else { chill.look.PLAIN }, ink)
         v.decorative()
     }
 }
 
-priv fn time(d: Desk, e: Editor, settings: chill.Settings, mut v: ui.View<Msg>) {
+priv fn time(d: chill.look.Desk, e: Editor, settings: chill.Settings, mut v: ui.View<Msg>) {
     v.row("time", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center }) { mut v =>
         label(d, "At", 0.0, mut v)
         let look = v.style(ui.Style {
-            font: ui.Font.aligned(TEXT, MEDIUM, .Center), color: .Some(if e.time.value.is_empty() { d.card_quiet } else { d.card.ink })
+            font: ui.Font.aligned(TEXT, chill.look.MEDIUM, .Center), color: .Some(if e.time.value.is_empty() { d.card_quiet } else { d.card.ink })
             caret_ink: .Some(d.card_accent), bg: .Some(ui.Color.from_rgb(0xffffff, 1.0)), radius: 7.0, border_w: 1.0
             border: .Some(d.card.fill.mix_srgb(d.card.ink, 0.2))
         })
@@ -182,17 +166,16 @@ priv fn time(d: Desk, e: Editor, settings: chill.Settings, mut v: ui.View<Msg>) 
 }
 
 /// One of the words to choose from on the card.
-priv fn choice(s: State, d: Desk, name: str, on: bool, edit: Edit, mut v: ui.View<Msg>) {
+priv fn choice(s: State, d: chill.look.Desk, name: str, on: bool, edit: chill.Step, mut v: ui.View<Msg>) {
     let quiet = if on { d.card_accent } else { d.card.ink }
-    word(s, Word { key: name.clone(), label: name.clone(), on, ink: d.card_accent, quiet, size: 14.0 }, .Edit(edit.clone()), mut v)
+    word(s, Word { key: name.clone(), label: name.clone(), on, ink: d.card_accent, quiet, size: 14.0 }, .Edit(.Plan(edit)), mut v)
 }
 
-priv fn repeat(s: State, d: Desk, e: Editor, mut v: ui.View<Msg>) {
-    let chosen = e.rhythm()
+priv fn repeat(s: State, d: chill.look.Desk, e: Editor, mut v: ui.View<Msg>) {
+    let chosen = e.plan.rhythm()
     v.row("repeat", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center, gap: 10.0 }) { mut v =>
         label(d, "Repeat", 10.0, mut v)
-        for rhythm in RHYTHMS {
-            let name = match rhythm { .Never => "Never", .Days => "Day", .Weeks => "Week", .Months => "Month", .Years => "Year" }
+        for (rhythm, name) in chill.RHYTHMS {
             choice(s, d, name, rhythm == chosen, .Rhythm(rhythm), mut v)
         }
     }
@@ -201,13 +184,11 @@ priv fn repeat(s: State, d: Desk, e: Editor, mut v: ui.View<Msg>) {
         // Before the words, which change their width, so that these stay under the mouse. Their signs stand on the line.
         label(d, "Every", 7.0, mut v)
         let (ink, quiet) = (d.card_accent, d.card.ink)
-        symbol(s, Symbol { key: "less", name: "minus", label: "More often", ink, quiet }, .Edit(.Every(-1)), mut v)
-        symbol(s, Symbol { key: "more", name: "plus", label: "Less often", ink, quiet }, .Edit(.Every(1)), mut v)
-        let count = e.every()
-        let unit = match chosen { .Never => "", .Days => "day", .Weeks => "week", .Months => "month", .Years => "year" }
-        text(mut v, "count", if count == 1 { "  $unit" } else { "  $count ${unit}s" }, 14.0, PLAIN, d.card.ink)
+        symbol(s, Symbol { key: "less", name: "minus", label: "More often", ink, quiet }, .Edit(.Plan(.Every(-1))), mut v)
+        symbol(s, Symbol { key: "more", name: "plus", label: "Less often", ink, quiet }, .Edit(.Plan(.Every(1))), mut v)
+        chill.look.text(mut v, "count", "  ${e.plan.stretch()}", 14.0, chill.look.PLAIN, d.card.ink)
     }
-    let .Some(remind) = e.remind else { return }
+    let .Some(remind) = e.plan.remind else { return }
     let .Some(known) = remind.repeat else { return }
     match known {
         .Weeks { on, .. } => v.row("on", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center, gap: 10.0 }) { mut v =>
@@ -217,7 +198,9 @@ priv fn repeat(s: State, d: Desk, e: Editor, mut v: ui.View<Msg>) {
         .Months { on, .. } => v.row("on", ui.Box { align: .Start }) { mut v =>
             v.row("which", ui.Box { w: .Fixed { pt: LABEL }, h: .Fixed { pt: 28.0 }, align: .Center }) { mut v => label(d, "On the", 0.0, mut v) }
             v.col("ways", ui.Box { w: .Hug }) { mut v =>
-                for way in [chill.MonthDay.Day(remind.due.day), nth(remind.due), .Last] { choice(s, d, way.wording(), way == on, .On(way), mut v) }
+                for way in [chill.MonthDay.Day(remind.due.day), chill.MonthDay.nth(remind.due), .Last] {
+                    choice(s, d, way.wording(), way == on, .On(way), mut v)
+                }
             }
         }
         .Days { .. } | .Years { .. } => {}
@@ -225,6 +208,7 @@ priv fn repeat(s: State, d: Desk, e: Editor, mut v: ui.View<Msg>) {
 }
 
 /// `gap` is how far on the next thing in the row begins, so that all of them start on one line.
-priv fn label(d: Desk, words: str, gap: f32, mut v: ui.View<Msg>) {
-    v.text_box("label", words, .Fixed { pt: LABEL - gap }, .Hug, v.style(ui.Style { font: font(14.0, PLAIN), color: .Some(d.card_quiet) }))
+priv fn label(d: chill.look.Desk, words: str, gap: f32, mut v: ui.View<Msg>) {
+    let style = v.style(ui.Style { font: chill.look.font(14.0, chill.look.PLAIN), color: .Some(d.card_quiet) })
+    v.text_box("label", words, .Fixed { pt: LABEL - gap }, .Hug, style)
 }

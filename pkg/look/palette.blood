@@ -1,11 +1,11 @@
 /// Colours and type by role. Views never name a colour themselves.
-namespace chill_desktop
+namespace chill.look
 
-/// The system's typeface, in the weights that are used. Registered when a window opens.
-pub const PLAIN: u8 = 16
-pub const MEDIUM: u8 = 17
-pub const STRONG: u8 = 18
-pub const BOLD: u8 = 19
+/// The system's typeface, in the weights that are used.
+pub const PLAIN: u8 = 0
+pub const MEDIUM: u8 = 1
+pub const STRONG: u8 = 2
+pub const BOLD: u8 = 3
 
 /// What a card is made of, and what is written on it.
 @derive(Copy, Eq)
@@ -37,7 +37,7 @@ pub fn Palette.due(p: Palette, back: u64) -> Paper { p.due[std.num.min(back, 5)]
 
 pub fn Palette.waits(p: Palette, back: u64) -> Paper { p.waits[std.num.min(back, 6)] }
 
-/// The quick window looks the same by day and by night: dark around, light where you write.
+/// Where you write looks the same by day and by night: dark around, and a light card.
 pub struct Desk {
     pub ground: ui.Color
     pub quiet: ui.Color
@@ -71,8 +71,8 @@ pub fn Desk.new() -> Desk {
     }
 }
 
-pub fn Palette.of(looks: chill.mac.Looks) -> Palette {
-    if looks.dark {
+pub fn Palette.of(dark: bool) -> Palette {
+    if dark {
         let (blue, grey) = (0xe2eefbu32, 0xf1f2f3u32)
         Palette {
             ground: rgb(0x101112)

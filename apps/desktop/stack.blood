@@ -17,94 +17,75 @@ const FRONT: f32 = 190.0
 priv struct Room { edge: f32, words: f32, wide: f32, high: f32 }
 
 /// How a card behind is drawn: what it says, and what pressing it does.
-priv struct Behind { key: str, words: str, when: str, late: bool, paper: Paper, back: u64 }
+priv struct Behind { key: str, words: str, when: str, late: bool, paper: chill.look.Paper, back: u64 }
 
 // Found by the path of its keys, so it has to follow the names below.
 pub fn behind_id() -> ui.Id { ui.key("root").child("stack").child("behind") }
 
-pub fn is_due(item: chill.Item, today: std.time.Date) -> bool { item.remind is .Some(remind) && remind.due <= today }
-
-/// Blue if it is due, by how many blue cards are in front of it. The others count on their own.
-priv fn papers(p: Palette, items: Vec<chill.Item>, today: std.time.Date) -> Vec<Paper> {
-    let blue: u64 = 0
-    let grey: u64 = 0
-    let all: Vec<Paper> = []
-    for i in 0..items.len() {
-        if is_due(items[i], today) {
-            if i > 0 { blue += 1 }
-            all.push(p.due(blue))
-        } else {
-            if i > 0 { grey += 1 }
-            all.push(p.waits(grey))
-        }
-    }
-    all
+priv fn paper(p: chill.look.Palette, item: chill.Item, depth: u64, today: std.time.Date) -> chill.look.Paper {
+    if item.is_now(today) { p.due(depth) } else { p.waits(depth) }
 }
 
 /// Everything in `room`, the front one at the bottom.
-priv fn stack(s: State, p: Palette, items: Vec<chill.Item>, room: Room, mut v: ui.View<Msg>) {
+priv fn stack(s: State, p: chill.look.Palette, items: Vec<chill.Item>, room: Room, mut v: ui.View<Msg>) {
     let today = s.today()
     let behind = items.len() - 1
     let fit = std.num.clamp(((room.high - FRONT) / BAND).floor().to_i64(), 1, MOST.to_i64()).to_u64()
     let is_cut = behind > fit && !s.is_spread
     // The last card stands for all that has no room.
     let shown = if is_cut { fit - 1 } else { behind }
-    let colors = papers(p, items, today)
+    let depths = chill.depths(items, today)
+    let colors = [paper(p, items[i], depths[i], today) for i in 0..items.len()]
     let rows = std.num.min(behind, fit).to_f32()
     v.stack("stack", ui.Box { h: .Fixed { pt: room.high } }) { mut v =>
         if behind > 0 {
             // It reaches below the front card, so that something is behind its round corners.
-            v.scroll("behind", ui.Box { h: .Fixed { pt: rows * BAND + UNDER }, pad: sides(0.0, 0.0, 0.0, UNDER) }) { mut v =>
+            v.scroll("behind", ui.Box { h: .Fixed { pt: rows * BAND + UNDER }, pad: chill.look.sides(0.0, 0.0, 0.0, UNDER) }) { mut v =>
                 if is_cut {
-                    let rest = items.slice(shown + 1, items.len())
-                    let notes = undated(rest)
-                    // A filter shows them all at once, if it is only them.
-                    let (words, msg) = if s.filter is .All && notes == rest.len() && notes == undated(items) {
-                        ("$notes any time", Msg.Show(.AnyTime))
-                    } else { ("${rest.len()} more", Msg.Spread) }
-                    behind_card(s, Behind { key: "rest", words, when: "", late: false, paper: colors[shown + 1], back: shown + 1 }, room, move msg, mut v)
+                    let (count, are_notes) = chill.hidden(items, shown)
+                    let (words, msg) = if s.filter is .All && are_notes { ("$count any time", Msg.Show(.AnyTime)) } else {
+                        ("$count more", Msg.Spread)
+                    }
+                    let card = Behind { key: "rest", words, when: "", late: false, paper: colors[shown + 1], back: shown + 1 }
+                    behind_card(s, card, room, move msg, mut v)
                 }
                 for j in 0..shown {
                     let i = shown - j
                     let item = items[i].clone()
-                    let when = short_when(item, today)
-                    let late = item.remind is .Some(remind) && remind.due < today
-                    let card = Behind { key: "item-${item.id}", words: first_line(item), when, late, paper: colors[i], back: i }
+                    let late = item.is_late(today)
+                    let (words, when) = (item.first_line(), item.short_when(today))
+                    let card = Behind { key: "item-${item.id}", words, when, late, paper: colors[i], back: i }
                     behind_card(s, card, room, .Raise(item.id), mut v)
                 }
             }
         }
-        v.col("place", ui.Box { pad: sides(0.0, rows * BAND, 0.0, 0.0) }) { mut v =>
+        v.col("place", ui.Box { pad: chill.look.sides(0.0, rows * BAND, 0.0, 0.0) }) { mut v =>
             front_card(s, items[0], colors[0], Room { high: room.high - rows * BAND, ..room }, .Main, mut v)
         }
     }
 }
 
-priv fn undated(items: Vec<chill.Item>) -> u64 {
-    let count: u64 = 0
-    for item in items { if item.remind is .None { count += 1 } }
-    count
-}
-
 priv fn behind_card(s: State, c: Behind, room: Room, move msg: Msg, mut v: ui.View<Msg>) {
     let inset = INSET[std.num.min(c.back, 6)]
     let wide = room.wide - 2.0 * inset
-    let box = ui.Box { style: v.style(ui.Style { animate: true }), h: .Fixed { pt: BAND }, align: .Center, gap: 6.0, pad: ui.Insets.xy(room.edge + room.words, 0.0) }
+    let box = ui.Box {
+        style: v.style(ui.Style { animate: true }), h: .Fixed { pt: BAND }, align: .Center, gap: 6.0, pad: ui.Insets.xy(room.edge + room.words, 0.0)
+    }
     v.row(c.key, box) { mut v =>
         v.on_click(move msg)
         v.describe(0, if c.when.is_empty() { c.words } else { "${c.words}, ${c.when}" })
         let id = v.scope_id()
         let fill = if v.is_hovered(id) { c.paper.fill.mix_srgb(c.paper.ink, 0.07) } else { c.paper.fill }
         let line = c.paper.fill.mix_srgb(c.paper.ink, 0.22)
-        paint(mut v, ui.Rect.new(room.edge + inset, 0.0, wide, BAND + UNDER), fill, ROUND, .Some(line))
+        chill.look.paint(mut v, ui.Rect.new(room.edge + inset, 0.0, wide, BAND + UNDER), fill, ROUND, .Some(line))
         if s.ring == id { ring_at(ui.Rect.new(room.edge + inset + 4.0, 4.0, wide - 8.0, BAND - 7.0), c.paper.ink, mut v) }
-        let face = if c.late { STRONG } else { PLAIN }
+        let face = if c.late { chill.look.STRONG } else { chill.look.PLAIN }
         // The gap in the row, on both sides of the space in the middle.
-        let taken = 13.0 + (if c.when.is_empty() { 0.0 } else { v.measure_text(c.when, font(14.0, face)) })
+        let taken = 13.0 + (if c.when.is_empty() { 0.0 } else { v.measure_text(c.when, chill.look.font(14.0, face)) })
         let left = room.wide - 2.0 * room.words - taken
-        text(mut v, "words", cut(mut v, c.words, 15.5, STRONG, left), 15.5, STRONG, c.paper.ink)
+        chill.look.text(mut v, "words", chill.look.cut(mut v, c.words, 15.5, chill.look.STRONG, left), 15.5, chill.look.STRONG, c.paper.ink)
         v.space()
-        if !c.when.is_empty() { text(mut v, "when", c.when, 14.0, face, c.paper.ink) }
+        if !c.when.is_empty() { chill.look.text(mut v, "when", c.when, 14.0, face, c.paper.ink) }
     }
 }
 
@@ -113,122 +94,50 @@ priv fn ring_at(at: ui.Rect, color: ui.Color, mut v: ui.View<Msg>) {
 }
 
 /// The large one. In the menu bar it is smaller, and only for looking and finishing.
-priv fn front_card(s: State, item: chill.Item, paper: Paper, room: Room, place: Place, mut v: ui.View<Msg>) {
+priv fn front_card(s: State, item: chill.Item, paper: chill.look.Paper, room: Room, place: Place, mut v: ui.View<Msg>) {
     let is_small = place is .Panel
     let (top, bottom): (f32, f32) = if is_small { (15.0, 8.0) } else { (20.0, 10.0) }
     let words_wide = room.wide - 2.0 * room.words
     let slides = v.style(ui.Style { animate: true })
-    let pad = sides(room.edge + room.words, top, room.edge + room.words, bottom)
+    let pad = chill.look.sides(room.edge + room.words, top, room.edge + room.words, bottom)
     v.col("front-${item.id}", ui.Box { style: slides, h: .Fixed { pt: room.high }, pad }) { mut v =>
-        paint(mut v, ui.Rect.new(room.edge, 0.0, room.wide, room.high), paper.fill, ROUND)
+        chill.look.paint(mut v, ui.Rect.new(room.edge, 0.0, room.wide, room.high), paper.fill, ROUND)
         let sizes: Vec<f32> = if is_small { [27.0, 23.0, 19.0] } else { [46.0, 40.0, 33.0, 25.0] }
-        let when = long_when(item, s.today())
+        let when = item.long_when(s.today())
         let free = room.high - top - bottom - 40.0 - (if when.is_empty() { 0.0 } else { 30.0 })
-        let (words, size) = fitted(mut v, item.text, sizes, words_wide, free)
+        let (words, size) = chill.look.fitted(mut v, item.text, sizes, words_wide, free)
         v.col("open", ui.Box {}) { mut v =>
             v.on_click(.Open(item.id))
             v.describe(0, "Change ${item.text}")
-            let lines = lines_of(mut v, words, font(size, BOLD), words_wide).len().to_f32()
-            ring(s, v.scope_id(), paper.ink, words_wide, lines * size * LEADING, 10.0, 5.0, mut v)
-            paragraph(mut v, "words", words, size, BOLD, paper.ink, .Left)
+            let lines = chill.look.lines_of(mut v, words, chill.look.font(size, chill.look.BOLD), words_wide).len().to_f32()
+            ring(s, v.scope_id(), paper.ink, words_wide, lines * size * chill.look.LEADING, 10.0, 5.0, mut v)
+            chill.look.paragraph(mut v, "words", words, size, chill.look.BOLD, paper.ink, .Left)
         }
         if !when.is_empty() {
-            v.row("when", ui.Box { pad: sides(0.0, if is_small { 2.0 } else { 5.0 }, 0.0, 0.0) }) { mut v =>
-                text(mut v, "words", when, if is_small { 14.0 } else { 17.0 }, MEDIUM, paper.ink)
+            v.row("when", ui.Box { pad: chill.look.sides(0.0, if is_small { 2.0 } else { 5.0 }, 0.0, 0.0) }) { mut v =>
+                chill.look.text(mut v, "words", when, if is_small { 14.0 } else { 17.0 }, chill.look.MEDIUM, paper.ink)
             }
         }
         v.space()
         v.row("deeds", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center }) { mut v =>
             deed(s, paper, "done", "Done", "Done: ${item.text}", .Finish(item.id), mut v)
             v.space()
-            if !is_small && can_wait(item, s.today()) {
+            if !is_small && item.can_wait(s.today()) {
                 deed(s, paper, "tomorrow", "Tomorrow", "Tomorrow: ${item.text}", .PutOff(item.id), mut v)
             }
         }
     }
 }
 
-/// Without a date there is nothing to put off, and what is for tomorrow is already.
-pub fn can_wait(item: chill.Item, today: std.time.Date) -> bool { item.remind is .Some(remind) && remind.due != std.time.add_days(today, 1) }
-
-priv fn deed(s: State, paper: Paper, key: str, words: str, said: str, move msg: Msg, mut v: ui.View<Msg>) {
-    let wide = v.measure_text(words, font(16.0, BOLD)) + 0.5
+priv fn deed(s: State, paper: chill.look.Paper, key: str, words: str, said: str, move msg: Msg, mut v: ui.View<Msg>) {
+    let wide = v.measure_text(words, chill.look.font(16.0, chill.look.BOLD)) + 0.5
     v.row(key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: 32.0 }, align: .Center }) { mut v =>
         v.on_click(move msg)
         v.describe(0, said)
         ring(s, v.scope_id(), paper.ink, wide, 32.0, 8.0, 5.0, mut v)
-        let style = ui.Style { font: font(16.0, BOLD), color: .Some(paper.ink), hover_opacity: .Some(0.7), inherit_hover: true }
+        let used = chill.look.font(16.0, chill.look.BOLD)
+        let style = ui.Style { font: used, color: .Some(paper.ink), hover_opacity: .Some(0.7), inherit_hover: true }
         v.text("words", words, v.style(style))
         v.decorative()
     }
-}
-
-/// The largest of `sizes` at which `words` look like a headline and fit into `high`. At the smallest, the end may be missing.
-priv fn fitted(mut v: ui.View<Msg>, words: str, sizes: Vec<f32>, wide: f32, high: f32) -> (str, f32) {
-    let last = sizes.len() - 1
-    for i in 0..last {
-        // The larger the type, the fewer lines it should have.
-        let most = std.num.min(i + 2, 4).to_f32()
-        let used = font(sizes[i], BOLD)
-        let lines = lines_of(mut v, words, used, wide)
-        let count = lines.len().to_f32()
-        // A word that is wider than the card would break in the middle.
-        let widest: f32 = 0.0
-        for line in lines { widest = std.num.max(widest, v.measure_text(line, used)) }
-        if count <= most && count * sizes[i] * LEADING <= high && widest <= wide { return (words.clone(), sizes[i]) }
-    }
-    let lines = lines_of(mut v, words, font(sizes[last], BOLD), wide)
-    let most = std.num.clamp((high / (sizes[last] * LEADING)).floor().to_i64(), 1, 6).to_u64()
-    if lines.len() <= most { return (words.clone(), sizes[last]) }
-    // The last line takes as much of the next one as it can, and says that there is more.
-    let end = cut(mut v, "${lines[most - 1]} ${lines[most]} …", sizes[last], BOLD, wide)
-    let kept = lines.slice(0, most - 1)
-    kept.push(end)
-    (std.text.join(kept, "\n"), sizes[last])
-}
-
-/// The height of a line for every point of its size.
-const LEADING: f32 = 1.2
-
-/// How the text breaks, until it is clear that it is too long. pkg/ui does it the same way, but doesn't say how many lines
-/// it needs.
-priv fn lines_of(mut v: ui.View<Msg>, words: str, used: ui.Font, wide: f32) -> Vec<str> {
-    let lines: Vec<str> = []
-    for part in words.lines() {
-        let line = ""
-        for word in std.text.split_whitespace(part) {
-            if lines.len() > 6 { return lines }
-            let longer = if line.is_empty() { word.clone() } else { "$line $word" }
-            if line.is_empty() || v.measure_text(longer, used) <= wide { line = longer } else {
-                lines.push(line)
-                line = word.clone()
-            }
-        }
-        lines.push(line)
-    }
-    lines
-}
-
-/// For a card behind: `Yesterday`, `14:30`, `Monday`, `1 Feb`. Blue says that it is due, so today needs only its time.
-priv fn short_when(item: chill.Item, today: std.time.Date) -> str {
-    let .Some(remind) = item.remind else { return "" }
-    if remind.due == today && remind.at is .Some(at) { return at.text() }
-    chill.sentence(chill.day_wording(remind.due, today))
-}
-
-/// For the front one: `Since yesterday`, `14:30`, `11 January, and every Monday`.
-priv fn long_when(item: chill.Item, today: std.time.Date) -> str {
-    let .Some(remind) = item.remind else { return "" }
-    let said = if remind.due < today {
-        "Since ${chill.day_wording(remind.due, today)}"
-    } else if remind.due == today {
-        if remind.at is .Some(at) { at.text() } else { "Today" }
-    } else {
-        let near = std.time.add_days(today, 1) == remind.due
-        let day = if near { "Tomorrow" } else { "${remind.due.day.to_u64()} ${std.time.month_long(remind.due.month)}" }
-        let year = if near || remind.due.year == today.year { "" } else { " ${remind.due.year}" }
-        let at = if remind.at is .Some(at) { " at ${at.text()}" } else { "" }
-        "$day$year$at"
-    }
-    if remind.repeat is .Some(repeat) { "$said, and ${repeat.wording()}" } else { said }
 }

@@ -1,87 +1,16 @@
 /// Asks the services on a thread of its own, so that a slow one never holds up a window.
 namespace chill_desktop
 
-/// What the windows want done.
-pub enum Ask {
-    /// Remind of what is due, and see whether something changed, here or in another program.
-    Look
-    Enter
-    Leave
-    Save { id: Option<u64>, draft: chill.Draft }
-    Act { id: u64, deed: chill.Deed }
-    RemindAt(chill.Minute)
-}
-
-/// Everything there is to show, as of `now`.
-pub struct News {
-    /// None before you came in, and then there are no items either.
-    pub user: Option<chill.User>
-    pub active: Vec<chill.Item>
-    pub archive: Vec<chill.Item>
-    pub settings: chill.Settings
-    pub now: chill.Moment
-}
-
-pub struct Answer {
-    /// Whether it was a `Save`, for which the quick window waits.
-    pub is_save: bool
-    /// Why it didn't work, or empty.
-    pub problem: str
-    /// None if nothing is new.
-    pub news: Option<News>
-}
-
-/// Tells one `Look` from the next.
-@derive(Eq)
-priv struct Seen { version: u64, user: Option<chill.User>, now: chill.Moment }
-
 /// Answers until there is nobody left to ask.
-priv fn work(asks: std.sync.Channel<Ask>, answers: std.sync.Channel<Answer>)
+priv fn work(asks: std.sync.Channel<chill.Ask>, answers: std.sync.Channel<chill.Answer>)
     needs { chill.Auth, chill.Items, chill.Notices, chill.mac.Mac, std.sys.Clock } {
-    let seen: Option<Seen> = .None
+    let seen: Option<chill.Seen> = .None
     loop {
         let ask = asks.recv() catch { std.sync.ChannelClosed { .. } => return }
-        let answer = Answer { is_save: ask is .Save { .. }, problem: "", news: .None }
-        try {
-            obey(ask)?
-            answer.news = look(mut seen)?
-        } catch { problem => answer.problem = problem.message() }
+        let answer = chill.answer(ask, mut seen)
         if ask is .Look && answer.news is .None && answer.problem.is_empty() { continue }
         // Can only fail once nobody listens any more.
         let _ = answers.try_send(move answer)
         chill.mac.Mac.wake()
     }
-}
-
-priv fn obey(ask: Ask) needs { chill.Auth, chill.Items, std.sys.Clock } fails { chill.Problem } {
-    match ask {
-        .Look => {}
-        .Enter => { let _ = chill.Auth.enter()? }
-        .Leave => chill.Auth.leave()?
-        .Save { id, draft } => {
-            let now = chill.now()?
-            let _ = if id is .Some(old) { chill.Items.act(old, .Change(draft.clone()), now)? } else { chill.Items.add(draft, now)? }
-        }
-        .Act { id, deed } => { let _ = chill.Items.act(id, deed, chill.now()?)? }
-        .RemindAt(minute) => chill.Items.save_settings(chill.Settings { remind_at: minute })?
-    }
-}
-
-/// Reminds you, and gives the news if there are any.
-priv fn look(mut seen: Option<Seen>) -> Option<News>
-    needs { chill.Auth, chill.Items, chill.Notices, std.sys.Clock }
-    fails { chill.Problem } {
-    let user = chill.Auth.user()?
-    let now = chill.now()?
-    if user is .None {
-        let is_new = !(seen is .Some(last) && last.user is .None)
-        seen = .Some(Seen { version: 0, user: .None, now })
-        chill.Notices.keep_only([])
-        return if is_new { .Some(News { user, active: [], archive: [], settings: chill.Settings {}, now }) } else { .None }
-    }
-    if seen == .Some(Seen { version: chill.Items.version()?, user: user.clone(), now }) { return .None }
-    chill.remind(now)?
-    let chill.Current { version, active, settings } = chill.Items.current()?
-    seen = .Some(Seen { version, user: user.clone(), now })
-    .Some(News { user, active, archive: chill.Items.archive()?, settings, now })
 }

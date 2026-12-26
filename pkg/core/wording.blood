@@ -9,6 +9,36 @@ pub fn Remind.wording(r: Remind, today: std.time.Date) -> str {
     said
 }
 
+/// For a card behind: `Yesterday`, `14:30`, `Monday`, `1 Feb`. Its colour says that it is due, so today needs only its time.
+pub fn Item.short_when(item: Item, today: std.time.Date) -> str {
+    let .Some(remind) = item.remind else { return "" }
+    if remind.due == today && remind.at is .Some(at) { return at.text() }
+    sentence(day_wording(remind.due, today))
+}
+
+/// For the front card: `Since yesterday`, `14:30`, `11 January, and every Monday`.
+pub fn Item.long_when(item: Item, today: std.time.Date) -> str {
+    let .Some(remind) = item.remind else { return "" }
+    let said = if remind.due < today {
+        "Since ${day_wording(remind.due, today)}"
+    } else if remind.due == today {
+        if remind.at is .Some(at) { at.text() } else { "Today" }
+    } else {
+        let near = std.time.add_days(today, 1) == remind.due
+        let day = if near { "Tomorrow" } else { "${remind.due.day.to_u64()} ${std.time.month_long(remind.due.month)}" }
+        let year = if near || remind.due.year == today.year { "" } else { " ${remind.due.year}" }
+        let at = if remind.at is .Some(at) { " at ${at.text()}" } else { "" }
+        "$day$year$at"
+    }
+    if remind.repeat is .Some(repeat) { "$said, and ${repeat.wording()}" } else { said }
+}
+
+/// Several lines are too much for one.
+pub fn Item.first_line(item: Item) -> str {
+    let lines = item.text.lines()
+    if lines.len() > 1 { "${lines[0]} …" } else { item.text.clone() }
+}
+
 /// What will happen if this is saved now, as one sentence: `Every Monday at 9:00 from 11 Jan, then daily until done`.
 pub fn Remind.promise(r: Remind, now: Moment, settings: Settings) -> str {
     let at = r.time(settings)
@@ -36,6 +66,11 @@ pub fn day_wording(day: std.time.Date, today: std.time.Date) -> str {
     if away == 1 { return "tomorrow" }
     if away > 1 && away < 7 { return std.time.weekday_long(std.time.weekday(day)) }
     date_wording(day, today)
+}
+
+/// `Mon 11 Jan`, for a button.
+pub fn button_wording(day: std.time.Date) -> str {
+    "${std.time.weekday_short(std.time.weekday(day))} ${day.day.to_u64()} ${std.time.month_short(day.month)}"
 }
 
 /// `5 Jan`, with the year if it is another one.
