@@ -8,11 +8,18 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icon"
 swift tools/icon.swift "$icon"
 iconutil --convert icns "$icon" --output "$app/Contents/Resources/chill.icns"
 blood build chill_desktop.main -o "$app/Contents/MacOS/chill-desktop" >&2
-blood build chill_cli.main -o "$app/Contents/MacOS/chill" >&2
-cp apps/desktop/assets/Info.plist "$app/Contents/"
 # The same as in mise-tasks/apk.
+version=0.2.$(git rev-list --count HEAD)
+# Blood can't be given a value for a build, so this one is made from a copy that has the number in it.
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp -R workspace.blood package.lock apps pkg tests "$copy"
+sed -i '' "s/chill development/chill $version/" "$copy/apps/cli/args.blood"
+(cd "$copy" && blood build chill_cli.main -o "$app/Contents/MacOS/chill" >&2)
+[ "$("$app/Contents/MacOS/chill" --version)" = "chill $version" ]
+cp apps/desktop/assets/Info.plist "$app/Contents/"
 for key in CFBundleShortVersionString CFBundleVersion; do
-  plutil -replace "$key" -string "0.2.$(git rev-list --count HEAD)" "$app/Contents/Info.plist"
+  plutil -replace "$key" -string "$version" "$app/Contents/Info.plist"
 done
 plutil -lint -s "$app/Contents/Info.plist"
 # After the last file is in.

@@ -2,7 +2,8 @@ namespace chill_cli
 
 /// Things you don't want to forget, and when to remind you of them
 @derive(cli.Command)
-@cli.Command(name: "chill", version: "chill 0.1.0")
+// mise-tasks/app puts the number in.
+@cli.Command(name: "chill", version: "chill development")
 pub enum Command {
     @cli.Command(help: "Start using chill on this Mac, without an account")
     Login { @cli.Command(help: "Print JSON") json: bool }
