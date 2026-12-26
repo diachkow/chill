@@ -44,7 +44,7 @@ priv fn keys(s: State, mut v: ui.View<Msg>) {
     let .Some(front) = s.front() else { return }
     v.key(.Space, ui.Mods {}, .Finish(front.id))
     v.key(.Enter, ui.Mods {}, .Open(front.id))
-    if front.can_wait(s.today()) { v.key(.Left, ui.Mods {}, .PutOff(front.id)) }
+    if chill.delay(s.stack(), s.today()) is .Some(delay) { v.key(.Left, ui.Mods {}, .PutOff(front.id, delay)) }
 }
 
 priv fn bar(s: State, p: chill.look.Palette, mut v: ui.View<Msg>) {

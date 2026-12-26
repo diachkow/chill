@@ -1,4 +1,4 @@
-/// Throwing the front card away: to the right it is done, to the left it waits until tomorrow. Its buttons throw it too.
+/// Throwing the front card away: to the right it is done, to the left it is put off. Its buttons throw it too.
 /// What the finger does arrives here, and `main.blood` moves the card.
 namespace chill_android
 
@@ -42,7 +42,7 @@ pub fn State.can_swipe(s: State) -> bool { s.page is .Stack && !s.is_writing && 
 pub fn State.touch(mut s: State, x: f32, t_ns: u64) {
     let items = s.stack()
     if items.is_empty() { return }
-    s.swipe = .Some(Swipe { id: items[0].id, stage: .Touched, can_wait: items[0].can_wait(s.today()), finger: x, seen: t_ns })
+    s.swipe = .Some(Swipe { id: items[0].id, stage: .Touched, can_wait: chill.delay(items, s.today()) is .Some(_), finger: x, seen: t_ns })
 }
 
 /// The finger moves sideways. `now` is where the card is, for the first time.
@@ -76,7 +76,7 @@ pub fn Swipe.release(mut w: Swipe, wide: f32, t_ns: u64) {
 /// Where the card is drawn. To a side it can't go to, it gives way only a little.
 pub fn Swipe.shown(w: Swipe) -> f32 { if w.pull < 0.0 && !w.can_wait { w.pull * 0.15 } else { w.pull } }
 
-/// How much the pull means one side, from -1 for tomorrow to 1 for done. From there on, letting go counts.
+/// How much the pull means one side, from -1 for putting it off to 1 for done. From there on, letting go counts.
 pub fn Swipe.meaning(w: Swipe, wide: f32) -> f32 {
     if w.pull < 0.0 && !w.can_wait { 0.0 } else { std.num.clamp(w.pull * 3.0 / wide, -1.0, 1.0) }
 }
@@ -115,5 +115,10 @@ pub fn Swipe.back(id: u64, from: Side, wide: f32) -> Swipe {
     Swipe { id, stage: .Returning { is_new: true }, pull: far, can_wait: true }
 }
 
-/// What has become of a card that left.
-pub fn Side.deed(to: Side) -> chill.Deed { match to { .Left => .PutOff, .Right => .Finish } }
+/// What has become of the front card once it left. None if it can't go there.
+pub fn State.deed(s: State, to: Side) -> Option<chill.Deed> {
+    match to {
+        .Right => .Some(.Finish)
+        .Left => if chill.delay(s.stack(), s.today()) is .Some(delay) { .Some(delay.deed()) } else { .None }
+    }
+}

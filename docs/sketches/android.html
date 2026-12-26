@@ -162,7 +162,7 @@ const stack = (st, live, most = 6) => {
   const cut = !st.all && rest.length > most, left = cut ? rest.slice(most - 1) : [], see = cut ? rest.slice(0, most - 1) : rest;
   const c = colours([first, ...see, ...left.slice(0, 1)]), notes = left.length && left.every(x => x.g === "any") && left.length === l.filter(x => x.g === "any").length;
   const files = see.map((x, j) => `<button class="file" data-k="${x.k}" style="${name(x, live && !st.all)}${c[j + 1]}${far(j + 1)}z-index:${(st.all ? 999 : 20) - j}"><span>${esc(x.t)}</span><span class="${x.w === "Yesterday" ? "late" : ""}">${x.w}</span></button>`).join("") + (cut ? `<button class="file" ${notes ? `data-g="any"` : "data-all"} style="${c.at(-1)}${far(see.length + 1)}z-index:1"><span>${left.length} ${notes ? "any time" : "more"}</span></button>` : "");
-  return `<div class="stack"><div class="cover" style="${name(first, live)}${c[0]}--l:${fit(first.t)}"><button class="big" data-edit="${first.k}">${esc(first.t)}</button>${first.s ? `<small>${first.s}</small>` : ""}<div class="acts">${first.g === "any" ? "" : `<button data-off>Tomorrow</button>`}<button data-done>Done</button></div></div>${files ? `<div class="files ${st.all ? "all" : ""}">${files}</div>` : ""}</div>`;
+  return `<div class="stack"><div class="cover" style="${name(first, live)}${c[0]}--l:${fit(first.t)}"><button class="big" data-edit="${first.k}">${esc(first.t)}</button>${first.s ? `<small>${first.s}</small>` : ""}<div class="acts">${first.g === "any" && !rest.length ? "" : `<button data-off>${first.g === "any" ? "Later" : "Tomorrow"}</button>`}<button data-done>Done</button></div></div>${files ? `<div class="files ${st.all ? "all" : ""}">${files}</div>` : ""}</div>`;
 };
 const archive = st => sheetOf(st.old.length ? `<div class="scroll">${st.old.map(x => `<div class="row"><span>${esc(x.t)}</span>${st.asks === x.k ? `<button class="word" data-keep>Keep</button><button class="word danger" data-gone="${x.k}">Delete</button>` : `<button data-back="${x.k}" aria-label="Restore">${BACK}</button><button data-ask="${x.k}" aria-label="Delete">${BIN}</button>`}</div>`).join("")}</div>` : `What you finish ends up here`);
 const settings = st => `<div class="page"><h3>Settings</h3>
@@ -239,7 +239,7 @@ $("live").addEventListener("click", e => {
   if (d.edit) { const x = st.list.find(x => x.k === d.edit); Object.assign(q, { text: x.t, when: whenOf(x), edit: x.k }); writing = true; return draw(); }
   if (d.g) return go(d.g);
   if ("done" in d) { take(first); st.old.unshift(first); }
-  else if ("off" in d) { take(first); put({ ...first, ...DATES.tom }); }
+  else if ("off" in d) { take(first); if (first.g === "any") st.list.push(first); else put({ ...first, ...DATES.tom }); }
   else if (d.k) { st.top = d.k; st.all = false; }
   else if ("all" in d) st.all = true;
   else if (d.ask) st.asks = d.ask;

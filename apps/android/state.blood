@@ -218,7 +218,7 @@ priv fn remember(mut s: State, id: u64, deed: chill.Deed, mut cmds: ui.Cmds<Msg>
     s.undo = .None
     let went: Side = match deed {
         .Finish => .Right
-        .PutOff => .Left
+        .PutOff | .PutLast => .Left
         .Change(_) | .PutAway | .Restore | .Delete | .Undo(_) => return
     }
     let .Some(news) = s.news else { return }

@@ -1,6 +1,6 @@
 namespace chill.sqlite
 
-const COLUMNS: str = "id, text, due, at, repeat, reminded, archived, revision, planned"
+const COLUMNS: str = "id, text, due, at, repeat, reminded, archived, revision, planned, turn"
 
 /// Call it in a transaction, before the change that it counts.
 priv fn count_change(db: Db) needs { Sqlite3 } fails { chill.Problem } { run(db, "UPDATE state SET version = version + 1")? }
@@ -29,6 +29,7 @@ priv fn read(s: Stmt) -> chill.Item needs { Sqlite3 } fails { chill.Problem } {
         reminded: day(s, 5)?
         archived: int(s, 6) != 0
         revision: int(s, 7).to_u64()
+        turn: int(s, 9).to_u64()
     }
 }
 
@@ -56,7 +57,7 @@ priv fn minute(s: Stmt, at: i32) -> chill.Minute needs { Sqlite3 } fails { chill
     found
 }
 
-/// Binds everything but the id and the revision, from `?1` to `?7`. What isn't bound is NULL.
+/// Binds everything but the id and the revision, from `?1` to `?8`. What isn't bound is NULL.
 priv fn bind(s: Stmt, item: chill.Item) needs { Sqlite3 } fails { chill.Problem } {
     bind_text(s, 1, item.text)?
     if item.remind is .Some(remind) {
@@ -67,6 +68,7 @@ priv fn bind(s: Stmt, item: chill.Item) needs { Sqlite3 } fails { chill.Problem 
     }
     if item.reminded is .Some(day) { bind_int(s, 5, std.time.days_from_civil(day))? }
     bind_int(s, 6, if item.archived { 1 } else { 0 })?
+    bind_int(s, 8, item.turn.to_i64())?
 }
 
 priv fn insert(db: Db, item: chill.Item) -> u64 needs { Sqlite3 } fails { chill.Problem } {
@@ -74,8 +76,8 @@ priv fn insert(db: Db, item: chill.Item) -> u64 needs { Sqlite3 } fails { chill.
     errdefer rollback(db)
     count_change(db)?
     write(db, """
-        INSERT INTO items (text, due, at, repeat, reminded, archived, planned, revision)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, (SELECT version FROM state))
+        INSERT INTO items (text, due, at, repeat, reminded, archived, planned, turn, revision)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, (SELECT version FROM state))
         """, item)?
     let id = Sqlite3.last_insert_rowid(db.raw)
     commit(db)?
@@ -87,7 +89,7 @@ priv fn save(db: Db, item: chill.Item) -> bool needs { Sqlite3 } fails { chill.P
     errdefer rollback(db)
     count_change(db)?
     write(db, """
-        UPDATE items SET text = ?1, due = ?2, at = ?3, repeat = ?4, reminded = ?5, archived = ?6, planned = ?7,
+        UPDATE items SET text = ?1, due = ?2, at = ?3, repeat = ?4, reminded = ?5, archived = ?6, planned = ?7, turn = ?8,
           revision = (SELECT version FROM state)
         WHERE id = ${item.id} AND revision = ${item.revision}
         """, item)?

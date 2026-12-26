@@ -35,12 +35,14 @@ pub enum Deed {
     Finish
     /// To tomorrow, whatever its date is.
     PutOff
+    /// Behind all others without a date. Only for one without a date itself: any other stays as it is.
+    PutLast
     /// Archives it, even if it repeats.
     PutAway
     Restore
     /// For good.
     Delete
-    /// Takes back `Finish` or `PutOff`, with the item as it was before. Its text stays as it is now.
+    /// Takes back `Finish`, `PutOff` or `PutLast`, with the item as it was before. Its text stays as it is now.
     Undo(Item)
 }
 
@@ -68,6 +70,11 @@ priv fn act(id: u64, deed: Deed, now: Moment) -> Item needs { Storage } fails { 
         }
         .Finish => edit(id) { mut item => finish(mut item, now.day) }?
         .PutOff => edit(id) { mut item => put_off(mut item, now.day) }?
+        .PutLast => {
+            let last: u64 = 0
+            for other in Storage.items(false)? { if other.id != id { last = std.num.max(last, other.turn) } }
+            edit(id) { mut item => if item.remind is .None && item.turn <= last { item.turn = last + 1 } }?
+        }
         .PutAway => edit(id) { mut item => item.archived = true }?
         .Restore => {
             check_room()?
@@ -79,6 +86,7 @@ priv fn act(id: u64, deed: Deed, now: Moment) -> Item needs { Storage } fails { 
                 item.remind = was.remind.clone()
                 item.reminded = was.reminded
                 item.archived = was.archived
+                item.turn = was.turn
             }?
         }
         .Delete => {

@@ -13,6 +13,8 @@ pub struct Item {
     pub archived: bool = false
     /// The last day it reminded you.
     pub reminded: Option<std.time.Date> = .None
+    /// Its place among those without a date, if you put it off there: the larger, the later. 0 if you never did.
+    pub turn: u64 = 0
     /// Grows with every change to any item, so the largest is the one that changed last.
     pub revision: u64 = 0
 }
@@ -45,7 +47,7 @@ pub struct Groups {
     pub now: Vec<Item>
     /// The nearest first.
     pub later: Vec<Item>
-    /// Without a date, the newest first.
+    /// Without a date, the newest first, and then those you put off, the last one at the end.
     pub undated: Vec<Item>
 }
 
@@ -62,7 +64,7 @@ pub fn Groups.of(items: Vec<Item>, today: std.time.Date, settings: Settings) -> 
     }
     now.sort_by { (a: Item, b: Item) -> Ordering => compare(a, b, settings) }
     later.sort_by { (a: Item, b: Item) -> Ordering => compare(a, b, settings) }
-    undated.sort_by { (a: Item, b: Item) -> Ordering => b.id.cmp(a.id) }
+    undated.sort_by { (a: Item, b: Item) -> Ordering => if a.turn != b.turn { a.turn.cmp(b.turn) } else { b.id.cmp(a.id) } }
     Groups { now, later, undated }
 }
 
@@ -106,6 +108,7 @@ priv fn take(mut item: Item, draft: Draft, now: Moment, settings: Settings) {
     if item.remind == draft.remind { return }
     item.remind = draft.remind.clone()
     item.reminded = .None
+    item.turn = 0
     if item.is_due(now, settings) { item.reminded = .Some(now.day) }
 }
 
@@ -132,6 +135,7 @@ priv fn put_off(mut item: Item, today: std.time.Date) {
     }
     item.remind = .Some(put)
     item.reminded = .None
+    item.turn = 0
 }
 
 /// The draft as it can be saved: trimmed, and with a date that is on its own schedule, unless it was put off.

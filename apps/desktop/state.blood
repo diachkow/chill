@@ -89,7 +89,8 @@ pub enum Msg {
     Save
     PutAway
     Finish(u64)
-    PutOff(u64)
+    /// As its button says.
+    PutOff(u64, chill.Delay)
     Act { id: u64, deed: chill.Deed }
     Undo
     /// The moment to undo it is over.
@@ -200,7 +201,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
             close(mut s, .Quick)
         }
         .Finish(id) => act(mut s, id, .Finish, mut cmds)
-        .PutOff(id) => act(mut s, id, .PutOff, mut cmds)
+        .PutOff(id, delay) => act(mut s, id, delay.deed(), mut cmds)
         .Act { id, deed } => act(mut s, id, move deed, mut cmds)
         .Undo => if s.undo is .Some(was) {
             s.asks.push(.Act { id: was.id, deed: .Undo(was.clone()) })
@@ -231,7 +232,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
 /// The front goes back to what matters most.
 priv fn act(mut s: State, id: u64, move deed: chill.Deed, mut cmds: ui.Cmds<Msg>) {
     s.undo = .None
-    if deed is .Finish | .PutOff && s.news is .Some(news) {
+    if deed is .Finish | .PutOff | .PutLast && s.news is .Some(news) {
         s.undo = news.active_item(id)
         s.undos += 1
         cmds.after(std.time.seconds(chill.UNDO_SECONDS), .Forget(s.undos))

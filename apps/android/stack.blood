@@ -122,12 +122,13 @@ priv fn front_card(s: State, item: chill.Item, front: chill.look.Paper, sheet: c
     }
 }
 
-/// Tomorrow on the left and Done on the right, as you swipe. While you pull the card, the word for that side stays where it is on
+/// Tomorrow or Later on the left and Done on the right, as you swipe. While you pull the card, the word for that side stays where it is on
 /// the screen, or it would leave with the edge of the card, and the other one fades.
 priv fn deeds_of(s: State, item: chill.Item, paper: chill.look.Paper, wide: f32, high: f32, mut v: ui.View<Msg>) {
     let screen = v.vp().w
     let (pull, meaning): (f32, f32) = if s.swipe is .Some(w) && w.id == item.id { (w.shown(), w.meaning(screen)) } else { (0.0, 0.0) }
-    let can_wait = item.can_wait(s.today())
+    let delay = chill.delay(s.stack(), s.today())
+    let name = if delay is .Some(known) { known.name() } else { "" }
     let is_still = pull == 0.0
     let size = s.sp(18.0)
     // Larger from the point on where letting go counts.
@@ -135,24 +136,24 @@ priv fn deeds_of(s: State, item: chill.Item, paper: chill.look.Paper, wide: f32,
     let later_size = size * (1.0 + 0.25 * v.spring("later", if meaning <= -1.0 { 1.0 } else { 0.0 }, ui.motion.SNAP))
     let min = if is_still { wide * 0.45 } else { 0.0 }
     let done_wide = v.measure_text("Done", chill.look.font(done_size, chill.look.BOLD)) + 1.0
-    let later_wide = v.measure_text("Tomorrow", chill.look.font(later_size, chill.look.BOLD)) + 1.0
-    let left = if can_wait { std.num.clamp(-pull, 0.0, wide - later_wide) } else { 0.0 }
+    let later_wide = v.measure_text(name, chill.look.font(later_size, chill.look.BOLD)) + 1.0
+    let left = if delay is .Some(_) { std.num.clamp(-pull, 0.0, wide - later_wide) } else { 0.0 }
     let right = std.num.clamp(pull, 0.0, wide - done_wide)
     v.row("deeds", ui.Box { h: .Fixed { pt: high }, pad: chill.look.sides(left, 0.0, right, 0.0) }) { mut v =>
         // Gone before the words could meet.
         let later_ink = paper.ink.mix_srgb(paper.fill, std.num.clamp(meaning * 2.0, 0.0, 1.0))
         let done_ink = paper.ink.mix_srgb(paper.fill, std.num.clamp(-meaning * 2.0, 0.0, 1.0))
-        if can_wait && meaning < 0.5 {
-            let said = "Tomorrow: ${item.text}"
+        if delay is .Some(_) && meaning < 0.5 {
+            let said = "$name: ${item.text}"
             let (ink, quiet, size) = (later_ink, later_ink, later_size)
-            let later = Word { key: "later", label: "Tomorrow", said, is_choice: false, ink, quiet, size, high, min }
+            let later = Word { key: "later", label: name, said, is_choice: false, pales: false, ink, quiet, size, high, min }
             word(later, .Throw(.Left), mut v)
         }
         v.space()
         if meaning > -0.5 {
             let said = "Done: ${item.text}"
             let (ink, quiet, size) = (done_ink, done_ink, done_size)
-            let done = Word { key: "done", label: "Done", said, is_choice: false, ink, quiet, size, high, min, align: .End }
+            let done = Word { key: "done", label: "Done", said, is_choice: false, pales: false, ink, quiet, size, high, min, align: .End }
             word(done, .Throw(.Right), mut v)
         }
     }

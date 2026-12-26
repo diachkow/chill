@@ -33,7 +33,8 @@ An item is either **active** or in the **archive**.
 | **Tomorrow** | Its date becomes tomorrow, and its time stays. If it repeats, only this once: the schedule goes on as planned |
 | **Archive** | It moves to the archive, even if it repeats. This is how you stop a repeating item |
 | **Restore** | It comes back from the archive as it was, with its reminder |
-| **Undo** | For 5 seconds, the apps can take back Done and Tomorrow. The item is as it was before, and a repeating one is on its old date again |
+| **Later** | Only for an item without a date, and only in the apps: it goes behind all others without one |
+| **Undo** | For 5 seconds, the apps can take back Done, Tomorrow and Later. The item is as it was before, and a repeating one is on its old date again |
 | **Delete** | It is gone for good. The apps offer it only in the archive, the CLI for any item |
 
 If two devices change the same item, the later change wins.
@@ -42,7 +43,7 @@ If two devices change the same item, the later change wins.
 
 1. **Now:** overdue and due today, the oldest date first
 2. **Later:** with a date after today, the nearest first
-3. **Any time:** without a date, the newest first
+3. **Any time:** without a date, the newest first. Then those you put off with Later, the last one at the end
 
 The menu bar shows only the first item of this order.
 
@@ -173,7 +174,7 @@ pub shareable service Items {
     fn current() -> Current;                   // that version, the active items and the settings
     fn archive() -> Vec<Item>;
     fn add(draft: Draft, now: Moment) -> Item;
-    fn act(id: u64, deed: Deed, now: Moment) -> Item;    // change, finish, put off, put away, restore, delete, undo
+    fn act(id: u64, deed: Deed, now: Moment) -> Item;    // change, finish, put off, put last, put away, restore, delete, undo
     fn claim(id: u64, now: Moment) -> Option<Item>;      // "may I remind?"
     fn save_settings(settings: Settings);
 }
@@ -198,7 +199,7 @@ All but `Notices` can fail with `Problem`. These are the places where an impleme
 | `GET /v1/version` | a number that grows with every change. What the open phone app asks for |
 | `GET /v1/items` | that version, all active items and the settings |
 | `POST /v1/items`, `PUT /v1/items/{id}` | add, change |
-| `POST /v1/items/{id}/done`, `/tomorrow`, `/archive`, `/restore`, `/undo` | the first two send the device's date, since the server doesn't know where you are |
+| `POST /v1/items/{id}/done`, `/tomorrow`, `/later`, `/archive`, `/restore`, `/undo` | the first two send the device's date, since the server doesn't know where you are |
 | `POST /v1/items/{id}/claim` | "may I remind?", with the device's date and time. Yes, once per item and day |
 | `GET /v1/archive` | the archive |
 | `DELETE /v1/items/{id}` | delete for good, archived or not |

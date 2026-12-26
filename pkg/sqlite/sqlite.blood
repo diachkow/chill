@@ -1,7 +1,7 @@
 namespace chill.sqlite
 
 /// Each one takes a file from the version of its position to the next. Never edit one that was released, only add.
-const UPGRADES: [str; 2] = [
+const UPGRADES: [str; 3] = [
     """
     CREATE TABLE items (
       id        INTEGER PRIMARY KEY AUTOINCREMENT,  -- never used twice, so an old id can't hit a new item
@@ -23,6 +23,9 @@ const UPGRADES: [str; 2] = [
     """
     """
     ALTER TABLE items ADD COLUMN planned INTEGER;  -- the scheduled day it was put off from, like `due`
+    """
+    """
+    ALTER TABLE items ADD COLUMN turn INTEGER NOT NULL DEFAULT 0;  -- the place among those without a date, 0 if never put off
     """
 ]
 

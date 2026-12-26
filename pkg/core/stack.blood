@@ -65,7 +65,22 @@ pub fn Item.is_now(item: Item, today: std.time.Date) -> bool { item.remind is .S
 
 pub fn Item.is_late(item: Item, today: std.time.Date) -> bool { item.remind is .Some(remind) && remind.due < today }
 
-/// Without a date there is nothing to put off, and what is for tomorrow is already.
-pub fn Item.can_wait(item: Item, today: std.time.Date) -> bool {
-    item.remind is .Some(remind) && remind.due != std.time.add_days(today, 1)
+/// How the front card can be put off.
+@derive(Copy, Eq)
+pub enum Delay {
+    Tomorrow
+    /// Behind the others, since it has no date to move.
+    Later
 }
+
+/// How the first of these can be put off. Not at all if it is for tomorrow already, or has no date and nothing is behind it.
+pub fn delay(items: Vec<Item>, today: std.time.Date) -> Option<Delay> {
+    if items.is_empty() { return .None }
+    let .Some(remind) = items[0].remind else { return if items.len() > 1 { .Some(.Later) } else { .None } }
+    if remind.due == std.time.add_days(today, 1) { .None } else { .Some(.Tomorrow) }
+}
+
+/// The word on the button.
+pub fn Delay.name(d: Delay) -> str { match d { .Tomorrow => "Tomorrow", .Later => "Later" } }
+
+pub fn Delay.deed(d: Delay) -> Deed { match d { .Tomorrow => .PutOff, .Later => .PutLast } }

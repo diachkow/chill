@@ -194,6 +194,7 @@ priv fn swipe(mut s: Screen, ev: ui.engine.HostEvent) -> bool
 
 /// The card is out of sight.
 priv fn land(mut s: Screen, id: u64, to: Side) {
+    let deed = s.state.deed(to)
     s.state.swipe = .None
     s.surface.inner.window.motion.drop(front_id(id), .X)
     if !s.state.phone.less_motion {
@@ -201,7 +202,7 @@ priv fn land(mut s: Screen, id: u64, to: Side) {
         let edge: f32 = if s.surface.inner.window.rect_of(front_id(id)) is .Some(card) { card.y - s.state.band() } else { 0.0 }
         s.state.change = .Some(Change { is_rising: true, lift: edge })
     }
-    send(mut s, .Act { id, deed: to.deed() })
+    if deed is .Some(done) { send(mut s, .Act { id, deed: done.clone() }) }
 }
 
 /// Moves the front card to where it should be in this frame.
@@ -243,6 +244,10 @@ priv fn move_card(mut s: Screen, now_ns: u64) needs { chill.phone.Phone, chill.s
                 let goal = match to { .Left => -1.4 * wide, .Right => 1.4 * wide }
                 s.surface.inner.window.motion.animate(id, .X, from, goal, now_ns, .Curve(AWAY))
                 w.stage = .Leaving { to, is_new: false }
+                s.state.swipe = .Some(w)
+            } else {
+                // So that its word stays in view, also when a button sent it off.
+                w.pull = at
                 s.state.swipe = .Some(w)
             }
         }
