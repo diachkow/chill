@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Build the Android app into build/android/chill.apk (--release for an optimised one)"
-# No Gradle: Google's own tools do each step. Everything is signed with the debug key in .android.
+# No Gradle: Google's own tools do each step.
 set -euo pipefail
 app=apps/android
 out=build/android
@@ -49,8 +49,11 @@ d8 "${mode/--dev/--debug}" --min-api 28 --lib "$jar" --output "$out/dex" @"$out/
 (cd "$out" && zip -q -0 unsigned.apk lib/arm64-v8a/libchill.so && cd dex && zip -q ../unsigned.apk classes*.dex)
 zipalign -f -P 16 4 "$out/unsigned.apk" "$out/chill.apk"
 
-key=$ANDROID_USER_HOME/debug.keystore
-[ -f "$key" ] || keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey \
-  -keyalg RSA -validity 10000 -dname "CN=Android Debug" 2>/dev/null
-apksigner -J-enable-native-access=ALL-UNNAMED sign --ks "$key" --ks-pass pass:android "$out/chill.apk"
+# `mise run release` gives its own key.
+if [ -z "${KEYSTORE:-}" ]; then
+  export KEYSTORE=$ANDROID_USER_HOME/debug.keystore KEYSTORE_PASSWORD=android
+  [ -f "$KEYSTORE" ] || keytool -genkeypair -keystore "$KEYSTORE" -storepass:env KEYSTORE_PASSWORD -alias androiddebugkey \
+    -keyalg RSA -validity 10000 -dname "CN=Android Debug" 2>/dev/null
+fi
+apksigner -J-enable-native-access=ALL-UNNAMED sign --ks "$KEYSTORE" --ks-pass env:KEYSTORE_PASSWORD "$out/chill.apk"
 echo "$PWD/$out/chill.apk"

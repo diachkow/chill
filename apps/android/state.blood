@@ -180,8 +180,7 @@ pub fn on(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .Throw(to) => throw(mut s, to)
         .Undo => undo(mut s)
-        // Whoever has it read out needs longer.
-        .Forget(which) => if s.undos == which && !s.phone.is_read { s.undo = .None }
+        .Forget(which) => if s.undos == which { s.undo = .None }
         .Delete(id) => s.deleting = if s.deleting == .Some(id) { .None } else { .Some(id) }
         .New => {
             s.old = .None
@@ -225,7 +224,8 @@ priv fn remember(mut s: State, id: u64, deed: chill.Deed, mut cmds: ui.Cmds<Msg>
     let .Some(was) = news.active_item(id) else { return }
     s.undo = .Some(Undo { was, went })
     s.undos += 1
-    cmds.after(std.time.seconds(chill.UNDO_SECONDS), .Forget(s.undos))
+    // Whoever has it read out needs longer.
+    cmds.after(std.time.seconds(if s.phone.is_read { 30 } else { chill.UNDO_SECONDS }), .Forget(s.undos))
 }
 
 /// The card comes back from where it went.

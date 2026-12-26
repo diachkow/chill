@@ -71,9 +71,9 @@ priv fn act(id: u64, deed: Deed, now: Moment) -> Item needs { Storage } fails { 
         .Finish => edit(id) { mut item => finish(mut item, now.day) }?
         .PutOff => edit(id) { mut item => put_off(mut item, now.day) }?
         .PutLast => {
-            let last: u64 = 0
-            for other in Storage.items(false)? { if other.id != id { last = std.num.max(last, other.turn) } }
-            edit(id) { mut item => if item.remind is .None && item.turn <= last { item.turn = last + 1 } }?
+            // Every change makes the version larger, so this is after all others.
+            let turn = Storage.version()? + 1
+            edit(id) { mut item => if item.remind is .None { item.turn = turn } }?
         }
         .PutAway => edit(id) { mut item => item.archived = true }?
         .Restore => {

@@ -60,7 +60,7 @@ The colours are in `pkg/look/palette.blood`, by role. Light and dark follow the 
 - **Order:** by time, the front card first. Pressing a card brings it to the front, without changing the order. It goes back when you finish it, put it off, or filter.
 - **Done** finishes the front card, **Tomorrow** puts it off. Done is always on the right, and Tomorrow on the left. One that is for tomorrow already has only Done.
 - **An item without a date has Later instead of Tomorrow.** It goes to the very end of the stack and stays there, so you can leaf through your notes. New ones still come first. Alone in the stack, it has only Done.
-- **Undo** is there for 5 seconds after either of them, between the two ends of New, so that nothing moves. It puts the item back exactly as it was, in front again. This matters most for a repeating item, which the archive can't bring back. In the menu bar it is a last command.
+- **Undo** is there for 5 seconds after either of them, between the two ends of New, so that nothing moves. It puts the item back exactly as it was, in front again. This matters most for a repeating item, which the archive can't bring back. In the menu bar it is a last command. The archive doesn't show it, since Restore is there. With a screen reader it stays for 30 seconds.
 - Pressing the large words opens the item in the quick window.
 - Up to six cards stand behind the front one. More share the last card: "3 any time" leads to that filter, "8 more" opens the whole stack, which then scrolls.
 - The filters are words in the title bar. Archive and settings replace the stack, and pressing them again, or esc, leads back.

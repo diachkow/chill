@@ -66,22 +66,31 @@ pub fn finish(java: u64, class: u64, item: i64) {
 }
 
 /// Asks the services, and has Android wake the app for the next reminder.
-// shortcut: on the thread that draws, which a file answers in well under a frame. A server needs a thread of its own.
 priv fn ask(ask: chill.Ask, mut seen: Option<chill.Seen>) -> chill.Answer
     needs { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock, std.sys.Fs } {
-    try {
-        let folder = chill.phone.folder()?
-        provide {
-            chill.local.NoAccount(folder)
-            chill.sqlite.Sqlite(chill.local.items_file(folder))
-            chill.Items.Local
-            chill.phone.Notifications
-        } {
-            let answer = chill.answer(ask, mut seen)
-            if answer.news is .Some(news) { chill.phone.wake(chill.next_reminder(news.active, news.settings, news.now)) }
-            answer
-        }
-    } catch { problem => chill.Answer { is_save: ask is .Save { .. }, problem: problem.message(), news: .None } }
+    let answer = try { ask_services(ask, mut seen)? } catch {
+        problem => chill.Answer { is_save: ask is .Save { .. }, problem: problem.message(), news: .None }
+    }
+    if answer.news is .Some(news) {
+        chill.phone.wake(chill.next_reminder(news.active, news.settings, news.now))
+    } else if !answer.problem.is_empty() && (try chill.now()).ok() is .Some(now) {
+        // An alarm rings only once. Without a new one, a disk that was full for a moment would end all reminders.
+        chill.phone.wake(.Some(now.after(chill.Minute(15))))
+    }
+    answer
+}
+
+// shortcut: on the thread that draws, which a file answers in well under a frame. A server needs a thread of its own.
+priv fn ask_services(ask: chill.Ask, mut seen: Option<chill.Seen>) -> chill.Answer
+    needs { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock, std.sys.Fs }
+    fails { chill.Problem } {
+    let folder = chill.phone.folder()?
+    provide {
+        chill.local.NoAccount(folder)
+        chill.sqlite.Sqlite(chill.local.items_file(folder))
+        chill.Items.Local
+        chill.phone.Notifications
+    } { chill.answer(ask, mut seen) }
 }
 
 @export("blood_android_open")

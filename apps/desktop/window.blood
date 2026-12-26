@@ -37,8 +37,8 @@ priv fn keys(s: State, mut v: ui.View<Msg>) {
     v.key(.Escape, ui.Mods {}, .Back)
     // In the settings, a number is part of a time.
     if s.page is .Settings { return }
-    if s.undo is .Some(_) { v.key(.Char { ch: 'z' }, command, .Undo) }
     for i in 0..chill.FILTERS.len() { v.key(.Char { ch: ('1' + i.to_u8()).to_u32() }, ui.Mods {}, .Show(chill.FILTERS[i].0)) }
+    if s.undo is .Some(_) && s.page is .Stack { v.key(.Char { ch: 'z' }, command, .Undo) }
     // pkg/ui would give these to the window even while a control has the keyboard, and then space on `Today` would finish an item.
     if s.page is .Archive || !s.ring.is_none() { return }
     let .Some(front) = s.front() else { return }
@@ -107,7 +107,8 @@ priv fn foot(s: State, p: chill.look.Palette, mut v: ui.View<Msg>) {
             v.space()
             chill.look.text(mut v, "keys", "⌘N", TEXT, chill.look.BOLD, p.ink)
         }
-        if s.undo is .Some(_) {
+        // In the archive, Restore does it.
+        if s.undo is .Some(_) && s.page is .Stack {
             // Between the two words of `New`, so that neither moves.
             v.row("undo", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 button(s, p, "button", "Undo  ⌘Z", 0.0, 28.0, .Undo, mut v)

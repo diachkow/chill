@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+#MISE description="Publish the Android app on GitHub, where Obtainium on the phone finds it. An agent runs it only when the user asks"
+#MISE raw=true
+#
+#   mise run release setup   once: makes the key that signs the app, and asks for a GitHub token
+#   mise run release         builds, signs and publishes what is on `main`
+set -euo pipefail
+repo=diachkow/chill
+# Outside of the repository, and never to be lost: Android updates an app only with one signed by the same key.
+key=$HOME/.config/chill/release.keystore
+
+die() { echo "release: $*" >&2; exit 1; }
+secret() { security find-generic-password -a chill -s "$1" -w 2>/dev/null; }
+# Through stdin, so that no other program can see it in the list of processes.
+keep_secret() { printf 'add-generic-password -U -a chill -s %s -w %s\n' "$1" "$2" | security -i; }
+github() { # <method> <url> [curl options]: prints the answer, or why it was refused
+  local method=$1 url=$2 answer
+  shift 2
+  answer=$(curl --silent --show-error --write-out '\n%{http_code}' --request "$method" \
+    --config <(printf 'header = "Authorization: Bearer %s"\n' "$token") \
+    --header 'Accept: application/vnd.github+json' "$@" "$url")
+  case ${answer##*$'\n'} in
+    2*) echo "${answer%$'\n'*}" ;;
+    *) die "GitHub refused ${url#https://*/}: $(jq -r '.message // .' <<< "${answer%$'\n'*}")" ;;
+  esac
+}
+api=https://api.github.com/repos/$repo/releases
+
+if [ "${1:-}" = setup ]; then
+  if [ ! -f "$key" ]; then
+    KEYSTORE_PASSWORD=$(openssl rand -hex 16)
+    export KEYSTORE_PASSWORD
+    keep_secret chill-signing "$KEYSTORE_PASSWORD"
+    mkdir -p "$(dirname "$key")"
+    keytool -genkeypair -keystore "$key" -storepass:env KEYSTORE_PASSWORD -alias chill -keyalg RSA -keysize 4096 \
+      -validity 18250 -dname "CN=chill" 2> /dev/null
+    chmod 600 "$key"
+    echo "Made the signing key: $key"
+  fi
+  secret chill-signing > /dev/null || die "$key is there, but its password isn't in your Keychain"
+  read -rsp "GitHub token: " token
+  echo
+  # Needs the same permission as publishing, and changes nothing.
+  github POST "$api/generate-notes" --data '{"tag_name": "test", "target_commitish": "main"}' > /dev/null
+  keep_secret chill-github "$token"
+  echo "The token works, and is in your Keychain."
+  echo
+  echo "Now keep a copy of these two together in your password manager. Without them you can't update the app any more:"
+  echo "  the file      $key"
+  echo "  its password  security find-generic-password -a chill -s chill-signing -w"
+  exit
+fi
+
+token=$(secret chill-github) && [ -f "$key" ] || die "run this first: mise run release setup"
+[ -z "$(git status --porcelain)" ] || die "there are changes that aren't committed"
+git fetch --quiet --tags origin
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "this isn't what is on GitHub: push or pull first"
+last=$(git describe --tags --abbrev=0 2> /dev/null || true)
+[ "$(git rev-list --count "${last:+$last..}HEAD")" -gt 0 ] || die "$last is already published, and nothing changed since"
+
+mise run check
+KEYSTORE=$key KEYSTORE_PASSWORD=$(secret chill-signing)
+export KEYSTORE KEYSTORE_PASSWORD
+apk=$(mise run -q apk --release | tail -1)
+version=$(aapt2 dump badging "$apk" | sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p")
+
+# A draft first, or a phone could find a version without its file.
+notes=$(git log --format='- %s' "${last:+$last..}HEAD" | head -30)
+id=$(jq -n --arg version "$version" --arg commit "$(git rev-parse HEAD)" --arg notes "$notes" \
+  '{tag_name: $version, name: $version, target_commitish: $commit, body: $notes, draft: true}' |
+  github POST "$api" --data @- | jq .id)
+trap 'github DELETE "$api/$id" > /dev/null' EXIT
+github POST "https://uploads.github.com/repos/$repo/releases/$id/assets?name=chill-$version.apk" \
+  --header 'Content-Type: application/vnd.android.package-archive' --data-binary "@$apk" > /dev/null
+github PATCH "$api/$id" --data '{"draft": false}' > /dev/null
+trap - EXIT
+echo "Published $version: https://github.com/$repo/releases/tag/$version"

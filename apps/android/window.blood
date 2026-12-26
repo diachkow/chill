@@ -107,7 +107,8 @@ priv fn foot(s: State, mut v: ui.View<Msg>) {
             v.space()
             draw_icon(mut v, .Plus, 24.0, p.ink)
         }
-        if s.undo is .Some(_) {
+        // In the archive, Restore does it.
+        if s.undo is .Some(_) && s.page is .Stack {
             // Between the two ends of `New`, so that neither moves.
             v.row("undo", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 button(s, "button", "Undo", 0.0, 48.0, .Undo, mut v)

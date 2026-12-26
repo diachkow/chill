@@ -22,6 +22,7 @@ Calm, minimal, nothing that asks for attention. When in doubt, leave it out: eve
 | `mise run app` | builds the macOS app. Never open it: it uses the user's real items |
 | `mise run install` | installs the macOS app and the CLI. Only when the user asks |
 | `mise run apk` | builds the Android app |
+| `mise run release` | publishes it on GitHub for the user's phone. Only when the user asks |
 | `mise run phone` | drives it on the emulated phone, see the `verify-phone` skill |
 | `mise run desktop` | drives the macOS app in a hidden window, see the `verify-desktop` skill |
 
@@ -84,7 +85,7 @@ tests/rules                             proofs about the core
 
 **Never get in the user's way,** not even for one test. They work and watch videos on this Mac while you test. The emulator runs without a window or sound, and a window of ours opens only through `mise run desktop`, which keeps it under the wallpaper. Never open the app, the emulator or Android Studio in any other way, and never take the keyboard, mouse, clipboard or browser.
 
-**Never touch real data or a real phone.** Development builds only talk to a server on this Mac. Never deploy unless the user asks: no `thermite apply` or `destroy`, and no `wrangler deploy`. Development builds use only throwaway data, in the folder `CHILL_SANDBOX` names, and must refuse to run without it. Installed builds never read a `CHILL_*` variable. The Android app has no such build: everything on the emulated phone is throwaway data. Use `mise run phone adb`, never plain `adb`, which could reach the user's own phone.
+**Never touch real data or a real phone.** Development builds only talk to a server on this Mac. Never deploy unless the user asks: no `thermite apply` or `destroy`, no `wrangler deploy`, and no `mise run release`. Development builds use only throwaway data, in the folder `CHILL_SANDBOX` names, and must refuse to run without it. Installed builds never read a `CHILL_*` variable. The Android app has no such build: everything on the emulated phone is throwaway data. Use `mise run phone adb`, never plain `adb`, which could reach the user's own phone.
 
 ## Commits
 

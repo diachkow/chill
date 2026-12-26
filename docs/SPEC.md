@@ -150,6 +150,7 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 
 - The list, a sheet to write on, the archive and the settings, all as on the Mac
 - **Android wakes chill for each reminder,** also when it is closed, after a restart, and while the phone sleeps. It is an exact alarm for the next one, set again after every change
+- If chill can't read its items when it is woken, such as with a full disk, it tries again 15 minutes later. A reminder may come late, but not never
 - The first time you save an item with a date, Android asks whether chill may notify you. If you refuse, the settings say so, and lead to where you can change it
 - An unsaved text survives Android ending the app in the background, but not you swiping it away
 - Your items are left out of Google's backups, since "everything stays on this phone". So without an account, a lost phone means lost items

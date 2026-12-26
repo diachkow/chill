@@ -49,6 +49,8 @@ pkg/phone/java/              Phone (the Application), MainActivity, Wake (the re
 | the last line of a text in a field is missing | the line height of the field and of Blood differ | `line_height` in `main.blood` asks for Blood's |
 | `INSTALL_FAILED_VERSION_DOWNGRADE` | the phone has a build with more commits | uninstall it on the emulated phone |
 
-## Signing
+## Signing and publishing
 
-Every APK is signed with the debug key in `.android/debug.keystore`. Android only updates an app signed with the same key: with another one the user has to uninstall it, **and loses its data**. So before the app goes on the user's own phone for real use, agree on a key of its own and where it is backed up.
+- `mise run apk` signs with the debug key in `.android/debug.keystore`. That is for the emulated phone only.
+- `mise run release` signs with the user's own key in `~/.config/chill/release.keystore`, whose password is in the Keychain, and publishes the APK as a GitHub release. Obtainium on the phone finds it there. **Run it only when the user asks,** and never replace or delete that key: Android updates an app only with one signed by the same key. With another one the user has to uninstall it, and loses the items.
+- To try a change to that script, put a fake `security` and `curl` first in `PATH`, and set `HOME` to a throwaway folder.

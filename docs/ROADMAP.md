@@ -31,8 +31,8 @@ Storage, login and everything else from outside are services, so that the next s
 - [x] The app as in `sketches/android.html`, without an account: login, the stack, writing, the calendar, archive, settings
 - [x] Reminders with Done, also when the app is closed, after a restart, in deep sleep, after a change of clock or time zone
 - [x] Tried on the emulated phone: small screen, large text, dark, long texts, Android ending the app while you write
-- [ ] A signing key of its own, before the app goes on your phone, and a safe copy of it. If it gets lost, you have to uninstall the app to update it, and lose its items
-- [ ] Getting each new version onto your phone by itself: a GitHub release that [Obtainium](https://github.com/ImranR98/Obtainium) on the phone looks for
+- [ ] A signing key of its own, before the app goes on your phone, and a safe copy of it: `mise run release setup`. If it gets lost, you have to uninstall the app to update it, and lose its items
+- [ ] Getting each new version onto your phone by itself: `mise run release` puts it on GitHub, where [Obtainium](https://github.com/ImranR98/Obtainium) on the phone looks for it. Tried only against a fake GitHub so far
 - [ ] On your phone: how it feels, and whether its battery saver stops reminders
 
 **Needs you:** your phone, and a safe place for the key.
