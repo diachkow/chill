@@ -11,12 +11,11 @@ if pgrep -f "^$app/Contents/MacOS/chill-desktop" > /dev/null; then
   echo "chill is running, so nothing was replaced. Quit it from its icon in the menu bar and run this again." >&2
   exit 1
 fi
-blood build chill_cli.main -o build/chill
 staged=$(mise run -q app)
 # Copies first and swaps then, so a failed copy changes nothing. Items are elsewhere, in ~/.local/share/chill.
 rm -rf "$app.new"
 ditto "$staged" "$app.new"
-cp build/chill "$bin/chill.new"
+cp "$staged/Contents/MacOS/chill" "$bin/chill.new"
 codesign --verify --strict "$app.new"
 rm -rf "$app"
 mv "$app.new" "$app"

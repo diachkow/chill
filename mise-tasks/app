@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Build chill.app for release into build/bundle, and print where it is. Never opens it: it would use your real items"
+#MISE description="Build chill.app, with the `chill` command inside, for release into build/bundle, and print where it is. Never opens it: it would use your real items"
 set -euo pipefail
 app=$PWD/build/bundle/chill.app
 icon=build/bundle/chill.iconset
@@ -8,7 +8,12 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icon"
 swift tools/icon.swift "$icon"
 iconutil --convert icns "$icon" --output "$app/Contents/Resources/chill.icns"
 blood build chill_desktop.main -o "$app/Contents/MacOS/chill-desktop" >&2
+blood build chill_cli.main -o "$app/Contents/MacOS/chill" >&2
 cp apps/desktop/assets/Info.plist "$app/Contents/"
+# The same as in mise-tasks/apk.
+for key in CFBundleShortVersionString CFBundleVersion; do
+  plutil -replace "$key" -string "0.2.$(git rev-list --count HEAD)" "$app/Contents/Info.plist"
+done
 plutil -lint -s "$app/Contents/Info.plist"
 # After the last file is in.
 codesign --force --sign - "$app"

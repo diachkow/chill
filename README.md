@@ -42,7 +42,16 @@ There are no folders, tags, priorities or badges, and nothing asks for your atte
 
 **Android 9 or later:** add `https://github.com/diachkow/chill` to [Obtainium](https://github.com/ImranR98/Obtainium), which also keeps it up to date. Or download the [latest version](https://github.com/diachkow/chill/releases/latest) yourself.
 
-**macOS 15 or later, on Apple silicon:** there is no download yet. [Build it yourself](docs/DEVELOPMENT.md#set-up), then run `mise run install`.
+**macOS 15 or later, on Apple silicon:** paste this into Terminal. To update, quit chill in the menu bar and do the same again.
+
+```sh
+curl -fL https://github.com/diachkow/chill/releases/latest/download/chill-mac.tar.gz | tar -xz -C /Applications
+open /Applications/chill.app
+```
+
+You can also [download it](https://github.com/diachkow/chill/releases/latest/download/chill-mac.tar.gz) in a browser. Then macOS refuses to open it the first time, because chill isn't registered with Apple: allow it in System Settings → Privacy & Security → Open Anyway.
+
+The command line is inside the app: `sudo ln -s /Applications/chill.app/Contents/MacOS/chill /usr/local/bin/chill`
 
 You need no account, and your items stay on your device. For now, each device has a list of its own. Sharing one between them is [what comes next](docs/ROADMAP.md).
 

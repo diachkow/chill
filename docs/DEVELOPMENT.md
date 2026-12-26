@@ -28,7 +28,7 @@ Only the phone app needs the last one. The SDK goes into mise's own folder, and 
 | `mise run app` | builds the Mac app. Once opened, it uses your real items |
 | `mise run install` | installs the Mac app and the `chill` command |
 | `mise run apk` | builds the phone app |
-| `mise run release` | publishes it on GitHub |
+| `mise run release` | publishes both apps on GitHub |
 
 **Neither app ever shows up on your screen while it is tested.** Look at them through screenshots: `mise run phone shot home` and `mise run desktop shot home`. The second needs the Screen Recording permission for your terminal.
 
@@ -38,7 +38,10 @@ What gets a test, and what doesn't, is in "Testing" in [AGENTS.md](../AGENTS.md)
 
 **On the Mac,** `mise run install` puts the app into `/Applications` and the `chill` command into `~/.local/bin`. Quit chill from its icon in the menu bar first. Your items are elsewhere, in `~/.local/share/chill`, and stay.
 
-**For the phone,** `mise run release` checks, builds and signs what is on `main` and publishes it on GitHub, where [Obtainium](https://github.com/ImranR98/Obtainium) finds it. `mise run release setup` prepares that once: it makes the signing key and asks for a GitHub token. Without that same key, no phone accepts an update, so keep a copy of it.
+**For everyone,** `mise run release` checks and builds what is on `main`, and publishes both apps on GitHub under one version, `0.2.` and the number of commits. `mise run release setup` prepares that once: it makes the key that signs the phone app, and asks for a GitHub token.
+
+- **The phone app** is found there by [Obtainium](https://github.com/ImranR98/Obtainium). Without the same key, no phone accepts an update, so keep a copy of it.
+- **The Mac app** is `chill-mac.tar.gz`, for Apple silicon, with the `chill` command inside. It has no Apple certificate, which costs $99 a year, so macOS blocks a copy that came through a browser until you allow it. `curl` doesn't mark what it downloads, so the way in the README just works.
 
 ## Blood
 
