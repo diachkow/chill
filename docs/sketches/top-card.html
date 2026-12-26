@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chill: what should be on top?</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --ground: #e6e7e9; --ink: #17181a; --quiet: #54575c; --sheet: #ffffff; --edge: #c4c7cc;
+  --b0: #1a5bab; --b0-on: #ffffff; --b1: #8fb9e8; --b2: #abcaee; --b3: #c3d9f3; --b-on: #0c2745;
+  --n0: #17181a; --n0-on: #ffffff; --n1: #ffffff; --n2: #fafafa; --n3: #f5f5f6; --n-on: #17181a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #101112; --ink: #f1f2f3; --quiet: #a2a5aa; --sheet: #222427; --edge: #4a4d52;
+    --b0: #86baf5; --b0-on: #04203f; --b1: #27568c; --b2: #214a79; --b3: #1c3e66; --b-on: #e2eefb;
+    --n0: #f1f2f3; --n0-on: #111214; --n1: #303236; --n2: #2a2c2f; --n3: #242629; --n-on: #f1f2f3;
+  }
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--ground); color: var(--ink); font: 17px/1.5 system-ui, -apple-system, sans-serif; -webkit-text-size-adjust: 100%; }
+main { max-width: 1320px; margin: 0 auto; padding: 0 32px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+:focus-visible { outline: 2.5px solid currentColor; outline-offset: 2px; }
+h1 { font-size: clamp(44px, 7.4vw, 104px); line-height: .96; letter-spacing: -.045em; font-weight: 700; }
+h2 { font-size: clamp(32px, 4vw, 52px); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; }
+h3 { font-size: 19px; line-height: 1.3; font-weight: 700; }
+section { padding-top: 120px; }
+.lead { max-width: 62ch; margin-top: 18px; }
+.quiet { color: var(--quiet); }
+
+header { padding-top: 72px; }
+.opening { display: grid; grid-template-columns: 5fr 6fr; gap: 24px 64px; margin-top: 40px; }
+.opening > p { font-size: 22px; line-height: 1.42; }
+.spots { list-style: none; padding: 0; display: grid; gap: 16px; }
+
+/* The comparison */
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 32px; }
+.choice { background: var(--sheet); color: var(--ink); border-radius: 10px; padding: 9px 15px; }
+.choice[aria-pressed=true] { background: var(--n0); color: var(--n0-on); font-weight: 600; }
+.word { font-weight: 600; padding: 9px 4px; }
+.word:hover, .card:hover .t, .done:hover { opacity: .7; }
+[hidden] { display: none !important; }
+.days { margin-top: 28px; display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 6px 20px; align-items: center; }
+.moment { font-size: 27px; font-weight: 700; letter-spacing: -.02em; grid-column: 2; font-variant-numeric: tabular-nums; }
+.track { position: relative; grid-column: 2; }
+/* As wide as the bands plus the part of the thumb that overhangs, so that it stands exactly above its half hour. */
+input[type=range] { -webkit-appearance: none; appearance: none; display: block; height: 32px; background: none; cursor: pointer;
+  width: calc(100% - 100% / 64 + 24px); margin: 0 calc((100% / 64 - 24px) / 2); }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--edge); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--edge); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: var(--ink); border: 0; }
+input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); border: 0; }
+.label { font-weight: 600; line-height: 1.2; }
+.label small { display: block; font-size: 14px; font-weight: 400; color: var(--quiet); }
+.band { position: relative; height: 44px; }
+.seg { position: absolute; top: 0; bottom: 0; border-radius: 7px; padding: 0 10px; display: flex; align-items: center; font-size: 14.5px; font-weight: 600; overflow: hidden; }
+/* Above the line that marks the time, so that it never runs through a word. */
+.seg span { position: relative; z-index: 2; background: inherit; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.seg.due { background: var(--b0); color: var(--b0-on); } .seg.waits { background: var(--n0); color: var(--n0-on); }
+.head { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; background: var(--ink); box-shadow: 0 0 0 2px var(--ground); border-radius: 2px; z-index: 1; pointer-events: none; }
+.hours { position: relative; height: 24px; grid-column: 2; font-size: 14px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.hours span { position: absolute; white-space: nowrap; }
+
+.stacks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 40px 18px; margin-top: 52px; }
+.model { display: flex; flex-direction: column; min-width: 0; }
+.stack { margin-top: 14px; display: flex; flex-direction: column; }
+.card { display: block; width: 100%; text-align: left; }
+.back { height: 48px; padding: 0 13px 16px; margin-bottom: -16px; border-radius: 13px 13px 0 0; display: flex; align-items: center; gap: 8px; font-size: 14px; box-shadow: inset 0 1px color-mix(in srgb, currentColor 22%, transparent); }
+.back .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.back .w { margin-left: auto; font-size: 13px; white-space: nowrap; }
+.front { position: relative; border-radius: 13px; padding: 16px 16px 14px; min-height: 196px; display: flex; flex-direction: column; }
+.front .t { font-size: 25px; line-height: 1.08; letter-spacing: -.025em; font-weight: 700; overflow-wrap: anywhere; }
+.front .w { margin-top: 7px; font-size: 14.5px; }
+.front .done { margin-top: auto; align-self: flex-end; font-weight: 700; padding: 6px 0 2px 12px; }
+.why { margin-top: 12px; font-size: 15px; line-height: 1.4; min-height: 63px; }
+.sum { margin-top: 28px; }
+
+/* The models in words */
+table { width: 100%; border-collapse: separate; border-spacing: 0 6px; margin-top: 32px; }
+th, td { text-align: left; vertical-align: top; padding: 18px 20px 18px 0; font-size: 16px; line-height: 1.45; }
+thead th { padding-block: 0 4px; color: var(--quiet); font-weight: 400; font-size: 15px; }
+tbody th, tbody td { background: var(--sheet); }
+tbody th { font-size: 19px; font-weight: 700; line-height: 1.25; padding-left: 20px; border-radius: 13px 0 0 13px; width: 17%; }
+thead th:first-child { padding-left: 20px; }
+tbody td:last-child { border-radius: 0 13px 13px 0; }
+tr.best th, tr.best td { background: var(--n0); color: var(--n0-on); }
+.others { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 48px; margin-top: 26px; }
+.others p { margin-top: 6px; }
+
+/* The ladder: further from the top is narrower and paler, as in the app */
+.ladder { list-style: none; padding: 0; margin-top: 36px; }
+.ladder li { margin: 0 calc(var(--i) * 26px) 6px 0; border-radius: 13px; padding: 20px 24px; display: grid; grid-template-columns: 4fr 7fr; gap: 4px 36px; align-items: baseline; }
+.ladder h3 { font-size: 25px; letter-spacing: -.02em; line-height: 1.12; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 64px; margin-top: 30px; }
+.split h3 + p { margin-top: 6px; } .split > div { display: grid; gap: 22px; align-content: start; }
+
+.asks { list-style: none; padding: 0; margin-top: 34px; display: grid; gap: 6px; }
+.asks > li { background: var(--sheet); border-radius: 13px; padding: 24px; display: grid; grid-template-columns: 4fr 7fr; gap: 12px 36px; }
+.asks h3 { font-size: 23px; letter-spacing: -.02em; line-height: 1.15; }
+.asks ul { list-style: none; padding: 0; display: grid; gap: 10px; }
+.end { padding: 48px 0 120px; font-size: 22px; line-height: 1.42; max-width: 48ch; }
+
+@media (max-width: 1100px) { .stacks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  main { padding: 0 16px; } header { padding-top: 40px; } section { padding-top: 84px; }
+  .opening, .split, .others { grid-template-columns: minmax(0, 1fr); } .opening > p { font-size: 20px; }
+  .days { grid-template-columns: minmax(0, 1fr); } .moment, .track, .hours { grid-column: 1; } .label { margin-top: 8px; } .label small { display: inline; margin-left: 6px; }
+  .seg { padding: 0 6px; font-size: 13px; border-radius: 6px; }
+  .hours span:nth-child(3n + 2) { display: none; }
+  .stacks { grid-template-columns: minmax(0, 1fr); } .front { min-height: 150px; } .why { min-height: 0; }
+  table, tbody, tr, th, td { display: block; width: auto; } thead { position: absolute; clip-path: inset(50%); }
+  tbody tr { background: var(--sheet); border-radius: 13px; padding: 18px; margin-bottom: 8px; } tr.best { background: var(--n0); }
+  tbody th, tbody td, tr.best th, tr.best td { background: none; padding: 0; width: auto; } tbody td { margin-top: 10px; }
+  tbody td::before { content: attr(data-h) ": "; font-weight: 700; }
+  .ladder li, .asks > li { grid-template-columns: minmax(0, 1fr); padding: 18px; } .ladder li { margin-right: calc(var(--i) * 7px); }
+}
+</style>
+
+<main>
+<header>
+  <h1>What should be on top?</h1>
+  <div class="opening">
+    <p>Your idea, nearest date first and “whenever” last, is the order chill has today. So the work is in three places where that order picks the wrong card, or ignores you.</p>
+    <ul class="spots">
+      <li><h3>Your choice is forgotten</h3>A card you bring forward stays there only in that window, until you filter or restart. The menu bar and the widget never hear of it.</li>
+      <li><h3>One old item blocks everything</h3>“Nearest first” starts with the oldest missed date. Something you’ve ignored for three weeks covers today’s call.</li>
+      <li><h3>The time of day doesn’t count</h3>At 14:30 your phone rings for “Call mum”, and the top card is still about something else.</li>
+    </ul>
+  </div>
+</header>
+
+<section aria-labelledby="lab">
+  <h2 id="lab">Five ways to choose, side by side</h2>
+  <p class="lead">Each one decides about the same made-up items. The bands show its top card over two days if you finish nothing. Drag through the day, press a card to put it on top, or finish one.</p>
+  <div class="controls" role="group" aria-label="Situation" id="cases"></div>
+  <div class="days" id="days"></div>
+  <div class="stacks" id="stacks"></div>
+  <p class="sum quiet" id="sum" role="status"></p>
+</section>
+
+<section aria-labelledby="models">
+  <h2 id="models">What each one is good at</h2>
+  <table>
+    <thead><tr><th scope="col">Model</th><th scope="col">How it decides</th><th scope="col">Good</th><th scope="col">Goes wrong</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Nearest date</th><td data-h="How it decides">Missed, the oldest first. Then today, then coming dates, then whenever.</td><td data-h="Good">You always know what comes next. It is already built.</td><td data-h="Goes wrong">One item you keep ignoring hides all others, for weeks.</td></tr>
+      <tr><th scope="row">The clock</th><td data-h="How it decides">The same, but an item with its own time goes to the top one hour before it.</td><td data-h="Good">The top card and the notification agree.</td><td data-h="Goes wrong">On a day without fixed times, the old item is back on top.</td></tr>
+      <tr><th scope="row">Fresh first</th><td data-h="How it decides">Today first, then yesterday, then older. Dates more than a week away go behind whenever.</td><td data-h="Good">Every morning looks new, and nothing old weighs on you.</td><td data-h="Goes wrong">Yesterday’s unpaid bill sinks under today’s small things, and deeper each day.</td></tr>
+      <tr><th scope="row">Points</th><td data-h="How it decides">Being due, being late, a time coming close and long waiting each give points. The most points win.</td><td data-h="Good">It weighs everything at once, and can be tuned.</td><td data-h="Goes wrong">You can’t tell why a card is on top. Every fix moves something else.</td></tr>
+      <tr class="best"><th scope="row">The ladder, which I’d build</th><td data-h="How it decides">Six plain rules, one after another. The first that fits wins.</td><td data-h="Good">It takes the best of the first three, and each choice fits in one sentence.</td><td data-h="Goes wrong">It knows dates and times, not meaning. For anything else, you choose.</td></tr>
+    </tbody>
+  </table>
+  <h3 style="margin-top:56px">Three I’d leave out</h3>
+  <p class="lead" style="margin-top:6px">They aren’t in the comparison, since they can’t be shown honestly with made-up items.</p>
+  <div class="others">
+    <div><h3>AI that reads the text</h3><p>It could guess that a bill matters more than a film. But your notes would go to a model, it needs a connection, and the same list could come out differently tomorrow.</p></div>
+    <div><h3>Learning your habits</h3><p>It could notice that you make calls in the evening. With a few items a day it would guess for months, and you’d have to work out what it learned.</p></div>
+    <div><h3>Asking you each morning</h3><p>“What are today’s three?” gives the best answers of all. But it is a daily chore, and chill shouldn’t ask for attention. Pressing a card does the same when you want it.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="ladder">
+  <h2 id="ladder">The ladder: the first rule that fits</h2>
+  <p class="lead">The same six rules order the whole stack, so the second card is what comes next. The app, the menu bar, the widget and the command line would all use this one order.</p>
+  <ol class="ladder">
+    <li style="--i:0;background:var(--n0);color:var(--n0-on)"><h3>What you put on top</h3><p>Always first, whatever it is and whatever the clock says.</p></li>
+    <li style="--i:1;background:var(--b0);color:var(--b0-on)"><h3>What has its time now</h3><p>From one hour before its own time until you finish it or the day ends. If there are several, the one whose hour began last.</p></li>
+    <li style="--i:2;background:var(--b1);color:var(--b-on)"><h3>What is due</h3><p>Missed in the last seven days, the oldest first. Then today.</p></li>
+    <li style="--i:3;background:var(--b3);color:var(--b-on)"><h3>What you’ve let lie</h3><p>Missed for more than a week. It still reminds you daily, but no longer hides today.</p></li>
+    <li style="--i:4;background:var(--n1);color:var(--n-on)"><h3>What comes this week</h3><p>The next seven days, the nearest first.</p></li>
+    <li style="--i:5;background:var(--n3);color:var(--n-on)"><h3>Whenever, then far away</h3><p>Items without a date, the newest first. Then dates more than a week ahead, since a passport in March can’t be the most important thing in January.</p></li>
+  </ol>
+</section>
+
+<section aria-labelledby="yours">
+  <h2 id="yours">Your choice wins, everywhere</h2>
+  <div class="split">
+    <div>
+      <div><h3>It is saved with your items</h3><p>So the menu bar and the widget show it too, and it survives a restart. A filter no longer clears it.</p></div>
+      <div><h3>There is only one</h3><p>Putting another card on top replaces it. Finishing it or putting it off ends it, and the rules take over again.</p></div>
+    </div>
+    <div>
+      <div><h3>Reminders still ring</h3><p>Your card stays on top at 14:30, and the notification for “Call mum” comes anyway. You miss nothing by choosing.</p></div>
+      <div><h3>Later counts everywhere too</h3><p>Today a dated card you send to the back comes straight back in the widget. It would stay back there for the rest of the day, as in the app.</p></div>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:32px"><strong>One limit:</strong> your phone and your Mac have separate lists until there is a server, so each has its own top card for now.</p>
+</section>
+
+<section aria-labelledby="asks">
+  <h2 id="asks">Four things for you to decide</h2>
+  <ol class="asks">
+    <li><h3>How long does your choice stay on top?</h3><ul><li><strong>A. Until you’re done with it,</strong> put it off, or choose another. My suggestion: a card you pick in the evening is still there in the morning.</li><li><strong>B. Until the day ends.</strong> Then a forgotten choice can’t hide what is due.</li></ul></li>
+    <li><h3>Does pressing a card always choose it?</h3><ul><li><strong>A. Yes, as you described.</strong> My suggestion: one simple rule. The cost is that a card you only wanted to read also moves to the widget.</li><li><strong>B. Only when you hold it.</strong> A short press shows it for the moment. Safer, but nobody finds a long press by themselves.</li></ul></li>
+    <li><h3>Should old missed items step back?</h3><ul><li><strong>A. Yes, after a week.</strong> My suggestion. They stay blue, right behind what is due.</li><li><strong>B. No, the oldest stays first.</strong> Stricter: you have to deal with it to get past it.</li></ul></li>
+    <li><h3>What comes first when nothing is due?</h3><ul><li><strong>A. This week, then whenever, then far dates.</strong> My suggestion, and the one place where I’d leave your order.</li><li><strong>B. All dates, then whenever.</strong> Exactly as you said. Try “Nothing is due” above to see both.</li></ul></li>
+  </ol>
+  <p class="end">Answer with something like “A, A, B, A”, or tell me which model felt right and what bothered you.</p>
+</section>
+</main>
+
+<script>
+"use strict";
+// Days count from Tuesday, 5 January 2027. A slot is half an hour, from 7:00 to 22:30, on two days.
+const SLOTS = 64, DAY = 32, HOUR = 60, WEEK = 7;
+const ITEMS = {
+  photos: { text: "Sort out the old photos", due: -22 },
+  landlord: { text: "Answer the landlord", due: -18 },
+  gym: { text: "Cancel the gym", due: -12 },
+  books: { text: "Return the library books", due: -9 },
+  internet: { text: "Pay for the internet", due: -1 },
+  parcel: { text: "Send back the parcel", due: 0 },
+  mum: { text: "Call mum", due: 0, at: 870 },
+  dentist: { text: "Dentist", due: 1, at: 600 },
+  plants: { text: "Water the plants", due: 6 },
+  insurance: { text: "Car insurance", due: 30 },
+  passport: { text: "Renew the passport", due: 66 },
+  shelf: { text: "Shelf above the desk", made: -2 },
+  film: { text: "Watch Perfect Days", made: -40 },
+};
+for (const [id, item] of Object.entries(ITEMS)) item.id = id;
+const CASES = [
+  { name: "A normal day", ids: ["photos", "internet", "parcel", "mum", "dentist", "plants", "passport", "shelf", "film"] },
+  { name: "Back from three weeks away", ids: ["photos", "landlord", "gym", "books", "internet", "parcel", "mum", "plants", "shelf"] },
+  { name: "Nothing is due", ids: ["insurance", "passport", "shelf", "film"] },
+];
+
+const now = slot => ({ day: Math.floor(slot / DAY), minute: 420 + (slot % DAY) * 30 });
+const clock = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+const date = n => new Date(Date.UTC(2027, 0, 5 + n));
+const say = (n, options) => date(n).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
+const isDue = (item, n) => item.due !== undefined && item.due <= n.day;
+const late = (item, n) => n.day - item.due;
+const time = item => item.at ?? 540;                       // 9:00 unless it has its own, as in the settings
+const hasItsTime = (item, n) => isDue(item, n) && item.at !== undefined && late(item, n) <= WEEK && n.minute >= item.at - HOUR;
+
+// Each model gives an item a list of numbers. The smaller list, number by number, goes first.
+const byDate = item => [item.due, time(item)];
+const kind = (item, n) => isDue(item, n) ? 0 : item.due !== undefined ? 1 : 2;
+const nearest = (item, n) => item.due === undefined ? [2, -item.made, 0] : [kind(item, n), ...byDate(item)];
+const ahead = (item, n) => item.due === undefined ? [5, -item.made, 0] : item.due - n.day <= WEEK ? [4, ...byDate(item)] : [6, ...byDate(item)];
+function parts(item, n) {
+  if (item.due === undefined) return [["for whenever", 10], [`waiting ${n.day - item.made} days`, Math.min(35, Math.round((n.day - item.made) / 2))]];
+  if (!isDue(item, n)) return [[`${item.due - n.day} days away`, Math.max(5, 30 - 4 * (item.due - n.day))]];
+  const days = late(item, n), all = [["due", 40]];
+  if (days) all.push([`${days} ${days === 1 ? "day" : "days"} late`, Math.max(-35, days <= 5 ? days * 5 : 25 - (days - 5) * 3)]);
+  if (hasItsTime(item, n)) all.push(["its time", 50]);
+  return all;
+}
+const points = (item, n) => parts(item, n).reduce((sum, [, p]) => sum + p, 0);
+
+function plainly(item, n) {
+  if (item.due === undefined) return "For whenever, the newest.";
+  if (!isDue(item, n)) return `The nearest date, ${item.due - n.day} days away.`;
+  return late(item, n) ? `Missed the longest: ${late(item, n)} ${late(item, n) === 1 ? "day" : "days"}.` : "For today, the earliest.";
+}
+const itsTime = (item, n) => n.minute < item.at ? `It rings at ${clock(item.at)}, within the hour.` : n.minute === item.at ? "It is ringing now." : `It rang at ${clock(item.at)}.`;
+function gently(item, n) {
+  if (item.due === undefined) return "Nothing due and nothing this week, so something for whenever.";
+  if (isDue(item, n)) return late(item, n) > WEEK ? "All else is done, so what you’ve let lie." : late(item, n) ? "Missed this week, the oldest first." : "For today.";
+  return item.due - n.day <= WEEK ? "Nothing is due, and this comes within a week." : "All that is left is far away.";
+}
+
+const MODELS = [
+  { name: "Nearest date", note: "as today", rank: nearest, why: plainly },
+  { name: "The clock", note: "time goes first",
+    rank: (i, n) => hasItsTime(i, n) ? [-1, -i.at, 0] : nearest(i, n), why: (i, n) => hasItsTime(i, n) ? itsTime(i, n) : plainly(i, n) },
+  { name: "Fresh first", note: "old gives way",
+    rank: (i, n) => isDue(i, n) ? [0, late(i, n), time(i)] : ahead(i, n),
+    why: (i, n) => isDue(i, n) ? late(i, n) ? "Nothing for today is left, so the last one missed." : "For today. Older ones can wait." : gently(i, n) },
+  { name: "Points", note: "a sum decides", rank: (i, n) => [-points(i, n), 0, 0],
+    why: (i, n) => `${points(i, n)} points: ` + parts(i, n).map(([what, p]) => `${what} ${p < 0 ? "−" + -p : p}`).join(", ") + "." },
+  { name: "The ladder", note: "recommended",
+    rank: (i, n) => hasItsTime(i, n) ? [1, -i.at, 0] : isDue(i, n) ? [late(i, n) > WEEK ? 3 : 2, ...byDate(i)] : ahead(i, n),
+    why: (i, n) => hasItsTime(i, n) ? itsTime(i, n) : gently(i, n) },
+];
+
+const state = { case: 0, slot: 15, done: {}, picks: [] };    // Tuesday, 14:30
+const isOpen = (id, slot) => !(state.done[id] <= slot);
+const picked = slot => { const last = state.picks.findLast(p => p.slot <= slot); return last && isOpen(last.id, slot) ? last.id : null; };
+function order(model, slot) {
+  const n = now(slot), mine = picked(slot);
+  const rank = item => item.id === mine ? [-Infinity, 0, 0] : model.rank(item, n);
+  return CASES[state.case].ids.filter(id => isOpen(id, slot)).map(id => ITEMS[id])
+    .sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
+}
+
+const el = (tag, props = {}, ...children) => {
+  const made = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) key.startsWith("on") ? made[key] = value : made.setAttribute(key, value);
+  made.append(...children); return made;
+};
+const byId = id => document.getElementById(id);
+
+function short(item, n) {
+  if (item.due === undefined) return "";
+  const away = item.due - n.day;
+  if (away === 0) return item.at === undefined ? "Today" : clock(item.at);
+  if (away === -1) return "Yesterday";
+  if (away === 1) return "Tomorrow";
+  return away > 0 && away < WEEK ? say(item.due, { weekday: "long" }) : say(item.due, { day: "numeric", month: "short" });
+}
+function long(item, n) {
+  if (item.due === undefined) return "";
+  const away = item.due - n.day;
+  if (away < 0) return away === -1 ? "Since yesterday" : `Since ${say(item.due, { day: "numeric", month: "long" })}`;
+  return away > 1 ? say(item.due, { day: "numeric", month: "long" }) : short(item, n);
+}
+
+function pick(id) { state.picks = state.picks.filter(p => p.slot < state.slot); state.picks.push({ slot: state.slot, id }); draw(); }
+function finish(id) { state.done[id] = state.slot; draw(); }
+function restart() { state.done = {}; state.picks = []; draw(); }
+
+// Built once, so that the slider keeps the finger and the focus.
+const cases = CASES.map((c, i) => el("button", { class: "choice", type: "button", onclick() { state.case = i; restart(); } }, c.name));
+const again = el("button", { class: "word", type: "button", onclick() { restart(); cases[state.case].focus(); } }, "Start again");
+byId("cases").append(...cases, again);
+const moment = el("p", { class: "moment" });
+const slider = el("input", { type: "range", min: 0, max: SLOTS - 1, value: state.slot, "aria-label": "Time", oninput() { state.slot = +slider.value; draw(); } });
+const bands = MODELS.map(() => el("div", { class: "band" }));
+const hours = el("div", { class: "hours", "aria-hidden": "true" });
+for (const [slot, text] of [[0, "Tue 7:00"], [10, "12:00"], [20, "17:00"], [32, "Wed 7:00"], [42, "12:00"], [52, "17:00"]])
+  hours.append(el("span", { style: `left:${slot / SLOTS * 100}%` }, text));
+byId("days").append(moment, el("div", { class: "track" }, slider));
+MODELS.forEach((m, i) => byId("days").append(el("p", { class: "label" }, m.name, el("small", {}, m.note)), bands[i]));
+byId("days").append(hours);
+
+function drawBand(model, band) {
+  const runs = [];
+  for (let slot = 0; slot < SLOTS; slot++) {
+    const first = order(model, slot)[0], due = !!first && isDue(first, now(slot)), last = runs.at(-1);
+    if (last && last.item === first && last.due === due && slot !== DAY) last.to = slot + 1;
+    else runs.push({ item: first, due, from: slot, to: slot + 1 });
+  }
+  band.setAttribute("role", "img");
+  band.setAttribute("aria-label", `${model.name}: ` + runs.map(r => `from ${say(now(r.from).day, { weekday: "long" })} ${clock(now(r.from).minute)} ${r.item?.text ?? "nothing"}`).join(", "));
+  band.replaceChildren(...runs.filter(r => r.item).map(r => el("div", {
+    class: `seg ${r.due ? "due" : "waits"}`,
+    style: `left:calc(${r.from / SLOTS * 100}% + 1px);width:calc(${(r.to - r.from) / SLOTS * 100}% - 2px)`, title: r.item.text }, el("span", {}, r.item.text))),
+    el("div", { class: "head", style: `left:${(state.slot + .5) / SLOTS * 100}%` }));
+}
+
+function drawStack(model, n) {
+  const [first, ...rest] = order(model, state.slot);
+  const box = el("div", { class: "model" }, el("h3", {}, model.name));
+  if (!first) { box.append(el("p", { class: "why" }, "Nothing left to do.")); return box; }
+  const depth = { due: 0, waits: 0 }, stack = el("div", { class: "stack" });
+  const behind = rest.slice(0, 3).map((item, i) => {
+    const which = isDue(item, n) ? "due" : "waits", level = Math.min(3, ++depth[which]), letter = which === "due" ? "b" : "n";
+    return el("button", { class: "card back", type: "button", "data-id": item.id, "aria-label": `Put on top: ${item.text}`, onclick() { pick(item.id); byId("stacks").querySelector(".done")?.focus({ preventScroll: true }); },
+      style: `width:calc(100% - ${2 * [6, 11, 15][i]}px);margin-inline:auto;background:var(--${letter}${level});color:var(--${letter}-on)` },
+      el("span", { class: "t" }, item.text), el("span", { class: "w" }, short(item, n)));
+  });
+  stack.append(...behind.reverse());
+  const letter = isDue(first, n) ? "b" : "n";
+  stack.append(el("div", { class: "front", style: `background:var(--${letter}0);color:var(--${letter}0-on)` },
+    el("p", { class: "t" }, first.text), el("p", { class: "w" }, long(first, n)),
+    el("button", { class: "done", type: "button", "aria-label": `Done: ${first.text}`, onclick() { finish(first.id); byId("stacks").querySelector(".done")?.focus({ preventScroll: true }); } }, "Done")));
+  box.append(stack, el("p", { class: "why" }, picked(state.slot) === first.id ? "You put it on top." : model.why(first, n)));
+  return box;
+}
+
+function draw() {
+  const n = now(state.slot), when = `${say(n.day, { weekday: "long", day: "numeric", month: "long" })}, ${clock(n.minute)}`;
+  moment.textContent = when; slider.setAttribute("aria-valuetext", when);
+  cases.forEach((button, i) => button.setAttribute("aria-pressed", i === state.case));
+  again.hidden = !state.picks.length && !Object.keys(state.done).length;
+  MODELS.forEach((m, i) => drawBand(m, bands[i]));
+  byId("stacks").replaceChildren(...MODELS.map(m => drawStack(m, n)));
+  const tops = new Set(MODELS.map(m => order(m, state.slot)[0]?.text ?? "nothing"));
+  byId("sum").textContent = tops.has("nothing") ? "" : tops.size === 1 ? "At this moment, all five agree." : `At this moment, the five put ${tops.size} different cards on top.`;
+}
+draw();
+</script>
+</html>
