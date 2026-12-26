@@ -18,11 +18,13 @@ pub struct News {
     pub active: Vec<Item>
     pub archive: Vec<Item>
     pub settings: Settings
+    /// Whether this device can remind you.
+    pub permission: Permission
     pub now: Moment
 }
 
-/// How long you can take back what you did with a card.
-pub const UNDO_SECONDS: i64 = 5
+/// How long you can take back what you did with a card, in seconds. Whoever has the screen read out needs longer.
+pub fn undo_time(is_read: bool) -> i64 { if is_read { 30 } else { 5 } }
 
 pub fn News.active_item(n: News, id: u64) -> Option<Item> { n.active.find { item => item.id == id } }
 
@@ -42,10 +44,14 @@ pub struct Seen { priv version: u64, priv user: Option<User>, priv now: Moment }
 /// Does what was asked, reminds you of what is due, and says what is new since `seen`.
 pub fn answer(ask: Ask, mut seen: Option<Seen>) -> Answer needs { Auth, Items, Notices, std.sys.Clock } {
     let answer = Answer { is_save: ask is .Save { .. }, problem: "", news: .None }
-    try {
-        obey(ask)?
-        answer.news = look(mut seen)?
-    } catch { problem => answer.problem = problem.message() }
+    try { obey(ask)? } catch {
+        problem => {
+            answer.problem = problem.message()
+            // What is there still counts, also for whoever waits for the next reminder.
+            seen = .None
+        }
+    }
+    try { answer.news = look(mut seen)? } catch { problem => answer.problem = problem.message() }
     answer
 }
 
@@ -70,11 +76,13 @@ priv fn look(mut seen: Option<Seen>) -> Option<News> needs { Auth, Items, Notice
         let is_new = !(seen is .Some(last) && last.user is .None)
         seen = .Some(Seen { version: 0, user: .None, now })
         Notices.keep_only([])
-        return if is_new { .Some(News { user, active: [], archive: [], settings: Settings {}, now }) } else { .None }
+        return if is_new { .Some(News { user, active: [], archive: [], settings: Settings {}, permission: .NotAsked, now }) } else { .None }
     }
     if seen == .Some(Seen { version: Items.version()?, user: user.clone(), now }) { return .None }
     remind(now)?
     let Current { version, active, settings } = Items.current()?
+    let permission = Notices.permission()
+    if permission is .NotAsked && active.any({ item => item.remind is .Some(_) }) { Notices.ask() }
     seen = .Some(Seen { version, user: user.clone(), now })
-    .Some(News { user, active, archive: Items.archive()?, settings, now })
+    .Some(News { user, active, archive: Items.archive()?, settings, permission, now })
 }

@@ -57,7 +57,7 @@ pub fn Remind.time(r: Remind, settings: Settings) -> Minute { r.at ?? settings.r
 pub fn Item.is_due(item: Item, now: Moment, settings: Settings) -> bool {
     let .Some(remind) = item.remind else { return false }
     if item.archived || remind.due > now.day { return false }
-    if item.reminded is .Some(day) && day >= now.day { return false }
+    if item.reminded is .Some(day) && day == now.day { return false }
     remind.time(settings) <= now.minute
 }
 
@@ -104,7 +104,8 @@ priv fn put_off(mut item: Item, today: std.time.Date) {
 
 /// The draft as it can be saved: trimmed, and with a date that is on its own schedule, unless it was put off.
 priv fn ready(d: Draft) -> Draft fails { Problem } {
-    let text = d.text.trim()
+    // A NUL would end the text for SQLite, and what follows would be lost.
+    let text = d.text.replace("\0", "").trim()
     if text.is_empty() { fail Problem { kind: .Empty } }
     if text.char_count() > MAX_TEXT { fail Problem { kind: .TooLong } }
     let .Some(remind) = d.remind else { return Draft { text } }

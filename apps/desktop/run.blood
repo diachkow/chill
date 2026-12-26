@@ -105,7 +105,14 @@ priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<chill.Ask>, answers
 /// Takes the keyboard to where it is wanted, which has to be drawn first. pkg/ui forgets a wish that comes too early.
 priv fn move_keyboard(mut s: State, mut r: ui.app.Runner<Place, Msg>) needs { chill.mac.AtLogin, chill.mac.Attention, chill.mac.Mac, std.sys.Clock, ui.WindowHost } {
     for place in [Place.Main, .Quick, .Panel] {
-        let .Some(at) = r.find_slot(place) else { continue }
+        let .Some(at) = r.find_slot(place) else {
+            // A window that is gone takes its ring along, or the keys of the main one would stay off.
+            if s.ring_in == place && !s.ring.is_none() {
+                s.ring = ui.Id.none()
+                r.invalidate(.Main)
+            }
+            continue
+        }
         let .Some(slot) = r.take_slot(at) else { continue }
         let has = slot.session.scene.focused()
         let ring = if slot.session.scene.focus_visible() { has } else { ui.Id.none() }

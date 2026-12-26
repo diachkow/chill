@@ -25,7 +25,8 @@ export CHILL_SANDBOX=$run CHILL_DRIVE=$run/drive XDG_CONFIG_HOME=$run/config XDG
 mkdir -p "$run/shots"
 
 die() { echo "desktop: $*" >&2; exit 1; }
-running() { [ -f "$run/pid" ] && kill -0 "$(cat "$run/pid")" 2>/dev/null; }
+# After a crash, macOS may have given the number to another program.
+running() { [ -f "$run/pid" ] && ps -o comm= -p "$(cat "$run/pid")" | grep -q chill-desktop-dev; }
 tell() {
   running || die "the app is not running, see $run/log"
   echo "$*" > "$CHILL_DRIVE"

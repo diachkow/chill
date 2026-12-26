@@ -2,6 +2,8 @@ namespace chill.mac
 
 pub shareable extern service NotificationCentre {
     priv fn start() -> bool = "chill_mac_notices_start";
+    priv fn permission() -> u32 = "chill_mac_notices_permission";
+    priv fn ask() = "chill_mac_notices_ask";
     priv fn show(item: u64, text: [u8]) = "chill_mac_notices_show";
     priv fn keep(items: [u64]) = "chill_mac_notices_keep";
 }
@@ -12,7 +14,15 @@ priv fn begin() -> bool needs { NotificationCentre } { NotificationCentre.start(
 pub layer Notices.Live: chill.Notices needs { NotificationCentre } {
     let started: bool = begin()
 
-    fn are_seen() -> bool { started }
+    fn permission() -> chill.Permission {
+        if !started { return .Refused }
+        match NotificationCentre.permission() {
+            0 => .NotAsked
+            1 => .Given
+            _ => .Refused
+        }
+    }
+    fn ask() { if started { NotificationCentre.ask() } }
     fn show(item: chill.Item) { if started { NotificationCentre.show(item.id, item.text) } }
     fn keep_only(ids: Vec<u64>) { if started { NotificationCentre.keep(ids) } }
 }

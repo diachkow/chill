@@ -58,6 +58,7 @@ The colours are in `pkg/look/palette.blood`, by role. Light and dark follow the 
 ```
 
 - **Order:** what matters most is the front card. The rules are in [SPEC.md](SPEC.md#order). Pressing a card puts it on top, and there it stays, in the menu bar and the widget too, until you finish it, put it off or press another. Nothing marks it: it is in front, and that says enough.
+- **A second click within 0.4 seconds counts for nothing,** and neither does a key that is held down. The next card is in the same place by then.
 - **Done** finishes the front card, **Tomorrow** puts it off. Done is always on the right, and Tomorrow on the left.
 - **A card that isn't due yet has Later instead of Tomorrow,** or Tomorrow would bring a far date closer. It goes to the very end of the stack, and its date stays. So you can leaf through all of them, once around. The next day they are back in their order, except those without a date: they keep their new place among themselves.
 - Alone in the stack and not due, a card has only Done, since nothing is behind it.
@@ -71,12 +72,12 @@ The colours are in `pkg/look/palette.blood`, by role. Light and dark follow the 
 
 One editor adds and changes items. It is a floating window in the upper middle of the screen, over any app.
 
-- It opens small, with only the text and the days, on "Any time". Type, press ↩, done. "Another day" adds the calendar, the time and the repeat.
+- It opens small, with only the text and the days, on "Any time". Type, press ↩, done. "Day & time" adds the calendar, the time and the repeat.
 - **The line under the text says what will happen.** If it can't be saved, it says why.
 - A repeat starts from the day you picked: every week on that weekday, every month on that date, the last day, or a weekday such as the second Tuesday.
 - "Archive" is only there when you change an item.
-- It closes when you save, press esc or click elsewhere. What you wrote is still there the next time, until you save it.
-- The text has one line, and shows a line break as ⏎.
+- It closes when you save, press esc or click elsewhere. A new text is still there the next time, until you save it. **Changes to an item are only made by saving:** closed without that, it is as it was.
+- The text has one line, and shows a line break as ⏎. A text too long for the front card scrolls there.
 
 ## Menu bar
 
@@ -97,7 +98,7 @@ A small stack as the icon, in the colour of the menu bar, without a number. Clic
   - Android's Back also starts at the edges of the screen. In the lowest 200 points of the card, the most Android allows, the swipe wins. Above, Back does.
   - Tapping again while a card still flies off does nothing, so that a double tap on Done can't finish two.
 - **The keyboard's return key begins a new line.** On the Mac that is ⇧↩, which a phone doesn't have. Save is right above the keyboard.
-- **The sheet stands on the keyboard and moves with it.** "Another day" puts the calendar where the keyboard was, and pressing the text brings the keyboard back.
+- **The sheet stands on the keyboard and moves with it.** "Day & time" puts the calendar where the keyboard was, and pressing the text brings the keyboard back.
 - **The widget is the front card, and nothing else:** blue if it is due, dark if it can wait, white if there is nothing. No buttons, since a home screen is touched by accident. A long text gets smaller, and you can resize it.
 - Login has one button until there is a server, and the settings no "Log in…".
 - It stays upright. On its side, a phone has no room to write above the keyboard.
@@ -109,7 +110,7 @@ A small stack as the icon, in the colour of the menu bar, without a number. Clic
 
 - **Settings:** what it is on the left, the control on the right, in small groups. A change counts at once, so there is no Save.
 - **Login:** the icon, the name, and one button for each way in. Google's button has to look the way Google asks for.
-- **Archive:** one line per item, the last one first. Each can be brought back or deleted, and deleting asks once.
+- **Archive:** one line per item, the last one first. Each can be brought back or deleted, and deleting asks once. "Keep" is where the bin was, so that pressing twice deletes nothing.
 
 ## Keys
 
@@ -121,14 +122,14 @@ A small stack as the icon, in the colour of the menu bar, without a number. Clic
 | ⌘Z | undo that, for 5 seconds |
 | ↩ | open the front card |
 | ⌘N ⌘, | new item, settings, in every window |
-| esc | back, or close |
+| esc | back, to all of the stack, or close |
 
 | Key | While you write |
 |---|---|
 | ↩ | save and close |
 | ⇧↩ | line break |
 | ⌘1 ⌘2 ⌘3 ⌘4 | any time, today, tomorrow, another day |
-| arrows | move through the days, once you are in the calendar |
+| arrows | move through the days, once you are in the calendar. ⇥ goes on to the time |
 | ⇥ | from one control to the next |
 | esc | close |
 

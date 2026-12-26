@@ -35,7 +35,7 @@ An item is either **active** or in the **archive**.
 | **Restore** | It comes back from the archive as it was, with its reminder |
 | **On top** | Pressing a card behind puts it first, everywhere, until you are done with it, put it off or press another one. There is only one. A new date after today also ends it |
 | **Later** | In the apps, for an item that isn't due yet: it goes behind all others for the rest of the day. Its date stays. Without a date, it also stays behind the others like it after that |
-| **Undo** | For 5 seconds, the apps can take back Done, Tomorrow and Later. The item is as it was before, and a repeating one is on its old date again |
+| **Undo** | For 5 seconds, or 30 with a screen reader, the apps can take back Done, Tomorrow and Later. The item is as it was before, and a repeating one is on its old date again |
 | **Delete** | It is gone for good. The apps offer it only in the archive, the CLI for any item |
 
 If two devices change the same item, the later change wins.
@@ -45,7 +45,7 @@ If two devices change the same item, the later change wins.
 There is one, for the window, the phone, the menu bar, the widget and the CLI. The first of these that fits an item says where it goes:
 
 1. **You put it on top**
-2. **It has its time now:** it is due, has a time of its own, and that is less than an hour away or was earlier today. The one whose hour began last
+2. **It has its time now:** it is due, has a time of its own, and that is less than an hour away or was earlier today. The one whose hour began last. Not if it was missed more than seven days ago
 3. **It is due:** missed in the last seven days, the oldest first, and then today's
 4. **It was missed longer ago.** It still reminds you every day, but no longer hides what is for today
 5. **It comes in the next seven days,** the nearest first
@@ -92,7 +92,7 @@ A reminder appears on one device. Before showing it, a device asks the server, a
 - **The phone asks 30 seconds later,** so it reminds you whenever the Mac didn't.
 - **If the phone can't reach the server, it reminds you anyway.** Twice is better than never.
 - The answer includes the item as it is now, so nothing finished or moved in the meantime is shown.
-- **A device that may not show notifications never asks,** so it can't take a reminder away from another one.
+- **A device that may not show notifications never asks,** so it can't take a reminder away from another one. The settings say so there, and so does the line under the text when you choose a date.
 
 The notification shows the text and one button, Done. Tapping it opens the item. If the item is finished elsewhere, the notification disappears when that device next hears of it.
 
@@ -107,7 +107,7 @@ The notification shows the text and one button, Done. Tapping it opens the item.
 
 So a reminder you set on the Mac for the next few minutes may reach the phone late. That is accepted for now.
 
-**Everything needs a connection.** Without one, the apps say so, keep what is already on the screen, and refuse changes. Text you typed is never lost: it stays in the field until it is saved. The phone keeps a copy of coming reminders, only so that they still appear.
+**Everything needs a connection.** Without one, the apps say so, keep what is already on the screen, and refuse changes. A new text you typed is never lost: it stays in the field until it is saved. The phone keeps a copy of coming reminders, only so that they still appear.
 
 ## Login
 
@@ -154,7 +154,7 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 - A menu bar icon. Clicking it shows the most important item and a button for a new one
 - A quick window for adding, which floats over whatever you are doing, as Raycast does
 - `chill://add` opens the quick window. In Raycast, that is a Quicklink with a hotkey, so no extension is needed
-- It starts at login if you want, and then shows only the icon. Closing the window or quitting from it leaves the icon running. Without that, the Mac can't remind you. Quit in the icon's panel ends it for good
+- It starts at login, and then shows only the icon. chill turns that on by itself when you first save an item with a date, and never again once you have decided it in the settings. Closing the window or quitting from it leaves the icon running. Without that, the Mac can't remind you. Quit in the icon's panel ends it for good
 - Changes made by the CLI show up within 2 seconds
 
 ## Phone app
@@ -163,7 +163,7 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 - **Android wakes chill for each reminder,** also when it is closed, after a restart, and while the phone sleeps. It is an exact alarm for the next one, set again after every change
 - If chill can't read its items when it is woken, such as with a full disk, it tries again 15 minutes later. A reminder may come late, but not never
 - The first time you save an item with a date, Android asks whether chill may notify you. If you refuse, the settings say so, and lead to where you can change it
-- An unsaved text survives Android ending the app in the background, but not you swiping it away
+- What you are writing survives Android ending the app in the background, but not you swiping it away
 - **A widget** for the home screen shows the item that matters most, the first of the order above, as the menu bar does on the Mac. Tapping it opens the app. It changes with every change in the app, an hour before an item has its time, and at midnight
 - Your items are left out of Google's backups, since "everything stays on this phone". So without an account, a lost phone means lost items
 - Android 9 or later, on 64-bit phones
@@ -193,7 +193,7 @@ pub shareable service Items {
 }
 pub shareable service Auth { fn user() -> Option<User>; fn enter() -> User; fn leave(); }
 pub shareable service Storage { ... }          // rows, without any rules
-pub shareable service Notices { fn are_seen() -> bool; fn show(item: Item); fn keep_only(ids: Vec<u64>); }
+pub shareable service Notices { fn permission() -> Permission; fn ask(); fn show(item: Item); fn keep_only(ids: Vec<u64>); }
 ```
 
 All but `Notices` can fail with `Problem`. These are the places where an implementation can be swapped.
@@ -263,6 +263,8 @@ Features are tested by using the built apps, and only severe harm gets a written
 
 ## Accepted for now
 
+- Android puts an app to sleep that you haven't opened for some months, and then nothing reminds you. That can hit a yearly reminder. App info → "Pause app activity if unused" turns it off.
+- Two programs that put different items on top in the same moment can leave both there. The next time ends it.
 - No connection, no changes.
 - A closed phone learns of changes late.
 - Everyone who logs in shares your free plan. If strangers use up a day's limit, it stops for you too.

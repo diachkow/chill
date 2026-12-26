@@ -49,6 +49,8 @@ pub fn look(java: u64, class: u64) {
     let _ = (java, class)
     let seen: Option<chill.Seen> = .None
     provide { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock.Live, std.sys.SystemFs } {
+        // In case this goes wrong in a way that nobody expects. The answer sets the right one.
+        try_again()
         let _ = ask(.Look, mut seen)
         chill.phone.Phone.changed()
     }
@@ -80,11 +82,13 @@ priv fn ask(ask: chill.Ask, mut seen: Option<chill.Seen>) -> chill.Answer
             if !(next is .Some(at) && at <= turn) { next = .Some(turn) }
         }
         chill.phone.wake(next)
-    } else if !answer.problem.is_empty() && (try chill.now()).ok() is .Some(now) {
-        // An alarm rings only once. Without a new one, a disk that was full for a moment would end all reminders.
-        chill.phone.wake(.Some(now.after(chill.Minute(15))))
-    }
+    } else if !answer.problem.is_empty() { try_again() }
     answer
+}
+
+/// An alarm rings only once. Without a new one, a disk that was full for a moment would end all reminders.
+priv fn try_again() needs { chill.phone.Phone, std.sys.Clock } {
+    if (try chill.now()).ok() is .Some(now) { chill.phone.wake(.Some(now.after(chill.Minute(15)))) }
 }
 
 // shortcut: on the thread that draws, which a file answers in well under a frame. A server needs a thread of its own.
@@ -322,6 +326,8 @@ priv fn take(mut s: Screen, ev: ui.engine.HostEvent, data: [u8])
         }
         ui.android.EV_EXTERNAL => {
             look_around(mut s.state)
+            // What woke the app may have set the alarm from items that have changed since. So this one looks again in any case.
+            s.seen = .None
             s.state.asks.push(.Look)
             settle(mut s)
             if ev.a == OPEN && data.len() == 8 { send(mut s, .Open(std.bytes.load_u64_le(data, 0))) }

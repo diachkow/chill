@@ -70,6 +70,7 @@ priv fn written(s: State, d: chill.look.Desk, note: Note, high: f32, wide: f32, 
             ui.android.Editor { height: high, ..note.text.clone() }.declare(mut v, "field", "", bare)
         }
         let (words, color) = if !note.problem.is_empty() { (chill.sentence(note.problem), d.danger) } else if
+            note.plan.remind is .Some(_) && s.is_silent() { ("Notifications are off, so nothing will remind you", d.danger) } else if
             note.plan.remind is .Some(remind) && s.news is .Some(news) { (remind.promise(news.now, news.settings), d.card.ink) } else {
             ("No reminder", d.card.ink)
         }
@@ -90,7 +91,7 @@ priv fn written(s: State, d: chill.look.Desk, note: Note, high: f32, wide: f32, 
 priv fn days(s: State, d: chill.look.Desk, note: Note, wide: f32, mut v: ui.View<Msg>) {
     let away = note.plan.away(s.today())
     let is_other = away is .Some(n) && n != 0 && n != 1
-    let other = if is_other && note.plan.remind is .Some(remind) { chill.button_wording(remind.due) } else { "Another day" }
+    let other = if is_other && note.plan.remind is .Some(remind) { chill.button_wording(remind.due) } else { "Day & time" }
     let choices: [(str, str, bool, chill.Step); 4] = [
         ("none", "Any time", away is .None, .NoDate), ("today", "Today", away == .Some(0), .In(0))
         ("tomorrow", "Tomorrow", away == .Some(1), .In(1)), ("other", other, is_other, .Choose)

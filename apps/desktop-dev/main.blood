@@ -24,13 +24,15 @@ pub fn main() -> u8 {
 
 /// Reminders go to `build/desktop/log`, not to the user's screen.
 priv layer Logged: chill.Notices needs { std.sys.Stdio } {
-    fn are_seen() -> bool { true }
+    fn permission() -> chill.Permission { .Given }
+    fn ask() {}
     fn show(item: chill.Item) { std.sys.Stdio.eprintln("reminds of ${item.id}: ${item.text}") }
     fn keep_only(ids: Vec<u64>) { let _ = ids.len() }
 }
 
 /// Never opens at login, whatever is pressed.
-priv layer Never: chill.mac.AtLogin {
+priv layer Never: chill.mac.AtLogin needs { std.sys.Stdio } {
     fn is_on() -> bool { false }
     fn set(on: bool) { let _ = on }
+    fn suggest() { std.sys.Stdio.eprintln("would open at login") }
 }

@@ -24,6 +24,13 @@ pub fn day_id(day: std.time.Date) -> ui.Id {
     ui.key("root").child("card").child("choices").child("calendar").child("days").child(std.time.format_date(day))
 }
 
+/// Where Tab leads from the days, which are one stop: forty would be in the way.
+priv fn choices_id() -> ui.Id { ui.key("root").child("card").child("choices") }
+
+priv fn month_id() -> ui.Id { choices_id().child("calendar").child("month").child("after") }
+
+priv fn time_id() -> ui.Id { choices_id().child("right").child("time").child("box").child("time") }
+
 pub fn draw_quick(s: State, mut v: ui.View<Msg>) {
     let d = chill.look.Desk.new()
     let e = s.editor()
@@ -88,6 +95,7 @@ priv fn typing(d: chill.look.Desk, size: f32, is_empty: bool) -> ui.Style {
 /// What ↩ will do, or why it did nothing.
 priv fn outcome(s: State, e: Editor) -> str {
     if !e.problem.is_empty() { return chill.sentence(e.problem) }
+    if e.plan.remind is .Some(_) && s.is_silent() { return "Notifications are off, so nothing will remind you" }
     if e.plan.remind is .Some(remind) { remind.promise(s.now(), s.settings()) } else { "No reminder" }
 }
 
@@ -97,7 +105,7 @@ priv fn days(s: State, d: chill.look.Desk, e: Editor, mut v: ui.View<Msg>) {
     let away = e.plan.away(today)
     v.row("days", ui.Box { h: .Fixed { pt: 46.0 }, align: .Center, gap: 20.0, pad: ui.Insets.xy(QUICK_EDGE + QUICK_WORDS, 0.0) }) { mut v =>
         let is_other = away is .Some(n) && n != 0 && n != 1
-        let other = if is_other && e.plan.remind is .Some(remind) { chill.button_wording(remind.due) } else { "Another day" }
+        let other = if is_other && e.plan.remind is .Some(remind) { chill.button_wording(remind.due) } else { "Day & time" }
         for (key, label, on, edit) in [
             ("none", "Any time", away is .None, chill.Step.NoDate), ("today", "Today", away == .Some(0), .In(0))
             ("tomorrow", "Tomorrow", away == .Some(1), .In(1)), ("other", other, is_other, .Choose)
@@ -117,6 +125,7 @@ priv fn calendar(s: State, d: chill.look.Desk, e: Editor, mut v: ui.View<Msg>) {
             let (ink, quiet) = (d.card.ink, d.card_quiet)
             symbol(s, Symbol { key: "before", name: "chevron.left", label: "Month before", ink, quiet }, .Edit(.Plan(.Turn(-1))), mut v)
             symbol(s, Symbol { key: "after", name: "chevron.right", label: "Month after", ink, quiet }, .Edit(.Plan(.Turn(1))), mut v)
+            if e.plan.remind is .Some(remind) && remind.due.month == e.plan.month.month { v.on_key(.Tab, ui.Mods {}, .Refocus(day_id(remind.due))) }
         }
         v.row("week", ui.Box {}) { mut v =>
             for day in chill.WEEKDAYS {
@@ -141,6 +150,9 @@ priv fn cell(s: State, d: chill.look.Desk, e: Editor, day: std.time.Date, mut v:
         for (key, by) in [(ui.KeyIn.Left, -1i64), (ui.KeyIn.Right, 1i64), (ui.KeyIn.Up, -7i64), (ui.KeyIn.Down, 7i64)] {
             v.on_key(key, ui.Mods {}, .Edit(.Plan(.Move(by))))
         }
+        v.on_key(.Enter, ui.Mods {}, .Save)
+        v.on_key(.Tab, ui.Mods {}, .Refocus(time_id()))
+        v.on_key(.Tab, ui.Mods { shift: true }, .Refocus(month_id()))
         if on { chill.look.paint(mut v, ui.Rect.new(1.0, 0.5, CELL - 2.0, CELL_HIGH - 1.0), d.card_accent, 9.0) }
         // The arrows move the chosen day itself, so it needs no ring.
         if !on { ring(s, v.scope_id(), d.card_accent, CELL, CELL_HIGH, 9.0, -1.0, mut v) }
@@ -154,14 +166,27 @@ priv fn cell(s: State, d: chill.look.Desk, e: Editor, day: std.time.Date, mut v:
 priv fn time(d: chill.look.Desk, e: Editor, settings: chill.Settings, mut v: ui.View<Msg>) {
     v.row("time", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center }) { mut v =>
         label(d, "At", 0.0, mut v)
-        let look = v.style(ui.Style {
-            font: ui.Font.aligned(TEXT, chill.look.MEDIUM, .Center), color: .Some(if e.time.value.is_empty() { d.card_quiet } else { d.card.ink })
-            caret_ink: .Some(d.card_accent), bg: .Some(ui.Color.from_rgb(0xffffff, 1.0)), radius: 7.0, border_w: 1.0
-            border: .Some(d.card.fill.mix_srgb(d.card.ink, 0.2))
-        })
-        let spec = ui.FieldSpec { w: .Fixed { pt: 70.0 }, h: .Fixed { pt: 28.0 }, style: look }
-        v.text_field("time", settings.remind_at.text(), e.time, spec) { move change => .Edit(.Time(move change)) }
-        v.on_key(.Enter, ui.Mods {}, .Save)
+        let used = ui.Font.aligned(TEXT, chill.look.MEDIUM, .Center)
+        // pkg/ui writes the name of an empty field into it. This one shows the time in the settings instead, from behind.
+        let is_empty = e.time.value.is_empty()
+        let edge = d.card.fill.mix_srgb(d.card.ink, 0.2)
+        let under = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xffffff, 1.0)), radius: 7.0, border_w: 1.0, border: .Some(edge) })
+        v.stack("box", ui.Box { style: under, w: .Fixed { pt: 70.0 }, h: .Fixed { pt: 28.0 } }) { mut v =>
+            if is_empty {
+                v.row("usual", ui.Box { h: .Fill, align: .Center }) { mut v =>
+                    v.text_box("words", settings.remind_at.text(), .Fill, .Hug, v.style(ui.Style { font: used, color: .Some(d.card_quiet) }))
+                    v.decorative()
+                }
+            }
+            let look = v.style(ui.Style {
+                font: used, color: .Some(if is_empty { ui.Color.clear() } else { d.card.ink }), caret_ink: .Some(d.card_accent)
+                bg: .Some(ui.Color.clear()), radius: 7.0
+            })
+            let spec = ui.FieldSpec { w: .Fixed { pt: 70.0 }, h: .Fixed { pt: 28.0 }, style: look }
+            v.text_field("time", "At", e.time, spec) { move change => .Edit(.Time(move change)) }
+            v.on_key(.Enter, ui.Mods {}, .Save)
+            if e.plan.remind is .Some(remind) { v.on_key(.Tab, ui.Mods { shift: true }, .Refocus(day_id(remind.due))) }
+        }
     }
 }
 

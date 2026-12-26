@@ -148,8 +148,9 @@ priv fn archived(s: State, item: chill.Item, room: f32, mut v: ui.View<Msg>) {
             let taken = v.measure_text("KeepDelete", used) + 36.0
             chill.look.text(mut v, "text", chill.look.cut(mut v, name, size, chill.look.PLAIN, room - taken), size, chill.look.PLAIN, ink)
             v.space()
-            word(keep, .Delete(item.id), mut v)
+            // Where the bin was is Keep, or pressing twice by mistake would delete it.
             word(gone, .Act { id: item.id, deed: .Delete }, mut v)
+            word(keep, .Delete(item.id), mut v)
         } else {
             chill.look.text(mut v, "text", chill.look.cut(mut v, name, size, chill.look.PLAIN, room - 100.0), size, chill.look.PLAIN, ink)
             v.space()

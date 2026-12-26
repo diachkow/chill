@@ -45,13 +45,17 @@ There are no folders, tags, priorities or badges, and nothing asks for your atte
 **macOS 15 or later, on Apple silicon:** paste this into Terminal. To update, quit chill in the menu bar and do the same again.
 
 ```sh
-curl -fL https://github.com/diachkow/chill/releases/latest/download/chill-mac.tar.gz | tar -xz -C /Applications
-open /Applications/chill.app
+cd /tmp && curl -fLO https://github.com/diachkow/chill/releases/latest/download/chill-mac.tar.gz &&
+  rm -rf /Applications/chill.app && tar -xzf chill-mac.tar.gz -C /Applications && open /Applications/chill.app
 ```
 
-You can also [download it](https://github.com/diachkow/chill/releases/latest/download/chill-mac.tar.gz) in a browser. Then macOS refuses to open it the first time, because chill isn't registered with Apple: allow it in System Settings → Privacy & Security → Open Anyway.
+You can also [download it](https://github.com/diachkow/chill/releases/latest/download/chill-mac.tar.gz) in a browser, and move chill to your Applications folder. Then macOS refuses to open it the first time, because chill isn't registered with Apple: allow it in System Settings → Privacy & Security → Open Anyway.
 
-The command line is inside the app: `sudo ln -s /Applications/chill.app/Contents/MacOS/chill /usr/local/bin/chill`
+The command line is inside the app. This makes it available:
+
+```sh
+sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/chill.app/Contents/MacOS/chill /usr/local/bin/chill
+```
 
 You need no account, and your items stay on your device. For now, each device has a list of its own. Sharing one between them is [what comes next](docs/ROADMAP.md).
 

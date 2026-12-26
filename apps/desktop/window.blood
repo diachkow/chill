@@ -139,8 +139,9 @@ priv fn archived(s: State, p: chill.look.Palette, item: chill.Item, room: f32, m
         v.space()
         if is_asking {
             v.row("sure", ui.Box { w: .Hug, gap: 14.0 }) { mut v =>
-                word(s, Word { key: "keep", label: "Keep", ink, quiet: ink }, .Delete(item.id), mut v)
+                // Where the bin was is Keep, or pressing twice by mistake would delete it.
                 word(s, Word { key: "really", label: "Delete for good", on: true, ink: p.danger, quiet: p.danger }, .Act { id: item.id, deed: .Delete }, mut v)
+                word(s, Word { key: "keep", label: "Keep", ink, quiet: ink }, .Delete(item.id), mut v)
             }
         } else {
             let name = item.first_line()
@@ -155,6 +156,9 @@ priv fn settings(s: State, p: chill.look.Palette, news: chill.News, mut v: ui.Vi
         v.row("title", ui.Box { pad: chill.look.sides(14.0, 0.0, 0.0, 0.0) }) { mut v => chill.look.text(mut v, "words", "Settings", 26.0, chill.look.BOLD, p.ink) }
         group(p, "reminders", mut v) { mut v =>
             setting(p, "time", "Remind me at", "For items with a day but no time", false, mut v) { mut v => time_field(s, p, mut v) }
+            if s.is_silent() {
+                setting(p, "blocked", "Notifications are off", "Allow them in System Settings to be reminded", true, mut v) { mut _v => {} }
+            }
             setting(p, "opens", "Open when this Mac starts", "Reminders only come while chill is open", true, mut v) { mut v =>
                 switch(s, p, "switch", "Open when this Mac starts", s.opens_at_login, .AtLogin(!s.opens_at_login), mut v)
             }

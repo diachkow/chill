@@ -63,7 +63,9 @@ pub fn show_first(items: Vec<view chill.Item>, today: std.time.Date) needs { Pho
 
 /// Reminders as Android's notifications.
 pub layer Notices.Live: chill.Notices needs { Phone } {
-    fn are_seen() -> bool { Phone.may_notify() }
+    fn permission() -> chill.Permission { if Phone.may_notify() { .Given } else { .Refused } }
+    /// Only a screen can ask, so the app does it when you save an item with a date.
+    fn ask() {}
     fn show(item: chill.Item) { Phone.show(item.id, item.text) }
     fn keep_only(ids: Vec<u64>) { Phone.keep(ids) }
 }

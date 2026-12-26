@@ -32,6 +32,12 @@ pub fn Minute.parse(text: str) -> Option<Minute> {
     Minute.check(hours * 60 + minutes)
 }
 
+/// Reads what someone types in a hurry, too: `18`, `930`, `1830`.
+pub fn Minute.guess(text: str) -> Option<Minute> {
+    if digits(text) is .None { return Minute.parse(text) }
+    if text.len() > 2 { Minute.parse("${text[..text.len() - 2]}:${text[text.len() - 2..]}") } else { Minute.parse("$text:00") }
+}
+
 pub fn Minute.text(m: Minute) -> str {
     let count = m.to_u64()
     let minutes = count % 60

@@ -24,12 +24,14 @@ pub struct State {
     pub main_open: bool
     /// Whether it has to come in front of the other apps. It may be open, but behind them.
     pub is_wanted: bool = false
-    /// The quick window writes a new item, or changes `old` if there is one. A text you haven't saved stays in either.
+    /// The quick window writes a new item, or changes `old` if there is one. Closed without saving, it keeps only the new one.
     pub quick_open: bool = false
     pub fresh: Editor
     pub old: Option<Editor> = .None
-    /// Whether the last `Save` has no answer yet.
-    pub is_saving: bool = false
+    /// What was sent off to be saved, until the answer comes.
+    priv saving: Option<Editor> = .None
+    /// The item whose reminder you clicked before the first answer was there.
+    priv awaited: Option<u64> = .None
     pub quick_at: chill.mac.Corner = chill.mac.Corner {}
     pub panel_open: bool = false
     pub panel_at: chill.mac.Corner = chill.mac.Corner {}
@@ -41,6 +43,8 @@ pub struct State {
     pub deleting: Option<u64> = .None
     /// The item you just finished or put off, as it was before. For a moment you can take that back.
     pub undo: Option<chill.Item> = .None
+    /// When you last finished a card or put one off, or tried to.
+    priv acted: u64 = 0
     /// Tells one such moment from the next.
     priv undos: u64 = 0
     /// The time in the settings, as typed.
@@ -100,14 +104,17 @@ pub enum Msg {
 
 pub fn State.new(looks: chill.mac.Looks, now: chill.Moment) -> State needs { chill.mac.AtLogin } {
     let opens_at_login = chill.mac.AtLogin.is_on()
-    // Who has it open at login wants only the icon then. The window is a click away.
-    State { looks, main_open: !opens_at_login, fresh: Editor.blank(now.day), started: now, opens_at_login, asks: [.Look] }
+    // The window opens with `Reopen`, which doesn't come at login.
+    State { looks, main_open: false, fresh: Editor.blank(now.day), started: now, opens_at_login, asks: [.Look] }
 }
 
 /// Whether somebody uses it, with an account or without.
 pub fn State.is_in(s: State) -> bool { s.news is .Some(news) && news.user is .Some(_) }
 
 pub fn State.settings(s: State) -> chill.Settings { if s.news is .Some(news) { news.settings } else { chill.Settings {} } }
+
+/// Whether you said no to reminders.
+pub fn State.is_silent(s: State) -> bool { s.news is .Some(news) && news.permission is .Refused }
 
 /// As of the last answer.
 pub fn State.now(s: State) -> chill.Moment { if s.news is .Some(news) { news.now } else { s.started } }
@@ -143,6 +150,8 @@ priv fn first_of(items: Vec<view chill.Item>) -> Option<view chill.Item> {
 priv const PATIENCE: u64 = 1_000_000_000
 /// The longest a click takes, in nanoseconds.
 priv const MOMENT: u64 = 300_000_000
+/// Between the clicks of a double one, at most, in nanoseconds.
+priv const DOUBLE: u64 = 400_000_000
 
 priv fn focus(mut s: State, place: Place, id: ui.Id) needs { std.sys.Clock } {
     s.wish = .Some(Wish { place, id, until: std.sys.Clock.now() + PATIENCE })
@@ -161,6 +170,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
         .OpenMain(page) => open_main(mut s, page)
         .Quit => cmds.quit()
         .Back => {
+            // From the stack, to all of it.
+            if s.page is .Stack && !s.is_spread { s.filter = .All }
             s.page = .Stack
             s.is_spread = false
             s.deleting = .None
@@ -201,7 +212,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
             s.old = .None
             close(mut s, .Quick)
         }
-        .Act { id, deed } => act(mut s, id, move deed, mut cmds)
+        .Act { id, deed } => if !(deed is .Finish | .PutOff | .PutLast) || is_meant(mut s) { act(mut s, id, move deed, mut cmds) }
         .Undo => if s.undo is .Some(was) {
             s.asks.push(.Act { id: was.id, deed: .Undo(was.clone()) })
             if !s.filter.fits(was, s.today()) { s.filter = .All }
@@ -226,12 +237,21 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
     }
 }
 
+/// Whether it isn't the second click of a double one, or a key that is held down. The next card is in the same place by then, and
+/// Undo only brings back the last.
+priv fn is_meant(mut s: State) -> bool needs { chill.mac.Mac, std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    let is_new = now - s.acted > DOUBLE && !chill.mac.Mac.key_repeats()
+    s.acted = now
+    is_new
+}
+
 priv fn act(mut s: State, id: u64, move deed: chill.Deed, mut cmds: ui.Cmds<Msg>) {
     s.undo = .None
     if deed is .Finish | .PutOff | .PutLast && s.news is .Some(news) {
         s.undo = news.active_item(id)
         s.undos += 1
-        cmds.after(std.time.seconds(chill.UNDO_SECONDS), .Forget(s.undos))
+        cmds.after(std.time.seconds(chill.undo_time(s.looks.is_read)), .Forget(s.undos))
     }
     if deed is .Delete { s.deleting = .None }
     s.asks.push(.Act { id, deed })
@@ -242,18 +262,26 @@ priv fn save_time(mut s: State) {
     if chill.Minute.parse(s.remind_at.value.trim()) is .Some(minute) && minute != s.settings().remind_at { s.asks.push(.RemindAt(minute)) }
 }
 
-priv fn receive(mut s: State, move answer: chill.Answer) {
+priv fn receive(mut s: State, move answer: chill.Answer) needs { chill.mac.AtLogin, chill.mac.Mac, std.sys.Clock } {
     let chill.Answer { is_save, problem, news } = move answer
-    if is_save {
-        s.is_saving = false
+    if is_save && std.mem.take(mut s.saving) is .Some(sent) {
         if problem.is_empty() {
             // Only now, so that nothing you wrote gets lost.
-            if s.old is .Some(_) { s.old = .None } else { s.fresh = Editor.blank(s.today()) }
-            close(mut s, .Quick)
+            if sent.id is .None { s.fresh = Editor.blank(s.today()) }
+            // Unless you have opened another one since.
+            if s.editor().id == sent.id { close(mut s, .Quick) }
+            // What you just saved should be in sight.
+            if !s.filter.fits(chill.Item { id: 0, text: "", remind: sent.plan.remind.clone() }, s.today()) { s.filter = .All }
+            if sent.plan.remind is .Some(_) {
+                chill.mac.AtLogin.suggest()
+                s.opens_at_login = chill.mac.AtLogin.is_on()
+            }
         } else {
-            let editor = s.editor()
-            editor.problem = problem.clone()
-            keep(mut s, move editor)
+            // Back again, even if you have closed it.
+            sent.problem = problem.clone()
+            s.old = if sent.id is .Some(_) { .Some(sent.clone()) } else { .None }
+            if sent.id is .None { s.fresh = move sent }
+            open_quick(mut s)
         }
     }
     // What didn't work can't be undone.
@@ -262,6 +290,7 @@ priv fn receive(mut s: State, move answer: chill.Answer) {
     if news is .Some(latest) {
         if s.news is .None { s.remind_at.set(latest.settings.remind_at.text()) }
         s.news = .Some(move latest)
+        if std.mem.take(mut s.awaited) is .Some(id) { open_item(mut s, id) }
     }
 }
 
@@ -304,14 +333,17 @@ priv fn follow_keyboard(mut s: State, place: Place, has_it: bool) needs { std.sy
     }
 }
 
-/// What you wrote stays, for when it opens again.
+/// A new item stays, for when it opens again. Changes to an old one are only made by saving them.
 priv fn close(mut s: State, place: Place) {
     match place {
         .Main => {
             s.main_open = false
             s.deleting = .None
         }
-        .Quick => s.quick_open = false
+        .Quick => {
+            s.quick_open = false
+            s.old = .None
+        }
         .Panel => s.panel_open = false
     }
 }
@@ -341,7 +373,10 @@ priv fn open_quick(mut s: State) needs { chill.mac.Mac, std.sys.Clock } {
 }
 
 priv fn open_item(mut s: State, id: u64) needs { chill.mac.Mac, std.sys.Clock } {
-    let .Some(news) = s.news else { return }
+    let .Some(news) = s.news else {
+        s.awaited = .Some(id)
+        return
+    }
     let is_same = s.old is .Some(old) && old.id == .Some(id)
     if !is_same {
         // It may be gone since the notification came.
@@ -356,20 +391,22 @@ priv fn change(mut s: State, edit: Edit) needs { std.sys.Clock } {
     // The keyboard goes along with the day.
     let follows = edit is .Plan(step) && step is .Choose | .Move(_)
     let changed = s.editor()
+    // It is on its way already.
+    if s.saving is .Some(sent) && sent.id == changed.id { return }
     changed.apply(edit, today)
     if follows && changed.plan.remind is .Some(remind) { focus(mut s, .Quick, day_id(remind.due)) }
     keep(mut s, move changed)
 }
 
 priv fn save(mut s: State) {
-    if s.is_saving { return }
+    if s.saving is .Some(_) { return }
     let editor = s.editor()
     if !editor.is_time_clear() {
         editor.problem = "That is not a time like 14:30"
         keep(mut s, move editor)
         return
     }
-    s.is_saving = true
+    s.saving = .Some(editor.clone())
     // Undoing would bring back its old date.
     s.undo = .None
     s.asks.push(.Save { id: editor.id, draft: editor.draft() })

@@ -33,7 +33,7 @@ pub fn Editor.of(item: chill.Item, today: std.time.Date) -> Editor {
 pub fn Editor.draft(e: Editor) -> chill.Draft { chill.Draft { text: e.text.value.replace(BREAK, "\n"), remind: e.plan.remind.clone() } }
 
 /// Whether what is typed as the time is one, or nothing.
-pub fn Editor.is_time_clear(e: Editor) -> bool { e.time.value.trim().is_empty() || chill.Minute.parse(e.time.value.trim()) is .Some(_) }
+pub fn Editor.is_time_clear(e: Editor) -> bool { e.time.value.trim().is_empty() || chill.Minute.guess(e.time.value.trim()) is .Some(_) }
 
 pub fn Editor.apply(mut e: Editor, edit: Edit, today: std.time.Date) {
     e.problem = ""
@@ -42,7 +42,7 @@ pub fn Editor.apply(mut e: Editor, edit: Edit, today: std.time.Date) {
         .Break => { let _ = e.text.commit(BREAK, 0) }
         .Time(change) => {
             let _ = e.time.apply_change(change)
-            e.plan.apply(.At(chill.Minute.parse(e.time.value.trim())), today)
+            e.plan.apply(.At(chill.Minute.guess(e.time.value.trim())), today)
         }
         .Plan(step) => {
             if step is .NoDate { e.time.set("") }

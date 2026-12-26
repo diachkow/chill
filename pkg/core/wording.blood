@@ -52,6 +52,8 @@ pub fn Remind.promise(r: Remind, now: Moment, settings: Settings) -> str {
         let from = if first <= tomorrow { day } else { date_wording(first, now.day) }
         return sentence("${repeat.wording()} at ${at.text()} from $from, then daily until done")
     }
+    // The day you chose, and not only the one that is left.
+    if due == now.day && first > due { return "For today, reminding from tomorrow at ${at.text()} until done" }
     sentence("$day at ${at.text()}, then daily until done")
 }
 

@@ -24,7 +24,7 @@ pub struct State {
     pub undo: Option<Undo> = .None
     /// Tells one such moment from the next.
     priv undos: u64 = 0
-    /// The sheet writes a new item, or changes `old` if there is one. A text you haven't saved stays in either.
+    /// The sheet writes a new item, or changes `old` if there is one. Closed without saving, it keeps only the new one.
     pub is_writing: bool = false
     pub fresh: Note
     pub old: Option<Note> = .None
@@ -136,6 +136,11 @@ pub fn State.is_in(s: State) -> bool { s.news is .Some(news) && news.user is .So
 
 pub fn State.settings(s: State) -> chill.Settings { if s.news is .Some(news) { news.settings } else { chill.Settings {} } }
 
+/// Whether you said no to reminders. Android asks when you save the first item with a date, and before that this isn't known.
+pub fn State.is_silent(s: State) -> bool {
+    !s.phone.may_notify && s.news is .Some(news) && news.active.any({ item => item.remind is .Some(_) })
+}
+
 /// What the filter lets through, the front one first.
 pub fn State.stack(s: State) -> Vec<view chill.Item> {
     let news: view chill.News = if s.news is .Some(news) { news } else { return [] }
@@ -221,8 +226,7 @@ priv fn remember(mut s: State, id: u64, deed: chill.Deed, mut cmds: ui.Cmds<Msg>
     let .Some(was) = news.active_item(id) else { return }
     s.undo = .Some(Undo { was, went })
     s.undos += 1
-    // Whoever has it read out needs longer.
-    cmds.after(std.time.seconds(if s.phone.is_read { 30 } else { chill.UNDO_SECONDS }), .Forget(s.undos))
+    cmds.after(std.time.seconds(chill.undo_time(s.phone.is_read)), .Forget(s.undos))
 }
 
 /// The card comes back from where it went.
@@ -263,9 +267,10 @@ priv fn write(mut s: State, mut cmds: ui.Cmds<Msg>) {
     cmds.focus(if s.note().is_picking { ui.Id.none() } else { text_id() })
 }
 
-/// What you wrote stays, for when it opens again.
+/// A new item stays, for when it opens again. Changes to an old one are only made by saving them.
 priv fn shut(mut s: State, mut cmds: ui.Cmds<Msg>) {
     s.is_writing = false
+    s.old = .None
     cmds.focus(ui.Id.none())
 }
 
@@ -437,37 +442,59 @@ priv fn digits_in(e: ui.android.Editor, rgb: u32) -> ui.android.Editor {
     ui.android.Editor { size: DIGITS, line_height: DIGITS * 1.2, height: DIGITS * 1.2, rgb, ..e.clone() }
 }
 
-/// A text you haven't saved, for Android to keep. Empty if there is none.
+/// What you haven't saved, for Android to keep.
 @derive(std.Json)
-priv struct Kept { id: Option<u64>, text: str, due: Option<str>, at: Option<str>, repeat: Option<str>, is_writing: bool, is_picking: bool }
+priv struct Kept { fresh: KeptNote, old: Option<KeptNote>, is_writing: bool }
 
-pub fn State.keep(s: State) -> str {
-    let note = s.note()
-    if note.text.value.is_empty() { return "" }
-    let text = note.text.value.clone()
-    let kept = Kept {
-        id: note.id, text, due: .None, at: .None, repeat: .None, is_writing: s.is_writing, is_picking: note.is_picking
+@derive(std.Json)
+priv struct KeptNote {
+    id: Option<u64>
+    text: str
+    due: Option<str>
+    at: Option<str>
+    repeat: Option<str>
+    planned: Option<str>
+    is_picking: bool
+}
+
+priv fn Note.kept(note: Note) -> KeptNote {
+    let kept = KeptNote {
+        id: note.id, text: note.text.value.clone(), due: .None, at: .None, repeat: .None, planned: .None, is_picking: note.is_picking
     }
     if note.plan.remind is .Some(remind) {
         kept.due = .Some(std.time.format_date(remind.due))
         if remind.at is .Some(at) { kept.at = .Some(at.text()) }
         if remind.repeat is .Some(repeat) { kept.repeat = .Some(repeat.text()) }
+        if remind.planned is .Some(day) { kept.planned = .Some(std.time.format_date(day)) }
     }
-    std.json.encode(kept)
+    kept
+}
+
+priv fn KeptNote.note(kept: KeptNote, today: std.time.Date) -> Note {
+    let remind: Option<chill.Remind> = .None
+    if day_of(kept.due) is .Some(due) {
+        let at: Option<chill.Minute> = if kept.at is .Some(time) { chill.Minute.parse(time) } else { .None }
+        let repeat: Option<chill.Repeat> = if kept.repeat is .Some(rhythm) { chill.Repeat.parse(rhythm) } else { .None }
+        remind = .Some(chill.Remind { due, at, repeat, planned: day_of(kept.planned) })
+    }
+    Note { id: kept.id, text: writing(kept.text), plan: chill.Plan.of(remind, today), is_picking: kept.is_picking }
+}
+
+priv fn day_of(text: Option<str>) -> Option<std.time.Date> { if text is .Some(day) { (try std.time.parse_date(day)).ok() } else { .None } }
+
+/// Empty if there is nothing to keep.
+pub fn State.keep(s: State) -> str {
+    if s.old is .None && s.fresh.text.value.is_empty() { return "" }
+    let old: Option<KeptNote> = if s.old is .Some(note) { .Some(note.kept()) } else { .None }
+    std.json.encode(Kept { fresh: s.fresh.kept(), old, is_writing: s.is_writing })
 }
 
 /// Gives true if you were typing.
 pub fn State.bring_back(mut s: State, data: [u8]) -> bool {
     // Written by another version, perhaps. Then there is nothing to bring back.
     let kept = std.json.decode_bytes<Kept>(data) catch { std.json.Bad { .. } => return false }
-    let remind: Option<chill.Remind> = .None
-    if kept.due is .Some(day) && (try std.time.parse_date(day)).ok() is .Some(due) {
-        let at: Option<chill.Minute> = if kept.at is .Some(time) { chill.Minute.parse(time) } else { .None }
-        let repeat: Option<chill.Repeat> = if kept.repeat is .Some(rhythm) { chill.Repeat.parse(rhythm) } else { .None }
-        remind = .Some(chill.Remind { due, at, repeat })
-    }
-    let note = Note { id: kept.id, text: writing(kept.text), plan: chill.Plan.of(remind, s.today()), is_picking: kept.is_picking }
-    if kept.id is .Some(_) { s.old = .Some(move note) } else { s.fresh = move note }
+    s.fresh = kept.fresh.note(s.today())
+    if kept.old is .Some(old) { s.old = .Some(old.note(s.today())) }
     s.is_writing = kept.is_writing && s.is_in()
-    s.is_writing && !kept.is_picking
+    s.is_writing && !s.note().is_picking
 }

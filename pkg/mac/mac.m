@@ -60,6 +60,14 @@ bool chill_mac_next(uint32_t *what, uint64_t *item) {
     (void)event; (void)reply;
     chill_mac_tell(CHILL_REOPEN, 0);
 }
+// Opened by you, and not at login, by a link or by a click on a reminder. Those don't want the window.
+- (void)launched:(NSNotification *)note {
+    NSAppleEventDescriptor *event = NSAppleEventManager.sharedAppleEventManager.currentAppleEvent;
+    bool at_login = event.eventID == kAEOpenApplication
+        && [event paramDescriptorForKeyword:keyAEPropData].enumCodeValue == keyAELaunchedAsLogInItem;
+    NSNumber *is_plain = note.userInfo[NSApplicationLaunchIsDefaultLaunchKey];
+    if (!at_login && (!is_plain || is_plain.boolValue) && !note.userInfo[NSApplicationLaunchUserNotificationKey]) chill_mac_tell(CHILL_REOPEN, 0);
+}
 - (void)quit:(id)sender {
     (void)sender;
     chill_mac_tell(CHILL_QUIT, 0);
@@ -75,17 +83,21 @@ bool chill_mac_next(uint32_t *what, uint64_t *item) {
 
 static ChillWatcher *g_watcher;
 
-// pkg/ui names a chord by the letter the current layout types, so Cmd+N does nothing on a Ukrainian one. It asks through
-// this method only, so answer with the letter that is at that place on a US keyboard.
+// pkg/ui names a chord by what the current layout types, so Cmd+N does nothing on a Ukrainian one. It asks through this method
+// only, so answer with what is at that place on a US keyboard, unless the layout has a Latin letter there.
 static const char us[] = "`1234567890-=qwertyuiop[]\\asdfghjkl;'zxcvbnm,./";
 static const uint8_t codes[] = {50, 18, 19, 20, 21, 23, 22, 26, 28, 25, 29, 27, 24, 12, 13, 14, 15, 17, 16, 32, 34, 31, 35, 33,
                                 30, 42, 0, 1, 2, 3, 5, 4, 38, 40, 37, 41, 39, 6, 7, 8, 9, 11, 45, 46, 43, 47, 44};
 _Static_assert(sizeof codes == 47 && sizeof us == 48, "one code for every key");
 static NSString *(*g_applying)(id, SEL, NSEventModifierFlags);
 static NSString *by_place(NSEvent *self, SEL cmd, NSEventModifierFlags flags) {
-    if (flags == 0)
+    if (flags == 0) {
+        // A letter stands where the layout has it, such as Z on a German keyboard.
+        NSString *letter = g_applying(self, cmd, flags).lowercaseString;
+        if (letter.length == 1 && [letter characterAtIndex:0] >= 'a' && [letter characterAtIndex:0] <= 'z') return letter;
         for (size_t i = 0; i < sizeof codes; i++)
             if (codes[i] == self.keyCode) return [NSString stringWithFormat:@"%c", us[i]];
+    }
     return g_applying(self, cmd, flags);
 }
 
@@ -103,6 +115,8 @@ int32_t chill_mac_start(void) {
     [NSApp addObserver:g_watcher forKeyPath:@"effectiveAppearance" options:0 context:NULL];
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:g_watcher selector:@selector(changed:)
         name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:g_watcher selector:@selector(launched:)
+        name:NSApplicationDidFinishLaunchingNotification object:nil];
     NSAppleEventManager *events = NSAppleEventManager.sharedAppleEventManager;
     [events setEventHandler:g_watcher andSelector:@selector(link:reply:) forEventClass:kInternetEventClass andEventID:kAEGetURL];
     Method applying = class_getInstanceMethod(NSEvent.class, @selector(charactersByApplyingModifiers:));
@@ -146,12 +160,13 @@ void chill_mac_show_icon(void) {
     g_icon.button.action = @selector(pressed:);
 }
 
-// Bit 0 is dark, 1 Reduce Motion.
+// Bit 0 is dark, 1 Reduce Motion, 2 VoiceOver.
 uint32_t chill_mac_looks(void) {
     NSAppearanceName best = [NSApp.effectiveAppearance
         bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
     return ([best isEqual:NSAppearanceNameDarkAqua] ? 1u : 0u)
-        | (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? 2u : 0u);
+        | (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? 2u : 0u)
+        | (NSWorkspace.sharedWorkspace.isVoiceOverEnabled ? 4u : 0u);
 }
 
 // Where a panel `width` wide goes under the icon: its left edge, and its top edge counted from the bottom of the screen.
@@ -209,8 +224,19 @@ void chill_mac_set_in_dock(bool on) {
 
 bool chill_mac_opens_at_login(void) { return SMAppService.mainAppService.status == SMAppServiceStatusEnabled; }
 
+static NSString *const LOGIN_DECIDED = @"openAtLoginDecided";
+
 // False if macOS refused.
 bool chill_mac_open_at_login(bool on) {
+    [NSUserDefaults.standardUserDefaults setBool:YES forKey:LOGIN_DECIDED];
     SMAppService *app = SMAppService.mainAppService;
     return on ? [app registerAndReturnError:nil] : [app unregisterAndReturnError:nil];
 }
+
+// Turns it on, unless it was ever turned on or off before.
+void chill_mac_open_at_login_once(void) {
+    if (![NSUserDefaults.standardUserDefaults boolForKey:LOGIN_DECIDED]) chill_mac_open_at_login(true);
+}
+
+// Whether the key that was pressed last is still held down, and only repeats itself.
+bool chill_mac_key_repeats(void) { return NSApp.currentEvent.type == NSEventTypeKeyDown && NSApp.currentEvent.isARepeat; }

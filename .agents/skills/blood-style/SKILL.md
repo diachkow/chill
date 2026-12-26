@@ -65,6 +65,7 @@ priv fn explain(input: str) -> str {
 - A layer is named after its service: `Storage.Sqlite`, `Notices.Live`.
 - Add a service only where the outside world begins, in the core's words: `save a note`, not `run a query`. Don't wrap a service in functions that only pass the call on.
 - State belongs in the layer that needs it. A layer around another of the same service adds to it, without the caller knowing.
+
 ## Files and names
 
 - A file per topic (`note.blood`, `reminder.blood`), all with the package's namespace. Not per kind of code: no `types`, `utils`, `helpers`.

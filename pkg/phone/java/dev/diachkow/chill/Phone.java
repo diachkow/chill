@@ -88,7 +88,8 @@ public final class Phone extends Application {
         PendingIntent open = PendingIntent.getActivity(app, 0,
             new Intent(app, MainActivity.class).setData(address).putExtra(ITEM, item), flags);
         PendingIntent done = PendingIntent.getBroadcast(app, 0,
-            new Intent(app, Wake.class).setData(address).putExtra(ITEM, item), flags);
+            // Once, or a second tap on Done would finish the next day of an item that repeats.
+            new Intent(app, Wake.class).setData(address).putExtra(ITEM, item), flags | PendingIntent.FLAG_ONE_SHOT);
         Notification notice = new Notification.Builder(app, REMINDERS)
             .setSmallIcon(R.drawable.tray)
             .setColor(app.getColor(R.color.accent))
@@ -128,7 +129,7 @@ public final class Phone extends Application {
         views.setTextViewText(R.id.when, new String(when, StandardCharsets.UTF_8));
         views.setViewVisibility(R.id.when, when.length > 0 ? View.VISIBLE : View.GONE);
         for (int id : new int[] { R.id.text, R.id.when }) {
-            // By name, it follows day and night. Before Android 12, only with the next change.
+            // By name, it follows day and night. Before Android 12 it can't, and the widget looks the same by night.
             if (Build.VERSION.SDK_INT >= 31) views.setColor(id, "setTextColor", ink);
             else views.setTextColor(id, app.getColor(ink));
         }

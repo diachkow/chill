@@ -34,20 +34,35 @@ bool chill_mac_notices_start(void) {
     return true;
 }
 
-// Asks for permission with the first reminder, not when the app starts.
+// 0 if you never said, 1 if you allowed it, 2 if not. Not for the main thread: macOS takes a moment to answer.
+uint32_t chill_mac_notices_permission(void) {
+    __block uint32_t said = 0;
+    dispatch_semaphore_t answered = dispatch_semaphore_create(0);
+    [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        said = settings.authorizationStatus == UNAuthorizationStatusNotDetermined ? 0 : settings.authorizationStatus == UNAuthorizationStatusDenied ? 2 : 1;
+        dispatch_semaphore_signal(answered);
+    }];
+    dispatch_semaphore_wait(answered, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
+    return said;
+}
+
+// Shows macOS's own question. Once while the app runs, since it stays there until you answer.
+void chill_mac_notices_ask(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
+            completionHandler:^(BOOL granted, NSError *error) { (void)granted; (void)error; }];
+    });
+}
+
 void chill_mac_notices_show(uint64_t item, const uint8_t *text, size_t length) {
     UNMutableNotificationContent *content = [UNMutableNotificationContent new];
     content.title = [[NSString alloc] initWithBytes:text length:length encoding:NSUTF8StringEncoding] ?: @"";
     content.categoryIdentifier = @"item";
     content.sound = UNNotificationSound.defaultSound;
     NSString *name = [NSString stringWithFormat:@"%llu", item];
-    UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
-    [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
-        completionHandler:^(BOOL granted, NSError *error) {
-            (void)error;
-            if (granted) [center addNotificationRequest:[UNNotificationRequest requestWithIdentifier:name content:content trigger:nil]
-                withCompletionHandler:nil];
-        }];
+    [UNUserNotificationCenter.currentNotificationCenter
+        addNotificationRequest:[UNNotificationRequest requestWithIdentifier:name content:content trigger:nil] withCompletionHandler:nil];
 }
 
 // Takes away every reminder but those of `items`.
