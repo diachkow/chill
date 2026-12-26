@@ -19,6 +19,8 @@ pub struct State {
     pub filter: chill.Filter = .All
     /// The item you pressed, which stands in front until you are done with it.
     priv raised: Option<u64> = .None
+    /// The items you sent to the back with Later, the last one at the end. Until you filter, or the day is over.
+    priv behind: Vec<u64> = []
     /// Whether the whole stack is there to scroll, however long it is.
     pub is_spread: bool = false
     /// Whether it still has to scroll to its lower end, where the nearest cards are.
@@ -128,7 +130,7 @@ pub fn State.groups(s: State) -> chill.Groups {
 pub fn State.editor(s: State) -> Editor { if s.old is .Some(old) { old.clone() } else { s.fresh.clone() } }
 
 /// What the filter lets through, the front one first.
-pub fn State.stack(s: State) -> Vec<chill.Item> { s.groups().stack(s.filter, s.raised) }
+pub fn State.stack(s: State) -> Vec<chill.Item> { s.groups().stack(s.filter, s.raised, s.behind, s.today()) }
 
 pub fn State.front(s: State) -> Option<chill.Item> { first_of(s.stack()) }
 
@@ -168,6 +170,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
             s.filter = filter
             s.is_spread = false
             s.raised = .None
+            s.behind = []
         }
         .Raise(id) => {
             s.raised = .Some(id)
@@ -207,6 +210,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
             s.asks.push(.Act { id: was.id, deed: .Undo(was.clone()) })
             // In front again, where you left it.
             s.raised = .Some(was.id)
+            s.behind.retain { each => each != was.id }
             if !s.filter.fits(was, s.today()) { s.filter = .All }
             s.undo = .None
         }
@@ -232,6 +236,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
 /// The front goes back to what matters most.
 priv fn act(mut s: State, id: u64, move deed: chill.Deed, mut cmds: ui.Cmds<Msg>) {
     s.undo = .None
+    s.behind.retain { each => each != id }
+    if deed is .PutLast { s.behind.push(id) }
     if deed is .Finish | .PutOff | .PutLast && s.news is .Some(news) {
         s.undo = news.active_item(id)
         s.undos += 1
@@ -266,6 +272,7 @@ priv fn receive(mut s: State, move answer: chill.Answer) {
     s.problem = if is_save { "" } else { problem }
     if news is .Some(latest) {
         if s.news is .None { s.remind_at.set(latest.settings.remind_at.text()) }
+        if latest.now.day != s.today() { s.behind = [] }
         s.news = .Some(move latest)
     }
 }

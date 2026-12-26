@@ -58,8 +58,9 @@ The colours are in `pkg/look/palette.blood`, by role. Light and dark follow the 
 ```
 
 - **Order:** by time, the front card first. Pressing a card brings it to the front, without changing the order. It goes back when you finish it, put it off, or filter.
-- **Done** finishes the front card, **Tomorrow** puts it off. Done is always on the right, and Tomorrow on the left. One that is for tomorrow already has only Done.
-- **An item without a date has Later instead of Tomorrow.** It goes to the very end of the stack and stays there, so you can leaf through your notes. New ones still come first. Alone in the stack, it has only Done.
+- **Done** finishes the front card, **Tomorrow** puts it off. Done is always on the right, and Tomorrow on the left.
+- **A card that isn't due yet has Later instead of Tomorrow,** or Tomorrow would bring a far date closer. It goes to the very end of the stack, and its date stays. So you can leaf through all of them, once around. A filter, or the next day, puts them back in order of time, except those without a date: they keep their new place among themselves.
+- Alone in the stack and not due, a card has only Done, since nothing is behind it.
 - **Undo** is there for 5 seconds after either of them, between the two ends of New, so that nothing moves. It puts the item back exactly as it was, in front again. This matters most for a repeating item, which the archive can't bring back. In the menu bar it is a last command. The archive doesn't show it, since Restore is there. With a screen reader it stays for 30 seconds.
 - Pressing the large words opens the item in the quick window.
 - Up to six cards stand behind the front one. More share the last card: "3 any time" leads to that filter, "8 more" opens the whole stack, which then scrolls.
@@ -90,7 +91,7 @@ A small stack as the icon, in the colour of the menu bar, without a number. Clic
 - **Swipe the front card: right is Done, left is Tomorrow, or Later.** The buttons say which side is which, and send the card off to that side too, so whoever taps them learns to swipe.
   - The card follows the finger. Both words fade away as soon as it begins to move, in about a quarter of a second, and come back if the card does. The same when a button sends it off.
   - Letting go counts from a third of the width on. So does a quick flick.
-  - A card that can't go to tomorrow gives way only a little to the left.
+  - **Every card can be swiped both ways.** One that is alone and not due comes back from the left.
   - The next card lies behind it as an empty sheet, and that same sheet becomes the front card. With Undo, the card comes back from the side it left to.
   - No tilt and no coloured stamps, as other apps have.
   - Android's Back also starts at the edges of the screen. In the lowest 200 points of the card, the most Android allows, the swipe wins. Above, Back does.

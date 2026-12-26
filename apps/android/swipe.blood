@@ -1,4 +1,4 @@
-/// Throwing the front card away: to the right it is done, to the left it is put off. Its buttons throw it too.
+/// Throwing the front card away: to the right it is done, to the left it is put off, or goes behind the others. Its buttons throw it too.
 /// What the finger does arrives here, and `main.blood` moves the card.
 namespace chill_android
 
@@ -9,12 +9,10 @@ pub enum Side { Left, Right }
 pub struct Swipe {
     pub id: u64
     pub stage: Stage
-    /// How far the card is from its place, to the right above 0. As the finger wants it: see `Swipe.shown`.
+    /// How far the card is from its place, to the right above 0.
     pub pull: f32 = 0.0
     /// In points a second.
     pub speed: f32 = 0.0
-    /// Whether it may go to the left.
-    priv can_wait: bool
     /// Where the finger was last, and when.
     priv finger: f32 = 0.0
     priv seen: u64 = 0
@@ -42,7 +40,7 @@ pub fn State.can_swipe(s: State) -> bool { s.page is .Stack && !s.is_writing && 
 pub fn State.touch(mut s: State, x: f32, t_ns: u64) {
     let items = s.stack()
     if items.is_empty() { return }
-    s.swipe = .Some(Swipe { id: items[0].id, stage: .Touched, can_wait: chill.delay(items, s.today()) is .Some(_), finger: x, seen: t_ns })
+    s.swipe = .Some(Swipe { id: items[0].id, stage: .Touched, finger: x, seen: t_ns })
 }
 
 /// The finger moves sideways. `now` is where the card is, for the first time.
@@ -69,12 +67,9 @@ pub fn Swipe.release(mut w: Swipe, wide: f32, t_ns: u64) {
     let is_right = w.pull > 0.0
     // As seen from the side it is pulled to.
     let (far, speed) = if is_right { (w.pull, w.speed) } else { (-w.pull, -w.speed) }
-    let counts = w.stage is .Held && (is_right || w.can_wait) && speed > -FLICK && (far > wide / 3.0 || (far > 24.0 && speed > FLICK))
+    let counts = w.stage is .Held && speed > -FLICK && (far > wide / 3.0 || (far > 24.0 && speed > FLICK))
     w.stage = if counts { .Leaving { to: if is_right { .Right } else { .Left }, is_new: true } } else { .Returning { is_new: true } }
 }
-
-/// Where the card is drawn. To a side it can't go to, it gives way only a little.
-pub fn Swipe.shown(w: Swipe) -> f32 { if w.pull < 0.0 && !w.can_wait { w.pull * 0.15 } else { w.pull } }
 
 /// The card behind becomes the front one after a throw, or the front one goes behind after Undo. It has to look as if it was one
 /// sheet all the time, so it changes its colour and its size on the way.
@@ -101,16 +96,16 @@ pub fn Change.step(mut c: Change, now_ns: u64) {
 priv fn throw(mut s: State, to: Side) {
     let items = s.stack()
     if items.is_empty() { return }
-    s.swipe = .Some(Swipe { id: items[0].id, stage: .Leaving { to, is_new: true }, can_wait: true })
+    s.swipe = .Some(Swipe { id: items[0].id, stage: .Leaving { to, is_new: true } })
 }
 
 /// Coming in again from the side it left to. `wide` is the screen.
 pub fn Swipe.back(id: u64, from: Side, wide: f32) -> Swipe {
     let far = match from { .Left => -wide, .Right => wide }
-    Swipe { id, stage: .Returning { is_new: true }, pull: far, can_wait: true }
+    Swipe { id, stage: .Returning { is_new: true }, pull: far }
 }
 
-/// What has become of the front card once it left. None if it can't go there.
+/// What has become of the front card once it left. None if it only comes back, since nothing is behind it.
 pub fn State.deed(s: State, to: Side) -> Option<chill.Deed> {
     match to {
         .Right => .Some(.Finish)

@@ -35,7 +35,7 @@ pub enum Deed {
     Finish
     /// To tomorrow, whatever its date is.
     PutOff
-    /// Behind all others without a date. Only for one without a date itself: any other stays as it is.
+    /// Behind all others without a date. One with a date stays as it is, since that says when it comes: apps only show it later.
     PutLast
     /// Archives it, even if it repeats.
     PutAway

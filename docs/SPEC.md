@@ -33,7 +33,7 @@ An item is either **active** or in the **archive**.
 | **Tomorrow** | Its date becomes tomorrow, and its time stays. If it repeats, only this once: the schedule goes on as planned |
 | **Archive** | It moves to the archive, even if it repeats. This is how you stop a repeating item |
 | **Restore** | It comes back from the archive as it was, with its reminder |
-| **Later** | Only for an item without a date, and only in the apps: it goes behind all others without one |
+| **Later** | In the apps, for an item that isn't due yet: it goes behind all others. Its date stays. The place is kept only if it has no date, or else until you filter or the day is over |
 | **Undo** | For 5 seconds, the apps can take back Done, Tomorrow and Later. The item is as it was before, and a repeating one is on its old date again |
 | **Delete** | It is gone for good. The apps offer it only in the archive, the CLI for any item |
 

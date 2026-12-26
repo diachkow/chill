@@ -6,17 +6,26 @@ pub enum Filter { All, Today, Later, AnyTime }
 
 pub const FILTERS: [(Filter, str); 4] = [(.All, "All"), (.Today, "Today"), (.Later, "Later"), (.AnyTime, "Any time")]
 
-/// What the filter lets through, the front one first. `raised` stands in front of the others if it is among them.
-pub fn Groups.stack(g: Groups, filter: Filter, raised: Option<u64>) -> Vec<Item> {
+/// What the filter lets through, the front one first. `raised` stands in front of the others if it is among them, and those in
+/// `behind` stand at the end, in that order, unless their day has come.
+pub fn Groups.stack(g: Groups, filter: Filter, raised: Option<u64>, behind: Vec<u64>, today: std.time.Date) -> Vec<Item> {
     let items = match filter {
         .All => g.in_order()
         .Today => g.now.clone()
         .Later => g.later.clone()
         .AnyTime => g.undated.clone()
     }
-    let front = [item.clone() for item in items if raised == .Some(item.id)]
-    if front.is_empty() { return items }
-    for item in items { if raised != .Some(item.id) { front.push(item.clone()) } }
+    let front: Vec<Item> = []
+    let middle: Vec<Item> = []
+    for item in items {
+        if raised == .Some(item.id) { front.push(item.clone()) } else if !behind.contains(item.id) || item.is_now(today) {
+            middle.push(item.clone())
+        }
+    }
+    for item in middle { front.push(item.clone()) }
+    for id in behind {
+        for item in items { if item.id == id && raised != .Some(id) && !item.is_now(today) { front.push(item.clone()) } }
+    }
     front
 }
 
@@ -68,16 +77,15 @@ pub fn Item.is_late(item: Item, today: std.time.Date) -> bool { item.remind is .
 /// How the front card can be put off.
 @derive(Copy, Eq)
 pub enum Delay {
+    /// Its day has come, so it gets a new one.
     Tomorrow
-    /// Behind the others, since it has no date to move.
+    /// Behind all others. Its date stays.
     Later
 }
 
-/// How the first of these can be put off. Not at all if it is for tomorrow already, or has no date and nothing is behind it.
+/// How the first of these can be put off. Not at all if it isn't due and nothing is behind it.
 pub fn delay(items: Vec<Item>, today: std.time.Date) -> Option<Delay> {
-    if items.is_empty() { return .None }
-    let .Some(remind) = items[0].remind else { return if items.len() > 1 { .Some(.Later) } else { .None } }
-    if remind.due == std.time.add_days(today, 1) { .None } else { .Some(.Tomorrow) }
+    if items.is_empty() { .None } else if items[0].is_now(today) { .Some(.Tomorrow) } else if items.len() > 1 { .Some(.Later) } else { .None }
 }
 
 /// The word on the button.

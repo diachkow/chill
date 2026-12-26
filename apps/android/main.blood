@@ -180,7 +180,8 @@ priv fn swipe(mut s: Screen, ev: ui.engine.HostEvent) -> bool
             settle(mut s)
         }
         let is_on_card = card is .Some(at) && y >= at.y && y < at.y + at.h
-        if is_on_card { s.state.touch(x, ev.t_ns) }
+        // One that only comes back has to arrive first.
+        if is_on_card && !(is_early && s.state.swipe is .Some(_)) { s.state.touch(x, ev.t_ns) }
         // It may swipe, but its buttons don't hear of it: tapping Done twice by mistake would finish two.
         return is_early && is_on_card
     }
@@ -203,7 +204,11 @@ priv fn swipe(mut s: Screen, ev: ui.engine.HostEvent) -> bool
 
 /// The card is out of sight.
 priv fn land(mut s: Screen, id: u64, to: Side) {
-    let deed = s.state.deed(to)
+    let .Some(deed) = s.state.deed(to) else {
+        // It stays out of sight until the next frame brings it back.
+        s.state.swipe = .Some(Swipe.back(id, to, s.state.phone.wide))
+        return
+    }
     s.state.swipe = .None
     s.surface.inner.window.motion.drop(front_id(id), .X)
     if !s.state.phone.less_motion {
@@ -211,7 +216,7 @@ priv fn land(mut s: Screen, id: u64, to: Side) {
         let edge: f32 = if s.surface.inner.window.rect_of(front_id(id)) is .Some(card) { card.y - s.state.band() } else { 0.0 }
         s.state.change = .Some(Change { is_rising: true, lift: edge })
     }
-    if deed is .Some(done) { send(mut s, .Act { id, deed: done.clone() }) }
+    send(mut s, .Act { id, deed })
 }
 
 /// Moves the front card to where it should be in this frame.
@@ -227,7 +232,7 @@ priv fn move_card(mut s: Screen, now_ns: u64) needs { chill.phone.Phone, chill.s
         return
     }
     let is_still = s.state.phone.less_motion
-    let from = ui.motion.Pose { x: w.shown(), v: w.speed }
+    let from = ui.motion.Pose { x: w.pull, v: w.speed }
     let at = s.surface.inner.window.motion.at(id, .X, now_ns).x
     match w.stage {
         .Touched => return

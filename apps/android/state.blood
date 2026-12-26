@@ -13,6 +13,8 @@ pub struct State {
     pub filter: chill.Filter = .All
     /// The item you pressed, which stands in front until you are done with it.
     priv raised: Option<u64> = .None
+    /// The items you sent to the back with Later, the last one at the end. Until you filter, or the day is over.
+    priv behind: Vec<u64> = []
     /// Whether the whole stack is there to scroll, however long it is.
     pub is_spread: bool = false
     /// Whether it still has to scroll to its lower end, where the nearest cards are.
@@ -141,7 +143,7 @@ pub fn State.settings(s: State) -> chill.Settings { if s.news is .Some(news) { n
 /// What the filter lets through, the front one first.
 pub fn State.stack(s: State) -> Vec<chill.Item> {
     let .Some(news) = s.news else { return [] }
-    chill.Groups.of(news.active, news.now.day, news.settings).stack(s.filter, s.raised)
+    chill.Groups.of(news.active, news.now.day, news.settings).stack(s.filter, s.raised, s.behind, news.now.day)
 }
 
 pub fn State.today(s: State) -> std.time.Date { if s.news is .Some(news) { news.now.day } else { s.fresh.plan.month } }
@@ -175,6 +177,8 @@ pub fn on(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .Act { id, deed } => {
             if s.raised == .Some(id) { s.raised = .None }
             if deed is .Delete { s.deleting = .None }
+            s.behind.retain { each => each != id }
+            if deed is .PutLast { s.behind.push(id) }
             remember(mut s, id, deed, mut cmds)
             s.asks.push(.Act { id, deed: deed.clone() })
         }
@@ -234,6 +238,7 @@ priv fn undo(mut s: State) {
     if s.page != .Stack { turn(mut s, .Stack) }
     if !s.filter.fits(was, s.today()) { s.filter = .All }
     s.raised = .Some(was.id)
+    s.behind.retain { each => each != was.id }
     s.is_spread = false
     s.asks.push(.Act { id: was.id, deed: .Undo(was.clone()) })
     s.swipe = .Some(Swipe.back(was.id, went, s.phone.wide))
@@ -245,6 +250,7 @@ priv fn turn(mut s: State, page: Page) {
     s.page = page
     s.filter = .All
     s.raised = .None
+    s.behind = []
     s.is_spread = false
     s.deleting = .None
 }
@@ -370,6 +376,7 @@ pub fn State.receive(mut s: State, move answer: chill.Answer) -> bool {
     if news is .Some(latest) {
         // An untouched one opens its calendar on today.
         if s.fresh.text.value.is_empty() && s.fresh.plan.remind is .None { s.fresh.plan.month = latest.now.day }
+        if latest.now.day != s.today() { s.behind = [] }
         s.news = .Some(move latest)
     }
     is_saved
