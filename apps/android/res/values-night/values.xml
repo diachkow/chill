@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ground">#101112</color>
+    <color name="due">#86baf5</color>
+    <color name="due_ink">#04203f</color>
+    <color name="waits">#f1f2f3</color>
+    <color name="waits_ink">#111214</color>
+    <color name="sheet">#222427</color>
+    <color name="sheet_ink">#f1f2f3</color>
 </resources>

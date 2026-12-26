@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The front card on the home screen. Phone.java fills it in. Until then, and in the list of widgets, it says only this.
+     Android makes the text smaller until its height fits, but breaks a word that is too wide. So it doesn't begin larger. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_due"
+    android:clipToOutline="true"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="16dp">
+    <TextView
+        android:id="@+id/text"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:autoSizeMaxTextSize="26sp"
+        android:autoSizeMinTextSize="14sp"
+        android:autoSizeStepGranularity="1sp"
+        android:autoSizeTextType="uniform"
+        android:ellipsize="end"
+        android:gravity="top|start"
+        android:includeFontPadding="false"
+        android:text="@string/name"
+        android:textColor="@color/due_ink"
+        android:textStyle="bold" />
+    <TextView
+        android:id="@+id/when"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:paddingTop="6dp"
+        android:textColor="@color/due_ink"
+        android:textSize="15sp"
+        android:visibility="gone" />
+</LinearLayout>

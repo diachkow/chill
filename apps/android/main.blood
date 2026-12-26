@@ -72,7 +72,14 @@ priv fn ask(ask: chill.Ask, mut seen: Option<chill.Seen>) -> chill.Answer
         problem => chill.Answer { is_save: ask is .Save { .. }, problem: problem.message(), news: .None }
     }
     if answer.news is .Some(news) {
-        chill.phone.wake(chill.next_reminder(news.active, news.settings, news.now))
+        let next = chill.next_reminder(news.active, news.settings, news.now)
+        if chill.phone.Phone.has_widget() {
+            chill.phone.show_first(chill.Groups.of(news.active, news.now.day, news.settings).in_order(), news.now.day)
+            // At midnight, tomorrow becomes today there too.
+            let midnight = chill.Moment { day: std.time.add_days(news.now.day, 1), minute: chill.Minute(0) }
+            if !(next is .Some(at) && at.is_before(midnight)) { next = .Some(midnight) }
+        }
+        chill.phone.wake(next)
     } else if !answer.problem.is_empty() && (try chill.now()).ok() is .Some(now) {
         // An alarm rings only once. Without a new one, a disk that was full for a moment would end all reminders.
         chill.phone.wake(.Some(now.after(chill.Minute(15))))

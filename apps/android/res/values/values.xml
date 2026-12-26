@@ -5,12 +5,21 @@
     <string name="done">Done</string>
     <!-- As in pkg/look/palette.blood -->
     <color name="ground">#e6e7e9</color>
+    <!-- On the sheet you write on, and notifications. The same by day and by night. -->
+    <color name="accent">#1a5bab</color>
+    <!-- The widget. As cards in pkg/look/palette.blood, by day here, and by night in values-night. -->
     <color name="due">#1a5bab</color>
+    <color name="due_ink">#ffffff</color>
+    <color name="waits">#17181a</color>
+    <color name="waits_ink">#ffffff</color>
+    <color name="sheet">#ffffff</color>
+    <color name="sheet_ink">#17181a</color>
+    <dimen name="widget_corner">24dp</dimen>
     <!-- What Android draws itself: the first moment, the caret and the handles of a selection. -->
     <style name="Chill" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:enforceNavigationBarContrast">false</item>
-        <item name="android:colorAccent">@color/due</item>
-        <item name="android:colorControlActivated">@color/due</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorControlActivated">@color/accent</item>
     </style>
 </resources>

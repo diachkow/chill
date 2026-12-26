@@ -7,12 +7,16 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
+import android.view.View;
+import android.widget.RemoteViews;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -87,7 +91,7 @@ public final class Phone extends Application {
             new Intent(app, Wake.class).setData(address).putExtra(ITEM, item), flags);
         Notification notice = new Notification.Builder(app, REMINDERS)
             .setSmallIcon(R.drawable.tray)
-            .setColor(app.getColor(R.color.due))
+            .setColor(app.getColor(R.color.accent))
             .setContentTitle(words)
             .setStyle(new Notification.BigTextStyle().setBigContentTitle(words))
             .setCategory(Notification.CATEGORY_REMINDER)
@@ -106,6 +110,31 @@ public final class Phone extends Application {
             String tag = notice.getTag();
             if (Arrays.binarySearch(items, Long.parseLong(tag)) < 0) notifications().cancel(tag, notice.getId());
         }
+    }
+
+    private static int[] widgets() {
+        return AppWidgetManager.getInstance(app).getAppWidgetIds(new ComponentName(app, Widget.class));
+    }
+
+    static boolean hasWidget() { return widgets().length > 0; }
+
+    /** `kind` is 2 for an item that is due, 1 for one that can wait, and 0 if there is none. */
+    static void showWidget(byte[] text, byte[] when, int kind) {
+        int card = kind == 2 ? R.drawable.widget_due : kind == 1 ? R.drawable.widget_waits : R.drawable.widget_sheet;
+        int ink = kind == 2 ? R.color.due_ink : kind == 1 ? R.color.waits_ink : R.color.sheet_ink;
+        RemoteViews views = new RemoteViews(app.getPackageName(), R.layout.widget);
+        views.setInt(android.R.id.background, "setBackgroundResource", card);
+        views.setTextViewText(R.id.text, new String(text, StandardCharsets.UTF_8));
+        views.setTextViewText(R.id.when, new String(when, StandardCharsets.UTF_8));
+        views.setViewVisibility(R.id.when, when.length > 0 ? View.VISIBLE : View.GONE);
+        for (int id : new int[] { R.id.text, R.id.when }) {
+            // By name, it follows day and night. Before Android 12, only with the next change.
+            if (Build.VERSION.SDK_INT >= 31) views.setColor(id, "setTextColor", ink);
+            else views.setTextColor(id, app.getColor(ink));
+        }
+        Intent open = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
+        views.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(app, 0, open, PendingIntent.FLAG_IMMUTABLE));
+        AppWidgetManager.getInstance(app).updateAppWidget(widgets(), views);
     }
 
     /** `day` counts from 1970 and `minute` from midnight, where the phone is. Without a minute there is no alarm. */

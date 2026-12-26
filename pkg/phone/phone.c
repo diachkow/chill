@@ -70,13 +70,19 @@ uint64_t chill_phone_folder(uint8_t *out, size_t room) {
     return (uint64_t)length;
 }
 
+static jbyteArray bytes(JNIEnv *env, const uint8_t *from, size_t length) {
+    jbyteArray made = (*env)->NewByteArray(env, (jsize)length);
+    if (failed(env)) return NULL;
+    (*env)->SetByteArrayRegion(env, made, 0, (jsize)length, (const jbyte *)from);
+    return made;
+}
+
 void chill_phone_show(uint64_t item, const uint8_t *text, size_t length) {
     JNIEnv *env = java();
     jmethodID id = env ? method(env, "show", "(J[B)V") : NULL;
     if (!id) return;
-    jbyteArray words = (*env)->NewByteArray(env, (jsize)length);
-    if (failed(env)) return;
-    (*env)->SetByteArrayRegion(env, words, 0, (jsize)length, (const jbyte *)text);
+    jbyteArray words = bytes(env, text, length);
+    if (!words) return;
     (*env)->CallStaticVoidMethod(env, phone, id, (jlong)item, words);
     failed(env);
     (*env)->DeleteLocalRef(env, words);
@@ -108,4 +114,17 @@ void chill_phone_reserve_edges(int32_t top, int32_t bottom) {
     if (!id) return;
     (*env)->CallStaticVoidMethod(env, phone, id, (jint)top, (jint)bottom);
     failed(env);
+}
+
+bool chill_phone_has_widget(void) { return ask("hasWidget"); }
+
+void chill_phone_show_widget(const uint8_t *text, size_t text_length, const uint8_t *when, size_t when_length, int32_t kind) {
+    JNIEnv *env = java();
+    jmethodID id = env ? method(env, "showWidget", "([B[BI)V") : NULL;
+    if (!id) return;
+    jbyteArray words = bytes(env, text, text_length), time = bytes(env, when, when_length);
+    if (words && time) (*env)->CallStaticVoidMethod(env, phone, id, words, time, (jint)kind);
+    failed(env);
+    (*env)->DeleteLocalRef(env, words);
+    (*env)->DeleteLocalRef(env, time);
 }

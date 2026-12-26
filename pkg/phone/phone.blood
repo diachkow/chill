@@ -16,6 +16,9 @@ pub shareable extern service Phone {
     fn changed() = "chill_phone_changed";
     /// Where a swipe from the left or right edge of the screen is for the app and not for Back, in points from the top.
     fn reserve_edges(top: i32, bottom: i32) = "chill_phone_reserve_edges";
+    /// Whether you have put the widget on the home screen.
+    fn has_widget() -> bool = "chill_phone_has_widget";
+    priv fn show_widget(text: [u8], when: [u8], kind: i32) = "chill_phone_show_widget";
     priv fn folder_into(mut out: [u8]) -> u64 = "chill_phone_folder";
     priv fn show(item: u64, text: [u8]) = "chill_phone_show";
     priv fn keep(items: [u64]) = "chill_phone_keep";
@@ -33,6 +36,29 @@ pub fn folder() -> str needs { Phone } fails { chill.Problem } {
 /// Has Android start the app at that moment, even if it is closed by then. Replaces the moment of the last call.
 pub fn wake(at: Option<chill.Moment>) needs { Phone } {
     if at is .Some(moment) { Phone.wake_at(std.time.days_from_civil(moment.day), moment.minute.to_i32()) } else { Phone.wake_at(0, -1) }
+}
+
+/// More would only get too small to read.
+const WIDGET_TEXT: u64 = 140
+
+/// Shows what matters most on the home screen, or that there is nothing.
+pub fn show_first(items: Vec<chill.Item>, today: std.time.Date) needs { Phone } {
+    if items.is_empty() {
+        Phone.show_widget(std.bytes.of_str("Nothing to do today"), [], 0)
+        return
+    }
+    let first = items[0].clone()
+    let text = ""
+    let count: u64 = 0
+    for ch in first.text.chars() {
+        count += 1
+        if count > WIDGET_TEXT {
+            text.push("…")
+            break
+        }
+        text.push(std.text.from_scalar(ch))
+    }
+    Phone.show_widget(std.bytes.of_str(text), std.bytes.of_str(first.long_when(today)), if first.is_now(today) { 2 } else { 1 })
 }
 
 /// Reminders as Android's notifications.

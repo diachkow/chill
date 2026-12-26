@@ -44,7 +44,7 @@ pkg/core           chill                rules, the format of requests, and the s
 pkg/look           chill.look           colours, type and how words fit on a card, for every app
 pkg/sqlite         chill.sqlite         `Storage` in a file
 pkg/mac            chill.mac            the menu bar icon, notifications, opening at login
-pkg/phone          chill.phone          notifications and alarms on Android, and all our Java
+pkg/phone          chill.phone          notifications, alarms and the widget on Android, and all our Java
 pkg/local          chill.local          stands in for the server until there is one
 pkg/client         chill.client         talks to the server from a Mac
 apps/server        chill_server         the core on Cloudflare, as WebAssembly, with a small host in JavaScript

@@ -23,7 +23,7 @@ apps/android/{window,stack,sheet,controls}.blood   the screens
 apps/android/AndroidManifest.xml, res/
 pkg/phone/phone.blood        notifications and the alarm, as services
 pkg/phone/phone.c            calls the static methods of Phone.java
-pkg/phone/java/              Phone (the Application), MainActivity, Wake (the receiver)
+pkg/phone/java/              Phone (the Application), MainActivity, Wake (the receiver), Widget
 ```
 
 `mise run apk` copies the C host of `ui.android` and SQLite's source into `apps/android`, because Blood takes C only from the app's own package. They are in `.gitignore`: never edit or commit them. The version of the app is the number of commits, since Android refuses an update with a lower one.
@@ -33,6 +33,7 @@ pkg/phone/java/              Phone (the Application), MainActivity, Wake (the re
 - **There is no `main`.** Android calls the exports in `main.blood`, and the open app lives in a box behind the handle. An export can't have `needs`: it provides extern services and layers itself, and passes them on.
 - `on` only changes the state. What needs a service goes into `asks` or `wishes`, and `settle` does it after each event.
 - **Reminders:** every answer sets one exact alarm, for `chill.next_reminder`. `Wake` receives it, and also a restart, an update, and a changed clock or time zone. All of them just call `look`, which reminds and sets the next alarm. So nothing depends on the app being open.
+- **The widget** is filled by every answer too, through `chill.phone.show_first`. While there is one, the alarm rings at midnight as well, since Android tells a closed app nothing about a new day. Its layout is Android's own XML, as Blood can't draw there.
 - Java passes on and decides nothing. Android calls Blood through `Phone.look`, `Phone.finish`, and events posted to the view.
 
 ## Traps

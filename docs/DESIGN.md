@@ -98,6 +98,7 @@ A small stack as the icon, in the colour of the menu bar, without a number. Clic
   - Tapping again while a card still flies off does nothing, so that a double tap on Done can't finish two.
 - **The keyboard's return key begins a new line.** On the Mac that is ⇧↩, which a phone doesn't have. Save is right above the keyboard.
 - **The sheet stands on the keyboard and moves with it.** "Another day" puts the calendar where the keyboard was, and pressing the text brings the keyboard back.
+- **The widget is the front card, and nothing else:** blue if it is due, dark if it can wait, white if there is nothing. No buttons, since a home screen is touched by accident. A long text gets smaller, and you can resize it.
 - Login has one button until there is a server, and the settings no "Log in…".
 - It stays upright. On its side, a phone has no room to write above the keyboard.
 - Text follows the size you set in Android, and rows grow with it. The front card takes smaller type before it cuts a text.

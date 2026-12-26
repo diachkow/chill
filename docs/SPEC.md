@@ -153,6 +153,7 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 - If chill can't read its items when it is woken, such as with a full disk, it tries again 15 minutes later. A reminder may come late, but not never
 - The first time you save an item with a date, Android asks whether chill may notify you. If you refuse, the settings say so, and lead to where you can change it
 - An unsaved text survives Android ending the app in the background, but not you swiping it away
+- **A widget** for the home screen shows the item that matters most, the first of the order above, as the menu bar does on the Mac. Tapping it opens the app. It changes with every change in the app, and at midnight
 - Your items are left out of Google's backups, since "everything stays on this phone". So without an account, a lost phone means lost items
 - Android 9 or later, on 64-bit phones
 
@@ -257,7 +258,7 @@ pkg/client     chill.client     talks to the server from a Mac: HTTPS, live chan
 apps/server    chill_server     the core on Cloudflare, and host.mjs
 infra                           what runs on Cloudflare, for Thermite
 apps/cli       chill_cli
-pkg/phone      chill.phone      notifications and alarms on Android, and all our Java
+pkg/phone      chill.phone      notifications, alarms and the widget on Android, and all our Java
 apps/android   chill_android    has its own connection, since only Java has HTTPS there
 apps/desktop   chill_desktop
 ```
