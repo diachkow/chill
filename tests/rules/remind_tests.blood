@@ -1,0 +1,32 @@
+namespace chill.rule_tests
+
+/// Otherwise a phone would sleep through a reminder, since it wakes only when `next_reminder` says so.
+test "nothing is due before the moment a device wakes for, and something is at it" {
+    verify.property(seed: 11, trials: 300) { mut t =>
+        let today = std.time.Date { year: 2027, month: std.time.Month(2), day: std.time.Day(27) }
+        // Few times and days close together, so that they often meet.
+        let now = chill.Moment { day: today, minute: chill.Minute((t.pick(4) * 5).to_u16()) }
+        let settings = chill.Settings { remind_at: chill.Minute((t.pick(4) * 5).to_u16()) }
+        let items: Vec<chill.Item> = []
+        for id in 0..t.pick(4) {
+            let at: Option<chill.Minute> = if t.pick(2) == 0 { .None } else { .Some(chill.Minute((t.pick(4) * 5).to_u16())) }
+            let remind: Option<chill.Remind> = if t.pick(4) == 0 { .None } else {
+                .Some(chill.Remind { due: std.time.add_days(today, t.pick(5).to_i64() - 2), at })
+            }
+            let reminded: Option<std.time.Date> = if t.pick(3) == 0 { .Some(today) } else { .None }
+            let item = chill.Item { id, text: "", remind, reminded, archived: t.pick(5) == 0 }
+            // As `remind` leaves them.
+            if item.is_due(now, settings) { item.reminded = .Some(today) }
+            items.push(item)
+        }
+        // Minute by minute, for longer than any of them can take.
+        let first: Option<chill.Moment> = .None
+        let at = now
+        for _ in 0..4 * 1440u64 {
+            at = at.after(chill.Minute(1))
+            for item in items { if item.is_due(at, settings) { first = .Some(at) } }
+            if first is .Some(_) { break }
+        }
+        chill.next_reminder(items, settings, now) == first
+    }
+}

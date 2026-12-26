@@ -43,6 +43,7 @@ pkg/core           chill                rules, the format of requests, and the s
 pkg/look           chill.look           colours, type and how words fit on a card, for every app
 pkg/sqlite         chill.sqlite         `Storage` in a file
 pkg/mac            chill.mac            the menu bar icon, notifications, opening at login
+pkg/phone          chill.phone          notifications and alarms on Android, and all our Java
 pkg/local          chill.local          stands in for the server until there is one
 pkg/client         chill.client         talks to the server from a Mac
 apps/server        chill_server         the core on Cloudflare, as WebAssembly, with a small host in JavaScript
@@ -56,7 +57,7 @@ tests/apps                              runs the built programs
 tests/rules                             proofs about the core
 ```
 
-`infra`, `pkg/client` and the apps for the server and Android don't exist yet. That is where they go, and the names the tasks expect.
+`infra`, `pkg/client` and `apps/server` don't exist yet. That is where they go, and the names the tasks expect.
 
 - **Every rule is in `Items.Local`.** The apps and the CLI show items and say what the user did, and only through `Items`, never `Storage`. So the rules can move to a server.
 - **Dependencies point inward.** Everything depends on `chill`, which depends on nothing. Apps never depend on each other, except a `-dev` app on the one it runs.
@@ -83,7 +84,7 @@ tests/rules                             proofs about the core
 
 **Never get in the user's way,** not even for one test. They work and watch videos on this Mac while you test. The emulator runs without a window or sound, and a window of ours opens only through `mise run desktop`, which keeps it under the wallpaper. Never open the app, the emulator or Android Studio in any other way, and never take the keyboard, mouse, clipboard or browser.
 
-**Never touch real data or a real phone.** Development builds only talk to a server on this Mac. Never deploy unless the user asks: no `thermite apply` or `destroy`, and no `wrangler deploy`. Development builds use only throwaway data, in the folder `CHILL_SANDBOX` names, and must refuse to run without it. Installed builds never read a `CHILL_*` variable. Use `mise run phone adb`, never plain `adb`, which could reach the user's own phone.
+**Never touch real data or a real phone.** Development builds only talk to a server on this Mac. Never deploy unless the user asks: no `thermite apply` or `destroy`, and no `wrangler deploy`. Development builds use only throwaway data, in the folder `CHILL_SANDBOX` names, and must refuse to run without it. Installed builds never read a `CHILL_*` variable. The Android app has no such build: everything on the emulated phone is throwaway data. Use `mise run phone adb`, never plain `adb`, which could reach the user's own phone.
 
 ## Commits
 

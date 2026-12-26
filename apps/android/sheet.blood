@@ -1,0 +1,211 @@
+/// The sheet to write on: one item, and when to remind you. It looks the same by day and by night.
+namespace chill_android
+
+const SHEET_EDGE: f32 = 12.0
+const SHEET_WORDS: f32 = 24.0
+/// The two cards behind show this much of themselves.
+const PEEK: f32 = 8.0
+const ROW: f32 = 44.0
+
+// Found by the path of their keys, so these have to follow the names below.
+pub fn text_id() -> ui.Id { ui.key("root").child("over").child("sheet").child("place").child("card").child("text").child("field") }
+
+priv fn sheet(s: State, mut v: ui.View<Msg>) {
+    let d = chill.look.Desk.new()
+    let note = s.note()
+    let below = std.num.max(s.phone.keyboard, s.phone.bars.bottom)
+    v.col("over", ui.Box { style: dim(mut v), w: .Fill, h: .Fill }) { mut v =>
+        leave_with_back(mut v)
+        v.row("outside", ui.Box { h: .Fill }) { mut v =>
+            v.on_click(.Shut)
+            called(mut v, "Close")
+        }
+        let corners = ui.CornerRadii { tl: 28.0, tr: 28.0, br: 0.0, bl: 0.0 }
+        let look = v.style(ui.Style { bg: .Some(d.ground), radii: .Some(corners) })
+        v.col("sheet", ui.Box { style: look, pad: chill.look.sides(0.0, 14.0, 0.0, below) }) { mut v =>
+            let wide = v.vp().w
+            for back in [2u64, 1] {
+                v.row_ix(back, ui.Box { h: .Fixed { pt: PEEK } }) { mut v =>
+                    let edge = SHEET_EDGE + INSET[back]
+                    let (fill, line) = (d.behind[back - 1], d.behind[back - 1].mix_srgb(d.ink, 0.2))
+                    chill.look.paint(mut v, ui.Rect.new(edge, 0.0, wide - 2.0 * edge, PEEK + UNDER), fill, ROUND, .Some(line))
+                }
+            }
+            let text = text_height(note, wide, mut v)
+            v.row("place", ui.Box { pad: ui.Insets.xy(SHEET_EDGE, 0.0) }) { mut v => written(s, d, note, text, wide, mut v) }
+            days(s, d, note, wide, mut v)
+            if note.is_picking {
+                // On a small phone it scrolls. Above it are the text, up to two lines about it, and two rows of words.
+                let room = v.vp().h - s.phone.bars.top - below - 60.0 - text - 2.4 * s.sp(16.0) - 2.0 * s.high(54.0)
+                v.scroll("pick", ui.Box { max_h: room }) { mut v => picker(s, d, note, wide, mut v) }
+            }
+        }
+    }
+}
+
+/// Android says how high the text is, but only while its field is there.
+priv fn text_height(note: Note, wide: f32, mut v: ui.View<Msg>) -> f32 {
+    let used = chill.look.font(note.text.size, chill.look.BOLD)
+    let lines = chill.look.lines_of(mut v, note.text.value, used, wide - 2.0 * (SHEET_EDGE + SHEET_WORDS)).len().to_f32()
+    std.num.clamp(lines * note.text.line_height + 8.0, note.text.height, note.text.max_height)
+}
+
+/// The card with the text, and what will happen to it.
+priv fn written(s: State, d: chill.look.Desk, note: Note, high: f32, wide: f32, mut v: ui.View<Msg>) {
+    let look = v.style(ui.Style { bg: .Some(d.card.fill), radius: ROUND })
+    let pad = chill.look.sides(SHEET_WORDS, 18.0, SHEET_WORDS, 4.0)
+    v.col("card", ui.Box { style: look, pad }) { mut v =>
+        let room = wide - 2.0 * (SHEET_EDGE + SHEET_WORDS)
+        v.stack("text", ui.Box { h: .Fixed { pt: high } }) { mut v =>
+            if note.text.value.is_empty() {
+                v.row("hint", ui.Box { h: .Fill, align: .Center }) { mut v =>
+                    let hint = "Write something down"
+                    let size = size_for(mut v, [hint.clone()], note.text.size, room - 4.0)
+                    chill.look.text(mut v, "words", hint, size, chill.look.BOLD, d.card_quiet)
+                }
+            }
+            // Android's own field lies over this one while it has the keyboard. Without a name, since Blood would write that over
+            // the hint.
+            let bare = ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets.xy(0.0, 4.0) }
+            ui.android.Editor { height: high, ..note.text.clone() }.declare(mut v, "field", "", bare)
+        }
+        let (words, color) = if !note.problem.is_empty() { (chill.sentence(note.problem), d.danger) } else if
+            note.plan.remind is .Some(remind) && s.news is .Some(news) { (remind.promise(news.now, news.settings), d.card.ink) } else {
+            ("No reminder", d.card.ink)
+        }
+        chill.look.paragraph(mut v, "say", words, s.sp(16.0), chill.look.PLAIN, color, .Left)
+        v.row("deeds", ui.Box { h: .Fixed { pt: s.high(54.0) }, align: .Center }) { mut v =>
+            let size = s.sp(18.0)
+            if note.id is .Some(_) {
+                word(Word { key: "archive", label: "Archive", ink: d.card.ink, quiet: d.card.ink, size, min: 80.0 }, .PutAway, mut v)
+            }
+            v.space()
+            let (ink, quiet) = (d.card_accent, d.card_accent)
+            word(Word { key: "save", label: "Save", is_choice: false, ink, quiet, size, min: 80.0, align: .End }, .Save, mut v)
+        }
+    }
+}
+
+/// No date, today, tomorrow, or another day.
+priv fn days(s: State, d: chill.look.Desk, note: Note, wide: f32, mut v: ui.View<Msg>) {
+    let away = note.plan.away(s.today())
+    let is_other = away is .Some(n) && n != 0 && n != 1
+    let other = if is_other && note.plan.remind is .Some(remind) { chill.button_wording(remind.due) } else { "Another day" }
+    let choices: [(str, str, bool, chill.Step); 4] = [
+        ("none", "Any time", away is .None, .NoDate), ("today", "Today", away == .Some(0), .In(0))
+        ("tomorrow", "Tomorrow", away == .Some(1), .In(1)), ("other", other, is_other, .Choose)
+    ]
+    let size = size_for(mut v, [each.1.clone() for each in choices], s.sp(16.0), wide - 60.0 - 24.0)
+    let pad = chill.look.sides(36.0, 0.0, 24.0, 0.0)
+    v.row("days", ui.Box { h: .Fixed { pt: s.high(54.0) }, align: .Center, justify: .SpaceBetween, pad }) { mut v =>
+        for (key, label, on, step) in choices {
+            word(Word { key: key.clone(), label: label.clone(), on, ink: d.accent, quiet: d.quiet, size }, .Plan(step), mut v)
+        }
+    }
+}
+
+priv fn picker(s: State, d: chill.look.Desk, note: Note, wide: f32, mut v: ui.View<Msg>) {
+    let plan = note.plan
+    let size = s.sp(16.0)
+    let (start, count) = plan.sheet()
+    let line = ui.Box { h: .Fixed { pt: ROW }, align: .Center, pad: chill.look.sides(36.0, 0.0, 24.0, 0.0) }
+    let inner = wide - 60.0
+    let before = std.num.max(71.0, v.measure_text("Repeat", chill.look.font(size, chill.look.PLAIN)) + 14.0)
+    v.col("choices", ui.Box { pad: chill.look.sides(0.0, 0.0, 0.0, 4.0) }) { mut v =>
+        v.row("month", line) { mut v =>
+            chill.look.text(mut v, "name", "${std.time.month_long(plan.month.month)} ${plan.month.year}", size, chill.look.BOLD, d.ink)
+            v.space()
+            symbol(Symbol { key: "before", icon: .Before, label: "Month before", color: d.ink }, .Plan(.Turn(-1)), mut v)
+            symbol(Symbol { key: "after", icon: .After, label: "Month after", color: d.ink }, .Plan(.Turn(1)), mut v)
+        }
+        // The numbers begin where the words do, so their cells begin before that.
+        let week_pad = chill.look.sides(24.0, 0.0, 12.0, 0.0)
+        let cell = (wide - 36.0) / 7.0
+        v.row("week", ui.Box { h: .Fixed { pt: 26.0 }, pad: week_pad }) { mut v =>
+            for day in chill.WEEKDAYS {
+                let name = std.time.weekday_short(day)
+                let style = v.style(ui.Style { font: ui.Font.aligned(s.sp(13.0), chill.look.PLAIN, .Center), color: .Some(d.quiet) })
+                v.text_box(name, name[..2], .Fixed { pt: cell }, .Hug, style)
+            }
+        }
+        for week in 0..count / 7 {
+            v.row_ix(week, ui.Box { pad: week_pad }) { mut v =>
+                for i in 0..7u64 { a_day(s, d, plan, std.time.add_days(start, (week * 7 + i).to_i64()), cell, mut v) }
+            }
+        }
+        let .Some(remind) = plan.remind else { return }
+        v.row("time", line) { mut v =>
+            label(s, d, "At", before, mut v)
+            let at = remind.time(s.settings()).text()
+            let shown = Word { key: "at", label: at, said: "At $at", is_choice: false, ink: d.ink, quiet: d.ink, size, high: ROW, min: 80.0 }
+            word(shown, .AskTime { is_for_note: true }, mut v)
+        }
+        let chosen = plan.rhythm()
+        v.row("repeat", line) { mut v =>
+            label(s, d, "Repeat", before, mut v)
+            let fits = size_for(mut v, [name.clone() for (_, name) in chill.RHYTHMS], size, inner - before - 40.0)
+            v.row("ways", ui.Box { justify: .SpaceBetween }) { mut v =>
+                for (rhythm, name) in chill.RHYTHMS { choice(d, name, name, rhythm == chosen, fits, .Rhythm(rhythm), mut v) }
+            }
+        }
+        if !(chosen is .Never) {
+            v.row("every", line) { mut v =>
+                // Its sign begins on the line of the other words.
+                label(s, d, "Every", before - 14.0, mut v)
+                let count = if plan.every() == 1 { "1 ${plan.stretch()}" } else { plan.stretch() }
+                let (color, side) = (d.ink, 16.0f32)
+                symbol(Symbol { key: "less", icon: .Minus, label: "More often", color, side, wide: 40.0, high: ROW }, .Plan(.Every(-1)), mut v)
+                chill.look.text(mut v, "count", count, size, chill.look.BOLD, color)
+                symbol(Symbol { key: "more", icon: .Plus, label: "Less often", color, side, wide: 40.0, high: ROW }, .Plan(.Every(1)), mut v)
+            }
+        }
+        let .Some(repeat) = remind.repeat else { return }
+        match repeat {
+            .Weeks { on, .. } => v.row("on", line) { mut v =>
+                label(s, d, "On", before, mut v)
+                let names = [std.time.weekday_short(day)[..2].clone() for day in chill.WEEKDAYS]
+                let fits = size_for(mut v, names, size, inner - before - 36.0)
+                v.row("ways", ui.Box { justify: .SpaceBetween }) { mut v =>
+                    for day in chill.WEEKDAYS {
+                        let (name, said) = (std.time.weekday_short(day)[..2].clone(), std.time.weekday_long(day))
+                        choice(d, name, said, on.contains(day), fits, .Weekday(day), mut v)
+                    }
+                }
+            }
+            .Months { on, .. } => {
+                for way in [chill.MonthDay.Day(remind.due.day), chill.MonthDay.nth(remind.due), .Last] {
+                    v.row("on-${way.wording()}", line) { mut v =>
+                        label(s, d, if way is .Day(_) { "On the" } else { "" }, before, mut v)
+                        choice(d, way.wording(), way.wording(), way == on, size, .On(way), mut v)
+                    }
+                }
+            }
+            .Days { .. } | .Years { .. } => {}
+        }
+    }
+}
+
+priv fn a_day(s: State, d: chill.look.Desk, plan: chill.Plan, day: std.time.Date, wide: f32, mut v: ui.View<Msg>) {
+    let on = plan.remind is .Some(remind) && remind.due == day
+    v.row(std.time.format_date(day), ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: ROW }, align: .Center, justify: .Center }) { mut v =>
+        v.on_click(.Plan(.Day(day)))
+        v.describe(ui.SELECTABLE | (if on { ui.SELECTED } else { 0u8 }), "")
+        if on { chill.look.paint(mut v, ui.Rect.new((wide - 44.0) / 2.0, 0.0, 44.0, ROW), d.accent, 14.0) }
+        let is_today = day == s.today()
+        let ink = if on { d.ground } else if is_today { d.accent } else if day.month == plan.month.month { d.ink } else { d.quiet }
+        pressable(mut v, "day", "${day.day.to_u64()}", s.sp(16.0), if on || is_today { chill.look.BOLD } else { chill.look.PLAIN }, ink)
+        v.decorative()
+        called(mut v, "${chill.button_wording(day)} ${day.year}")
+    }
+}
+
+/// One of the words to choose from below the calendar.
+priv fn choice(d: chill.look.Desk, name: str, said: str, on: bool, size: f32, step: chill.Step, mut v: ui.View<Msg>) {
+    let w = Word { key: name.clone(), label: name.clone(), said: said.clone(), on, ink: d.accent, quiet: d.ink, size, high: ROW }
+    word(w, .Plan(step), mut v)
+}
+
+priv fn label(s: State, d: chill.look.Desk, words: str, wide: f32, mut v: ui.View<Msg>) {
+    let style = v.style(ui.Style { font: chill.look.font(s.sp(16.0), chill.look.PLAIN), color: .Some(d.quiet) })
+    v.text_box("label", words, .Fixed { pt: wide }, .Hug, style)
+}

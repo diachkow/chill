@@ -20,15 +20,22 @@ pub fn paragraph<Msg>(mut v: ui.View<Msg>, key: str, words: str, size: f32, face
     }
 }
 
+// pkg/ui doesn't know a width the first time it is asked: it guesses, looks it up, and draws again, but only a few times. So
+// what is measured below must never depend on another width, and that means single letters and words.
+
 /// The start of `words` that fits into `room` points, with `…` if something is missing.
 pub fn cut<Msg>(mut v: ui.View<Msg>, words: str, size: f32, face: u8, room: f32) -> str {
     let used = font(size, face)
     if v.measure_text(words, used) <= room { return words.clone() }
     let kept = ""
+    let left = room - v.measure_text("…", used)
+    let count: u64 = 0
     for ch in words.chars() {
-        let longer = "$kept${std.text.from_scalar(ch)}"
-        if v.measure_text("$longer…", used) > room { break }
-        kept = longer
+        let letter = std.text.from_scalar(ch)
+        left -= v.measure_text(letter, used)
+        count += 1
+        // The second only so that a very long text doesn't take long.
+        if left >= 0.0 { kept.push(letter) } else if count > 100 { break }
     }
     "${kept.trim()}…"
 }
@@ -53,18 +60,17 @@ pub fn emblem<Msg>(mut v: ui.View<Msg>, side: f32) {
 /// The largest of `sizes` at which `words` look like a headline and fit into `high`. At the smallest, the end may be missing.
 pub fn fitted<Msg>(mut v: ui.View<Msg>, words: str, sizes: Vec<f32>, wide: f32, high: f32) -> (str, f32) {
     let last = sizes.len() - 1
+    let broken = [lines_of(mut v, words, font(size, BOLD), wide) for size in sizes]
     for i in 0..last {
         // The larger the type, the fewer lines it should have.
         let most = std.num.min(i + 2, 4).to_f32()
-        let used = font(sizes[i], BOLD)
-        let lines = lines_of(mut v, words, used, wide)
-        let count = lines.len().to_f32()
+        let count = broken[i].len().to_f32()
         // A word that is wider than the card would break in the middle.
         let widest: f32 = 0.0
-        for line in lines { widest = std.num.max(widest, v.measure_text(line, used)) }
+        for word in std.text.split_whitespace(words) { widest = std.num.max(widest, v.measure_text(word, font(sizes[i], BOLD))) }
         if count <= most && count * sizes[i] * LEADING <= high && widest <= wide { return (words.clone(), sizes[i]) }
     }
-    let lines = lines_of(mut v, words, font(sizes[last], BOLD), wide)
+    let lines = broken[last].clone()
     let most = std.num.clamp((high / (sizes[last] * LEADING)).floor().to_i64(), 1, 6).to_u64()
     if lines.len() <= most { return (words.clone(), sizes[last]) }
     // The last line takes as much of the next one as it can, and says that there is more.
@@ -81,14 +87,23 @@ pub const LEADING: f32 = 1.2
 /// it needs.
 pub fn lines_of<Msg>(mut v: ui.View<Msg>, words: str, used: ui.Font, wide: f32) -> Vec<str> {
     let lines: Vec<str> = []
+    let space = v.measure_text(" ", used)
     for part in words.lines() {
         let line = ""
+        let taken: f32 = 0.0
         for word in std.text.split_whitespace(part) {
             if lines.len() > 6 { return lines }
-            let longer = if line.is_empty() { word.clone() } else { "$line $word" }
-            if line.is_empty() || v.measure_text(longer, used) <= wide { line = longer } else {
+            let more = v.measure_text(word, used)
+            if line.is_empty() {
+                line = word.clone()
+                taken = more
+            } else if taken + space + more <= wide {
+                line = "$line $word"
+                taken += space + more
+            } else {
                 lines.push(line)
                 line = word.clone()
+                taken = more
             }
         }
         lines.push(line)

@@ -1,4 +1,4 @@
-/// `chill.Storage` in one file, on the SQLite that ships with macOS.
+/// `chill.Storage` in one file, on SQLite: the one that ships with macOS, or on Android the one in `apps/android`.
 Package {
     name: "chill.sqlite"
     deps: [Dep { name: "chill", source: .Path { path: "../core" } }]

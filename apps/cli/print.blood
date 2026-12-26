@@ -56,6 +56,7 @@ priv fn print_user(user: chill.User, json: bool) needs { std.sys.Stdio } fails {
 
 /// Reminds you by printing, one item per line. Nothing stays on the screen to be taken away later.
 priv layer Printed(json: bool, now: chill.Moment): chill.Notices needs { std.sys.Stdio } {
+    fn are_seen() -> bool { true }
     fn show(item: chill.Item) {
         print_item(item, now, json) catch { std.sys.IoError { .. } => std.sys.Stdio.eprintln("chill: could not print a reminder") }
     }

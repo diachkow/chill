@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name">chill</string>
+    <string name="reminders">Reminders</string>
+    <string name="done">Done</string>
+    <!-- As in pkg/look/palette.blood -->
+    <color name="ground">#e6e7e9</color>
+    <color name="due">#1a5bab</color>
+    <!-- What Android draws itself: the first moment, the caret and the handles of a selection. -->
+    <style name="Chill" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:colorAccent">@color/due</item>
+        <item name="android:colorControlActivated">@color/due</item>
+    </style>
+</resources>

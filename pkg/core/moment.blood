@@ -9,6 +9,16 @@ impl std.Eq for Minute { fn eq(a: Minute, b: Minute) -> bool { a.to_u64() == b.t
 @derive(Copy, Eq)
 pub struct Moment { pub day: std.time.Date, pub minute: Minute }
 
+pub fn Moment.is_before(a: Moment, b: Moment) -> bool { a.day < b.day || (a.day == b.day && a.minute.to_u64() < b.minute.to_u64()) }
+
+/// Less than a day later.
+pub fn Moment.after(m: Moment, minutes: Minute) -> Moment {
+    let count = m.minute.to_u64() + minutes.to_u64()
+    if count < 1440 { Moment { day: m.day, minute: minute_of(count.to_u16()) } } else {
+        Moment { day: std.time.add_days(m.day, 1), minute: minute_of((count - 1440).to_u16()) }
+    }
+}
+
 pub fn now() -> Moment needs { std.sys.Clock } fails { Problem } {
     let at = std.time.local(std.sys.Clock.wall()) catch {
         std.sys.IoError { .. } => fail Problem { kind: .Unavailable("could not find out the time zone") }

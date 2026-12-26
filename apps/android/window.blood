@@ -1,0 +1,252 @@
+/// The whole screen: the stack, the archive, the settings, the way in, and what lies over them.
+namespace chill_android
+
+const BAR: f32 = 60.0
+const FOOT: f32 = 66.0
+
+pub fn hour_id() -> ui.Id { clock_field("hour") }
+pub fn minute_id() -> ui.Id { clock_field("minute") }
+
+// Found by the path of its keys, so it has to follow the names below.
+priv fn clock_field(name: str) -> ui.Id { ui.key("root").child("dim").child("dialog").child("time").child(name).child("field") }
+
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    let around = s.phone.bars
+    v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(p.ground) }), w: .Fill, h: .Fill }) { mut v =>
+        let pad = chill.look.sides(around.left, around.top, around.right, around.bottom)
+        v.col("page", ui.Box { w: .Fill, h: .Fill, pad }) { mut v =>
+            // Until the first answer there is nothing to say yet.
+            let .Some(news) = s.news else { return }
+            if news.user is .None { way_in(s, mut v) } else {
+                let wide = v.vp().w - around.left - around.right
+                let high = v.vp().h - around.top - around.bottom - s.high(BAR) - trouble(s, wide, mut v)
+                bar(s, wide, mut v)
+                match s.page {
+                    .Stack => cards(s, wide - 2.0 * EDGE, high - s.high(FOOT), mut v)
+                    .Archive => archive(s, news, wide - 2.0 * EDGE, high - s.high(FOOT), mut v)
+                    .Settings => settings(s, news, wide - 2.0 * EDGE, mut v)
+                }
+                if s.page != .Settings { foot(s, mut v) }
+            }
+        }
+        if s.is_writing { sheet(s, mut v) }
+        if s.clock is .Some(clock) { dialog(s, clock, mut v) }
+    }
+    if s.can_go_back() { leave_with_back(mut v) }
+}
+
+/// Android's Back arrives as this key. Whatever lies over the page hides the page's own keys, so it needs this too.
+priv fn leave_with_back(mut v: ui.View<Msg>) { v.key(.Escape, ui.Mods {}, .Back) }
+
+priv fn bar(s: State, wide: f32, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    // Less air on a narrow phone.
+    let left = std.num.clamp(wide - 361.0, 20.0, EDGE + WORDS)
+    let icons: f32 = 88.0
+    let right = std.num.clamp(wide - 378.0, 8.0, 34.0)
+    let size = size_for(mut v, [name.clone() for (_, name) in chill.FILTERS], s.sp(16.0), wide - left - icons - right - 4.0 * 11.0)
+    v.row("bar", ui.Box { h: .Fixed { pt: s.high(BAR) }, align: .Center, pad: chill.look.sides(left, 0.0, right, 0.0) }) { mut v =>
+        for (filter, label) in chill.FILTERS {
+            let on = s.page is .Stack && s.filter == filter
+            v.row(label, ui.Box { w: .Hug, pad: chill.look.sides(0.0, 0.0, 11.0, 0.0) }) { mut v =>
+                word(Word { key: "word", label: label.clone(), on, ink: p.ink, quiet: p.quiet, size }, .Show(filter), mut v)
+            }
+        }
+        v.space()
+        for (page, icon, label) in [(Page.Archive, Icon.Archive, "Archive"), (.Settings, .Settings, "Settings")] {
+            let color = if s.page == page { p.ink } else { p.quiet }
+            symbol(Symbol { key: label.clone(), icon, label: label.clone(), color, wide: icons / 2.0 }, .Go(page), mut v)
+        }
+    }
+}
+
+/// Why the last thing didn't work, and how high that is.
+priv fn trouble(s: State, wide: f32, mut v: ui.View<Msg>) -> f32 {
+    if s.problem.is_empty() { return 0.0 }
+    let size = s.sp(15.0)
+    let words = chill.sentence(s.problem)
+    let room = wide - 2.0 * (EDGE + WORDS)
+    let lines = chill.look.lines_of(mut v, words, chill.look.font(size, chill.look.PLAIN), room).len().to_f32()
+    let high = lines * size * 1.35 + 16.0
+    v.row("problem", ui.Box { h: .Fixed { pt: high }, pad: chill.look.sides(EDGE + WORDS, 12.0, EDGE + WORDS, 0.0) }) { mut v =>
+        chill.look.paragraph(mut v, "words", words, size, chill.look.PLAIN, s.colors().danger, .Left)
+    }
+    high
+}
+
+priv fn cards(s: State, wide: f32, high: f32, mut v: ui.View<Msg>) {
+    let items = s.stack()
+    if !items.is_empty() {
+        stack(s, items, wide, high, mut v)
+        return
+    }
+    let p = s.colors()
+    let words = if s.filter is .Today || s.filter is .All { "Nothing to do today" } else { "Nothing here" }
+    v.col("nothing", blank_box(high)) { mut v =>
+        blank(p, wide, high, mut v)
+        chill.look.paragraph(mut v, "words", words, s.sp(52.0), chill.look.BOLD, p.sheet.ink, .Left)
+    }
+}
+
+/// As large as a front card, but not an item. Call `blank` first in this box.
+priv fn blank_box(high: f32) -> ui.Box {
+    ui.Box { h: .Fixed { pt: high }, pad: chill.look.sides(EDGE + WORDS, 22.0, EDGE + WORDS, 12.0) }
+}
+
+priv fn blank(p: chill.look.Palette, wide: f32, high: f32, mut v: ui.View<Msg>) {
+    chill.look.paint(mut v, ui.Rect.new(EDGE, 0.0, wide, high), p.sheet.fill, ROUND)
+}
+
+priv fn foot(s: State, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    v.row("new", ui.Box { h: .Fixed { pt: s.high(FOOT) }, align: .Center, pad: ui.Insets.xy(EDGE + WORDS, 0.0) }) { mut v =>
+        v.on_click(.New)
+        pressable(mut v, "words", "New", s.sp(18.0), chill.look.BOLD, p.ink)
+        v.space()
+        draw_icon(mut v, .Plus, 24.0, p.ink)
+    }
+}
+
+priv fn archive(s: State, news: chill.News, wide: f32, high: f32, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    v.col("finished", blank_box(high)) { mut v =>
+        blank(p, wide, high, mut v)
+        if news.archive.is_empty() {
+            chill.look.paragraph(mut v, "empty", "What you finish ends up here", s.sp(17.0), chill.look.PLAIN, p.quiet, .Left)
+            return
+        }
+        // shortcut: draws every archived item. Use `v.list` when someone has thousands.
+        v.scroll("archive", ui.Box { h: .Fill }) { mut v =>
+            for item in news.archive { archived(s, item, wide - 2.0 * WORDS, mut v) }
+        }
+    }
+}
+
+priv fn archived(s: State, item: chill.Item, room: f32, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    let ink = p.sheet.ink
+    let size = s.sp(17.0)
+    let high = s.high(56.0)
+    let name = item.first_line()
+    v.row("item-${item.id}", ui.Box { align: .Center, h: .Fixed { pt: high } }) { mut v =>
+        chill.look.paint(mut v, ui.Rect.new(0.0, high - 1.0, room, 1.0), p.sheet.fill.mix_srgb(ink, 0.14), 0.0)
+        if s.deleting == .Some(item.id) {
+            let keep = Word { key: "keep", label: "Keep", is_choice: false, ink, quiet: ink, size, pad: 8.0 }
+            let (red, said) = (p.danger, "Delete for good: $name")
+            let gone = Word { key: "gone", label: "Delete", said, is_choice: false, ink: red, quiet: red, size, pad: 8.0 }
+            let used = chill.look.font(size, chill.look.BOLD)
+            let taken = v.measure_text("KeepDelete", used) + 36.0
+            chill.look.text(mut v, "text", chill.look.cut(mut v, name, size, chill.look.PLAIN, room - taken), size, chill.look.PLAIN, ink)
+            v.space()
+            word(keep, .Delete(item.id), mut v)
+            word(gone, .Act { id: item.id, deed: .Delete }, mut v)
+        } else {
+            chill.look.text(mut v, "text", chill.look.cut(mut v, name, size, chill.look.PLAIN, room - 100.0), size, chill.look.PLAIN, ink)
+            v.space()
+            symbol(Symbol { key: "restore", icon: .Restore, label: "Restore $name", color: ink }, .Act { id: item.id, deed: .Restore }, mut v)
+            symbol(Symbol { key: "delete", icon: .Delete, label: "Delete $name", color: ink }, .Delete(item.id), mut v)
+        }
+    }
+}
+
+priv fn settings(s: State, news: chill.News, wide: f32, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    v.scroll("settings", ui.Box { h: .Fill, pad: chill.look.sides(EDGE, 6.0, EDGE, 0.0) }) { mut v =>
+        v.row("title", ui.Box { pad: chill.look.sides(18.0, 0.0, 0.0, 16.0) }) { mut v =>
+            chill.look.text(mut v, "words", "Settings", s.sp(34.0), chill.look.BOLD, p.ink)
+        }
+        let look = v.style(ui.Style { bg: .Some(p.group), radius: 22.0, border_w: 0.5, border: .Some(p.edge) })
+        v.col("reminders", ui.Box { style: look }) { mut v =>
+            let time = news.settings.remind_at.text()
+            v.row("time", ui.Box { style: v.style(ui.Style { pressed_bg: .Some(p.group.mix_srgb(p.ink, 0.08)), radius: 22.0 }) }) { mut v =>
+                v.on_click(.AskTime { is_for_note: false })
+                setting(s, "Remind me at", "$time, for items with a day but no time", p.quiet, wide - 36.0, mut v)
+            }
+            if !s.phone.may_notify {
+                v.row("blocked", ui.Box { align: .Center }) { mut v =>
+                    chill.look.paint(mut v, ui.Rect.new(0.0, 0.0, wide, 1.0), p.group.mix_srgb(p.edge, 0.55), 0.0)
+                    let label = "Turn on"
+                    let taken = v.measure_text(label, chill.look.font(s.sp(16.0), chill.look.MEDIUM)) + 41.0
+                    setting(s, "Notifications", "Turned off, so nothing can remind you", p.danger, wide - 36.0 - taken - 12.0, mut v)
+                    v.space()
+                    button(s, "allow", label, taken, 48.0, .TurnOn, mut v)
+                    v.spacer("edge", .Fixed { pt: 18.0 }, .Fixed { pt: 1.0 })
+                }
+            }
+        }
+        v.spacer("between", .Fill, .Fixed { pt: 14.0 })
+        v.col("account", ui.Box { style: look }) { mut v =>
+            let .Some(user) = news.user else { return }
+            if user.email is .Some(email) { setting(s, email, "Your items are on all your devices", p.quiet, wide - 36.0, mut v) } else {
+                setting(s, "On this phone only", "There is no account, so your items stay here", p.quiet, wide - 36.0, mut v)
+            }
+        }
+    }
+}
+
+/// What it is, and what it is set to.
+priv fn setting(s: State, name: str, hint: str, color: ui.Color, wide: f32, mut v: ui.View<Msg>) {
+    let pad = chill.look.sides(18.0, 14.0, 0.0, 14.0)
+    v.col("words", ui.Box { w: .Fixed { pt: wide + 18.0 }, min_h: 76.0, justify: .Center, gap: 2.0, pad }) { mut v =>
+        chill.look.paragraph(mut v, "name", name, s.sp(17.0), chill.look.MEDIUM, s.colors().ink, .Left)
+        chill.look.paragraph(mut v, "hint", hint, s.sp(15.0), chill.look.PLAIN, color, .Left)
+    }
+}
+
+/// Nobody uses it yet. There is one way in, without an account.
+priv fn way_in(s: State, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    let wide = std.num.min(v.vp().w - 80.0, 312.0)
+    v.col("way-in", ui.Box { h: .Fill, align: .Center, justify: .Center, pad: chill.look.sides(0.0, 0.0, 0.0, 70.0) }) { mut v =>
+        chill.look.emblem(mut v, 104.0)
+        v.row("name", ui.Box { w: .Hug, pad: chill.look.sides(0.0, 14.0, 0.0, 34.0) }) { mut v =>
+            chill.look.text(mut v, "words", "chill", s.sp(40.0), chill.look.BOLD, p.ink)
+        }
+        button(s, "enter", "Use without an account", wide, 54.0, .Enter, mut v)
+        let (words, color) = if s.problem.is_empty() { ("Everything you write stays on this phone.", p.quiet) } else {
+            (chill.sentence(s.problem), p.danger)
+        }
+        v.row("hint", ui.Box { w: .Fixed { pt: wide }, pad: chill.look.sides(0.0, 16.0, 0.0, 0.0) }) { mut v =>
+            chill.look.paragraph(mut v, "words", words, s.sp(15.0), chill.look.PLAIN, color, .Center)
+        }
+    }
+}
+
+/// Asks for a time, over everything else.
+priv fn dialog(s: State, clock: Clock, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    let below = std.num.max(s.phone.keyboard, s.phone.bars.bottom)
+    let pad = chill.look.sides(0.0, 0.0, 0.0, below)
+    v.col("dim", ui.Box { style: dim(mut v), w: .Fill, h: .Fill, align: .Center, justify: .Center, pad }) { mut v =>
+        leave_with_back(mut v)
+        let look = v.style(ui.Style { bg: .Some(p.group), radius: 28.0 })
+        v.col("dialog", ui.Box { style: look, w: .Fixed { pt: 300.0 }, pad: chill.look.sides(24.0, 24.0, 24.0, 14.0) }) { mut v =>
+            chill.look.text(mut v, "title", "Remind me at", s.sp(17.0), chill.look.STRONG, p.ink)
+            v.row("time", ui.Box { align: .Center, justify: .Center, gap: 12.0, pad: chill.look.sides(0.0, 20.0, 0.0, 16.0) }) { mut v =>
+                number(s, p, "hour", "Hour", clock.hour, mut v)
+                chill.look.text(mut v, "colon", ":", DIGITS, chill.look.STRONG, p.ink)
+                number(s, p, "minute", "Minute", clock.minute, mut v)
+            }
+            v.row("end", ui.Box { justify: .End, gap: 6.0 }) { mut v =>
+                let ink = if s.phone.is_dark { p.due(0).fill } else { p.on }
+                let size = s.sp(16.0)
+                word(Word { key: "cancel", label: "Cancel", is_choice: false, ink, quiet: ink, size, pad: 16.0 }, .CloseClock, mut v)
+                word(Word { key: "ok", label: "OK", is_choice: false, ink, quiet: ink, size, pad: 16.0 }, .SetTime, mut v)
+            }
+        }
+    }
+}
+
+/// Large already, so it doesn't follow the size of the other text.
+const DIGITS: f32 = 48.0
+
+priv fn number(s: State, p: chill.look.Palette, key: str, label: str, e: ui.android.Editor, mut v: ui.View<Msg>) {
+    let _ = s
+    let look = v.style(ui.Style { bg: .Some(p.field), radius: 16.0, border_w: 1.0, border: .Some(p.edge) })
+    // The two digits stand in the middle.
+    let side = (104.0 - v.measure_text("00", chill.look.font(DIGITS, chill.look.STRONG))) / 2.0
+    v.row(key, ui.Box { style: look, w: .Fixed { pt: 104.0 }, h: .Fixed { pt: 80.0 }, align: .Center, pad: ui.Insets.xy(side, 0.0) }) { mut v =>
+        e.declare(mut v, "field", label, ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets.xy(0.0, 0.0) })
+    }
+}

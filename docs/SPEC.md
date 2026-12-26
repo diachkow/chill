@@ -6,7 +6,7 @@ Google Tasks, TickTick, Todoist and Tasks.org all do more than is wanted here, a
 
 There is a phone app, a Mac app and a command line for agents. All three show the same list, which lives on a server.
 
-**0.1 is this without a server:** the Mac app and the CLI on one Mac, sharing a file, without an account. What needs a server or a phone says so below. The order of things is in [ROADMAP.md](ROADMAP.md).
+**So far there is no server:** the Mac app and the CLI share a file on one Mac, and the phone has a list of its own. Nobody has an account. What needs a server says so below. The order of things is in [ROADMAP.md](ROADMAP.md).
 
 **In the first version**
 
@@ -81,6 +81,7 @@ A reminder appears on one device. Before showing it, a device asks the server, a
 - **The phone asks 30 seconds later,** so it reminds you whenever the Mac didn't.
 - **If the phone can't reach the server, it reminds you anyway.** Twice is better than never.
 - The answer includes the item as it is now, so nothing finished or moved in the meantime is shown.
+- **A device that may not show notifications never asks,** so it can't take a reminder away from another one.
 
 The notification shows the text and one button, Done. Tapping it opens the item. If the item is finished elsewhere, the notification disappears when that device next hears of it.
 
@@ -143,6 +144,15 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 - It starts at login if you want, and then shows only the icon. Closing the window or quitting from it leaves the icon running. Without that, the Mac can't remind you. Quit in the icon's panel ends it for good
 - Changes made by the CLI show up within 2 seconds
 
+## Phone app
+
+- The list, a sheet to write on, the archive and the settings, all as on the Mac
+- **Android wakes chill for each reminder,** also when it is closed, after a restart, and while the phone sleeps. It is an exact alarm for the next one, set again after every change
+- The first time you save an item with a date, Android asks whether chill may notify you. If you refuse, the settings say so, and lead to where you can change it
+- An unsaved text survives Android ending the app in the background, but not you swiping it away
+- Your items are left out of Google's backups, since "everything stays on this phone". So without an account, a lost phone means lost items
+- Android 9 or later, on 64-bit phones
+
 ## How it works
 
 ```
@@ -168,19 +178,19 @@ pub shareable service Items {
 }
 pub shareable service Auth { fn user() -> Option<User>; fn enter() -> User; fn leave(); }
 pub shareable service Storage { ... }          // rows, without any rules
-pub shareable service Notices { fn show(item: Item); fn keep_only(ids: Vec<u64>); }
+pub shareable service Notices { fn are_seen() -> bool; fn show(item: Item); fn keep_only(ids: Vec<u64>); }
 ```
 
 All but `Notices` can fail with `Problem`. These are the places where an implementation can be swapped.
 
 **An app sees only `Items` and `Auth`,** and can't tell from them where the items are. Nothing there takes a user: `Auth` says who it is, once, and everything behind `Items` is about that one. On this Mac without an account that is `User {}`, without an email. With a server, the session says it, and the server picks the database.
 
-| Service | 0.1, on this Mac | With the server |
+| Service | Now, on one device | With the server |
 |---|---|---|
 | `Items` | `Items.Local`: the rules, on `Storage` | in the apps, a layer that sends each call as a request. On the server, `Items.Local` again |
 | `Storage` | `chill.sqlite.Sqlite`: a file | on the server, the SQLite of the Durable Object |
 | `Auth` | `chill.local.NoAccount`: one user, without an email | the browser and Google |
-| `Notices` | macOS, or printed by the CLI | the same |
+| `Notices` | macOS, Android, or printed by the CLI | the same |
 
 | Request | |
 |---|---|
@@ -244,6 +254,7 @@ pkg/client     chill.client     talks to the server from a Mac: HTTPS, live chan
 apps/server    chill_server     the core on Cloudflare, and host.mjs
 infra                           what runs on Cloudflare, for Thermite
 apps/cli       chill_cli
+pkg/phone      chill.phone      notifications and alarms on Android, and all our Java
 apps/android   chill_android    has its own connection, since only Java has HTTPS there
 apps/desktop   chill_desktop
 ```
@@ -257,4 +268,4 @@ Features are tested by using the built apps, and only severe harm gets a written
 - No connection, no changes.
 - A closed phone learns of changes late.
 - Everyone who logs in shares your free plan. If strangers use up a day's limit, it stops for you too.
-- Blood and Thermite are both very young, and their versions break things. The server has the only copy of the items, but Cloudflare can take a database back to any moment of the last 30 days. We try that in step 4 of the roadmap, before real use.
+- Blood and Thermite are both very young, and their versions break things. The server has the only copy of the items, but Cloudflare can take a database back to any moment of the last 30 days. We try that in step 5 of the roadmap, before real use.

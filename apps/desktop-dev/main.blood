@@ -24,6 +24,7 @@ pub fn main() -> u8 {
 
 /// Reminders go to `build/desktop/log`, not to the user's screen.
 layer Logged: chill.Notices needs { std.sys.Stdio } {
+    fn are_seen() -> bool { true }
     fn show(item: chill.Item) { std.sys.Stdio.eprintln("reminds of ${item.id}: ${item.text}") }
     fn keep_only(ids: Vec<u64>) { let _ = ids.len() }
 }

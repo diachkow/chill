@@ -1,0 +1,10 @@
+/// What the app needs from Android and `ui.android` doesn't offer: notifications, an alarm, and where it may keep files.
+/// `java` is compiled with the app, by `mise run apk`.
+Package {
+    name: "chill.phone"
+    deps: [Dep { name: "chill", source: .Path { path: "../core" } }]
+    ffi: Ffi {
+        symbols: ["chill_phone_*"]
+        common: Link { c_sources: ["phone.c"], c_flags: ["-std=c23", "-Wall", "-Wextra", "-Werror"], libs: ["log"] }
+    }
+}

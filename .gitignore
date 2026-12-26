@@ -6,3 +6,4 @@
 /apps/android/android/
 /apps/android/mac/
 /apps/android/ui_*.h
+/apps/android/sqlite3.c

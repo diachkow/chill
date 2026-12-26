@@ -1,0 +1,32 @@
+/// The Android app: the stack of cards, a sheet to write on, and reminders.
+Package {
+    name: "chill-android"
+    deps: [
+        Dep { name: "chill", source: .Path { path: "../../pkg/core" } }
+        Dep { name: "chill.local", source: .Path { path: "../../pkg/local" } }
+        Dep { name: "chill.look", source: .Path { path: "../../pkg/look" }, allow_ffi: true }
+        Dep { name: "chill.phone", source: .Path { path: "../../pkg/phone" }, allow_ffi: true }
+        Dep { name: "chill.sqlite", source: .Path { path: "../../pkg/sqlite" }, allow_ffi: true }
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.android", source: .Blood, allow_ffi: true }
+        Dep { name: "ui.tokens", source: .Blood }
+    ]
+    ffi: Ffi {
+        symbols: ["blood_android_*", "JNI_OnLoad", "Java_dev_diachkow_chill_*"]
+        // Copied here by `mise run apk`.
+        common: Link {
+            c_sources: [
+                "android/host/native_activity.c"
+                "android/host/vulkan_android.c"
+                "android/host/vulkan_text_android.c"
+                "android/host/text_android.c"
+                "android/host/text_atlas_android.c"
+                "sqlite3.c"
+            ]
+            include_dirs: ["android"]
+            // Several threads may call SQLite at once, each with a connection of its own.
+            c_flags: ["-std=c23", "-DBLOOD_ANDROID_VIEW", "-DSQLITE_THREADSAFE=2", "-DSQLITE_OMIT_LOAD_EXTENSION"]
+            libs: ["android", "log", "m", "dl"]
+        }
+    }
+}

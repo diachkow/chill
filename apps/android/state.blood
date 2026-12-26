@@ -1,0 +1,433 @@
+/// Everything the phone shows, and what each tap does to it. Knows nothing about drawing.
+namespace chill_android
+
+@derive(Copy, Eq)
+pub enum Page { Stack, Archive, Settings }
+
+pub struct State {
+    /// None until the first answer.
+    pub news: Option<chill.News> = .None
+    /// Why the last thing you did failed. Empty if it didn't.
+    pub problem: str = ""
+    pub page: Page = .Stack
+    pub filter: chill.Filter = .All
+    /// The item you pressed, which stands in front until you are done with it.
+    priv raised: Option<u64> = .None
+    /// Whether the whole stack is there to scroll, however long it is.
+    pub is_spread: bool = false
+    /// Whether it still has to scroll to its lower end, where the nearest cards are.
+    pub is_new_spread: bool = false
+    /// The archived item that Delete was pressed for once.
+    pub deleting: Option<u64> = .None
+    /// The sheet writes a new item, or changes `old` if there is one. A text you haven't saved stays in either.
+    pub is_writing: bool = false
+    pub fresh: Note
+    pub old: Option<Note> = .None
+    pub clock: Option<Clock> = .None
+    /// What the services still have to be asked.
+    pub asks: Vec<chill.Ask> = []
+    /// What Android still has to be asked.
+    pub wishes: Vec<Wish> = []
+    pub phone: Around = Around {}
+}
+
+/// What Android says about itself.
+pub struct Around {
+    pub is_dark: bool = false
+    pub may_notify: bool = true
+    pub bars: ui.android.Insets = ui.android.Insets.zero()
+    /// How high the keyboard is, with the bar below it.
+    pub keyboard: f32 = 0.0
+    /// How large you want the text, as `ui.android.scaled_size` reads it.
+    pub scale: Vec<u8> = []
+}
+
+@derive(Copy, Eq)
+pub enum Wish { AskToNotify, OpenNotificationSettings }
+
+/// What you are writing: a text, and when to remind you.
+pub struct Note {
+    /// The item you are changing. None for a new one.
+    pub id: Option<u64> = .None
+    pub text: ui.android.Editor
+    pub plan: chill.Plan
+    /// Whether the calendar is where the keyboard was.
+    pub is_picking: bool = false
+    pub problem: str = ""
+}
+
+/// The small dialog that asks for a time.
+pub struct Clock {
+    /// For the item on the sheet, or for the settings.
+    pub is_for_note: bool
+    pub hour: ui.android.Editor
+    pub minute: ui.android.Editor
+}
+
+pub enum Msg {
+    /// Leaves whatever is in front, one step at a time.
+    Back
+    Enter
+    Go(Page)
+    Show(chill.Filter)
+    /// To the front.
+    Raise(u64)
+    /// Shows the cards that have no room.
+    Spread
+    Act { id: u64, deed: chill.Deed }
+    /// Asks first, or no longer.
+    Delete(u64)
+    New
+    Open(u64)
+    Plan(chill.Step)
+    Save
+    PutAway
+    Shut
+    AskTime { is_for_note: bool }
+    SetTime
+    CloseClock
+    TurnOn
+}
+
+pub fn Note.blank(today: std.time.Date) -> Note { Note { text: writing(""), plan: chill.Plan.of(.None, today) } }
+
+pub fn Note.of(item: chill.Item, today: std.time.Date) -> Note {
+    let plan = chill.Plan.of(item.remind, today)
+    // The calendar only if a word on the sheet can't say it.
+    let is_near = plan.away(today) is .Some(days) && (days == 0 || days == 1)
+    let is_picking = item.remind is .Some(remind) && (remind.repeat is .Some(_) || !is_near)
+    Note { id: .Some(item.id), text: writing(item.text), plan, is_picking }
+}
+
+priv fn writing(text: str) -> ui.android.Editor {
+    let e = ui.android.Editor { keyboard: .Message, action: .Newline, face: chill.look.BOLD }
+    e.set(text.clone(), text.len, text.len)
+    e
+}
+
+/// Chosen whole, so that the first digit replaces it.
+priv fn digits(text: str, action: ui.android.ReturnKey) -> ui.android.Editor {
+    let e = ui.android.Editor { keyboard: .Number, action, face: chill.look.STRONG }
+    e.set(text.clone(), 0, text.len)
+    e
+}
+
+pub fn State.new(day: std.time.Date) -> State { State { fresh: Note.blank(day), asks: [.Look] } }
+
+/// Whether somebody uses it, with an account or without.
+pub fn State.is_in(s: State) -> bool { s.news is .Some(news) && news.user is .Some(_) }
+
+pub fn State.settings(s: State) -> chill.Settings { if s.news is .Some(news) { news.settings } else { chill.Settings {} } }
+
+/// What the filter lets through, the front one first.
+pub fn State.stack(s: State) -> Vec<chill.Item> {
+    let .Some(news) = s.news else { return [] }
+    chill.Groups.of(news.active, news.now.day, news.settings).stack(s.filter, s.raised)
+}
+
+pub fn State.today(s: State) -> std.time.Date { if s.news is .Some(news) { news.now.day } else { s.fresh.plan.month } }
+
+/// Whether Back has something to leave before it leaves the app.
+pub fn State.can_go_back(s: State) -> bool {
+    s.clock is .Some(_) || s.is_writing || s.is_spread || s.page != .Stack || s.filter != .All
+}
+
+pub fn on(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    match msg {
+        .Back => back(mut s, mut cmds)
+        .Enter => s.asks.push(.Enter)
+        .Go(page) => {
+            // Pressed again, it leads back to the stack.
+            let to: Page = if s.page == page { .Stack } else { page }
+            turn(mut s, to)
+        }
+        .Show(filter) => {
+            turn(mut s, .Stack)
+            s.filter = filter
+        }
+        .Raise(id) => {
+            s.raised = .Some(id)
+            s.is_spread = false
+        }
+        .Spread => {
+            s.is_spread = true
+            s.is_new_spread = true
+        }
+        .Act { id, deed } => {
+            if s.raised == .Some(id) { s.raised = .None }
+            if deed is .Delete { s.deleting = .None }
+            s.asks.push(.Act { id, deed: deed.clone() })
+        }
+        .Delete(id) => s.deleting = if s.deleting == .Some(id) { .None } else { .Some(id) }
+        .New => {
+            s.old = .None
+            write(mut s, mut cmds)
+        }
+        .Open(id) => open(mut s, id, mut cmds)
+        .Plan(step) => plan(mut s, step, mut cmds)
+        .Save => save(mut s)
+        .PutAway => if s.old is .Some(old) && old.id is .Some(id) {
+            s.asks.push(.Act { id, deed: .PutAway })
+            s.old = .None
+            shut(mut s, mut cmds)
+        }
+        .Shut => shut(mut s, mut cmds)
+        .AskTime { is_for_note } => {
+            let shown = s.settings().remind_at
+            if is_for_note && s.note().plan.remind is .Some(remind) { shown = remind.time(s.settings()) }
+            let parts = shown.text().split(":")
+            s.clock = .Some(Clock { is_for_note, hour: digits(parts[0], .Next), minute: digits(parts[1], .Done) })
+            cmds.focus(hour_id())
+        }
+        .SetTime => set_time(mut s, mut cmds)
+        .CloseClock => {
+            s.clock = .None
+            cmds.focus(ui.Id.none())
+        }
+        .TurnOn => s.wishes.push(.OpenNotificationSettings)
+    }
+}
+
+priv fn turn(mut s: State, page: Page) {
+    s.page = page
+    s.filter = .All
+    s.raised = .None
+    s.is_spread = false
+    s.deleting = .None
+}
+
+priv fn back(mut s: State, mut cmds: ui.Cmds<Msg>) {
+    if s.clock is .Some(_) {
+        s.clock = .None
+        cmds.focus(ui.Id.none())
+    } else if s.is_writing { shut(mut s, mut cmds) } else if s.is_spread { s.is_spread = false } else { turn(mut s, .Stack) }
+}
+
+/// What the sheet is about.
+pub fn State.note(s: State) -> Note { if s.old is .Some(old) { old.clone() } else { s.fresh.clone() } }
+
+priv fn keep(mut s: State, move note: Note) { if s.old is .Some(_) { s.old = .Some(move note) } else { s.fresh = move note } }
+
+priv fn write(mut s: State, mut cmds: ui.Cmds<Msg>) {
+    if !s.is_in() { return }
+    s.is_writing = true
+    s.clock = .None
+    cmds.focus(if s.note().is_picking { ui.Id.none() } else { text_id() })
+}
+
+/// What you wrote stays, for when it opens again.
+priv fn shut(mut s: State, mut cmds: ui.Cmds<Msg>) {
+    s.is_writing = false
+    cmds.focus(ui.Id.none())
+}
+
+pub fn open(mut s: State, id: u64, mut cmds: ui.Cmds<Msg>) {
+    let .Some(news) = s.news else { return }
+    if !(s.old is .Some(old) && old.id == .Some(id)) {
+        let found: Option<Note> = .None
+        // It may be gone since the notification came.
+        for item in news.active { if item.id == id { found = .Some(Note.of(item, news.now.day)) } }
+        if found is .None { return }
+        s.old = move found
+    }
+    write(mut s, mut cmds)
+}
+
+priv fn plan(mut s: State, step: chill.Step, mut cmds: ui.Cmds<Msg>) {
+    let note = s.note()
+    note.problem = ""
+    note.plan.apply(step, s.today())
+    match step {
+        .Choose => {
+            note.is_picking = true
+            cmds.focus(ui.Id.none())
+        }
+        .NoDate | .In(_) => if note.is_picking {
+            // Back to the text, as before the calendar.
+            note.is_picking = false
+            cmds.focus(text_id())
+        }
+        .Day(_) | .Move(_) | .Turn(_) | .At(_) | .Rhythm(_) | .Every(_) | .Weekday(_) | .On(_) => {}
+    }
+    keep(mut s, move note)
+}
+
+/// The text has the keyboard again, which takes the room of the calendar.
+pub fn State.follow_keyboard(mut s: State, focused: ui.Id) {
+    if !s.is_writing || focused != text_id() || !s.note().is_picking { return }
+    let note = s.note()
+    note.is_picking = false
+    keep(mut s, move note)
+}
+
+priv fn save(mut s: State) {
+    let note = s.note()
+    if note.text.value.trim().is_empty() {
+        note.problem = "Write something first"
+        keep(mut s, move note)
+        return
+    }
+    s.asks.push(.Save { id: note.id, draft: chill.Draft { text: note.text.value.clone(), remind: note.plan.remind.clone() } })
+}
+
+/// What isn't a time leaves the dialog open, on the field that is wrong.
+priv fn set_time(mut s: State, mut cmds: ui.Cmds<Msg>) {
+    let .Some(clock) = s.clock else { return }
+    let hour = clock.hour.value.trim().clone()
+    let minute = clock.minute.value.trim().clone()
+    if chill.Minute.parse("$hour:00") is .None {
+        cmds.focus(hour_id())
+        return
+    }
+    // `5` is five past.
+    let .Some(time) = chill.Minute.parse(if minute.len == 1 { "$hour:0$minute" } else { "$hour:$minute" }) else {
+        cmds.focus(minute_id())
+        return
+    }
+    if clock.is_for_note {
+        let at: Option<chill.Minute> = if time == s.settings().remind_at { .None } else { .Some(time) }
+        plan(mut s, .At(at), mut cmds)
+    } else { s.asks.push(.RemindAt(time)) }
+    s.clock = .None
+    cmds.focus(ui.Id.none())
+}
+
+/// Gives true if the sheet is done, and the keyboard with it.
+pub fn State.receive(mut s: State, move answer: chill.Answer) -> bool {
+    let chill.Answer { is_save, problem, news } = move answer
+    let is_saved = is_save && problem.is_empty()
+    if is_save {
+        let note = s.note()
+        if is_saved {
+            if note.plan.remind is .Some(_) && !s.phone.may_notify { s.wishes.push(.AskToNotify) }
+            show_saved(mut s, note)
+            // Only now, so that nothing you wrote gets lost.
+            if s.old is .Some(_) { s.old = .None } else { s.fresh = Note.blank(s.today()) }
+            s.is_writing = false
+        } else {
+            note.problem = problem.clone()
+            keep(mut s, move note)
+        }
+    }
+    s.problem = if is_save { "" } else { problem }
+    if news is .Some(latest) {
+        // An untouched one opens its calendar on today.
+        if s.fresh.text.value.is_empty() && s.fresh.plan.remind is .None { s.fresh.plan.month = latest.now.day }
+        s.news = .Some(move latest)
+    }
+    is_saved
+}
+
+/// What you just saved should be in sight, and not behind a filter that hides it.
+priv fn show_saved(mut s: State, note: Note) {
+    let is_there = match s.filter {
+        .All => true
+        .Today => note.plan.away(s.today()) is .Some(days) && days <= 0
+        .Later => note.plan.away(s.today()) is .Some(days) && days > 0
+        .AnyTime => note.plan.remind is .None
+    }
+    if s.page != .Stack || !is_there { turn(mut s, .Stack) }
+}
+
+/// What is typed into the field `id`.
+pub fn State.field(s: State, id: ui.Id) -> Option<ui.android.Editor> {
+    if s.clock is .Some(clock) {
+        return if id == hour_id() { .Some(clock.hour.clone()) } else if id == minute_id() { .Some(clock.minute.clone()) } else { .None }
+    }
+    if s.is_writing && id == text_id() { .Some(s.note().text) } else { .None }
+}
+
+/// Changes the field that is open with `id`.
+priv fn edit_field(mut s: State, id: ui.Id, change: |mut ui.android.Editor| -> ()) {
+    if s.clock is .Some(clock) {
+        let changed = clock.clone()
+        if id == hour_id() { change(mut changed.hour) }
+        if id == minute_id() { change(mut changed.minute) }
+        s.clock = .Some(move changed)
+    } else if s.is_writing && id == text_id() {
+        let note = s.note()
+        change(mut note.text)
+        note.problem = ""
+        keep(mut s, move note)
+    }
+}
+
+/// Whether the event was about the text in a field.
+pub fn State.receive_typed(mut s: State, ev: ui.engine.HostEvent, data: [u8]) -> bool {
+    if (ev.kind != ui.android.EV_EDIT && ev.kind != ui.android.EV_EDITOR_HEIGHT) || data.len() < 8 { return false }
+    let id = ui.Id { bits: std.bytes.load_u64_le(data, 0) }
+    edit_field(mut s, id) { mut e => let _ = e.receive(id, ev, data) }
+    true
+}
+
+/// A screen reader wrote it for you.
+pub fn State.set_text(mut s: State, id: ui.Id, data: [u8]) {
+    let text = std.text.from_utf8_lossy(data)
+    edit_field(mut s, id) { mut e => e.set(text.clone(), text.len, text.len) }
+}
+
+/// How large the text on the sheet is.
+pub const WRITING: f32 = 32.0
+
+/// Android's text fields take their size and colour from here. `line` is how high one line of the text is.
+pub fn State.dress(mut s: State, line: f32) {
+    if s.is_writing {
+        let size = s.sp(WRITING)
+        let note = s.note()
+        if note.text.size != size || note.text.line_height != line {
+            note.text.size = size
+            note.text.line_height = line
+            note.text.height = line + 8.0
+            note.text.max_height = 4.0 * line + 8.0
+            note.text.rgb = 0x17181a
+            keep(mut s, move note)
+        }
+    }
+    if s.clock is .Some(clock) {
+        let rgb: u32 = if s.phone.is_dark { 0xf1f2f3 } else { 0x17181a }
+        if clock.hour.size == DIGITS && clock.hour.rgb == rgb { return }
+        let dressed = clock.clone()
+        dressed.hour = digits_in(dressed.hour, rgb)
+        dressed.minute = digits_in(dressed.minute, rgb)
+        s.clock = .Some(move dressed)
+    }
+}
+
+priv fn digits_in(e: ui.android.Editor, rgb: u32) -> ui.android.Editor {
+    ui.android.Editor { size: DIGITS, line_height: DIGITS * 1.2, height: DIGITS * 1.2, rgb, ..e.clone() }
+}
+
+/// A text you haven't saved, for Android to keep. Empty if there is none.
+@derive(std.Json)
+priv struct Kept { id: Option<u64>, text: str, due: Option<str>, at: Option<str>, repeat: Option<str>, is_writing: bool, is_picking: bool }
+
+pub fn State.keep(s: State) -> str {
+    let note = s.note()
+    if note.text.value.is_empty() { return "" }
+    let text = note.text.value.clone()
+    let kept = Kept {
+        id: note.id, text, due: .None, at: .None, repeat: .None, is_writing: s.is_writing, is_picking: note.is_picking
+    }
+    if note.plan.remind is .Some(remind) {
+        kept.due = .Some(std.time.format_date(remind.due))
+        if remind.at is .Some(at) { kept.at = .Some(at.text()) }
+        if remind.repeat is .Some(repeat) { kept.repeat = .Some(repeat.text()) }
+    }
+    std.json.encode(kept)
+}
+
+/// Gives true if you were typing.
+pub fn State.bring_back(mut s: State, data: [u8]) -> bool {
+    // Written by another version, perhaps. Then there is nothing to bring back.
+    let kept = std.json.decode_bytes<Kept>(data) catch { std.json.Bad { .. } => return false }
+    let remind: Option<chill.Remind> = .None
+    if kept.due is .Some(day) && (try std.time.parse_date(day)).ok() is .Some(due) {
+        let at: Option<chill.Minute> = if kept.at is .Some(time) { chill.Minute.parse(time) } else { .None }
+        let repeat: Option<chill.Repeat> = if kept.repeat is .Some(rhythm) { chill.Repeat.parse(rhythm) } else { .None }
+        remind = .Some(chill.Remind { due, at, repeat })
+    }
+    let note = Note { id: kept.id, text: writing(kept.text), plan: chill.Plan.of(remind, s.today()), is_picking: kept.is_picking }
+    if kept.id is .Some(_) { s.old = .Some(move note) } else { s.fresh = move note }
+    s.is_writing = kept.is_writing && s.is_in()
+    s.is_writing && !kept.is_picking
+}

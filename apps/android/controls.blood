@@ -1,0 +1,155 @@
+/// What the screens share: sizes, words to press, and icons.
+namespace chill_android
+
+/// From the edge of the screen to a card, and from there to its words.
+const EDGE: f32 = 16.0
+const WORDS: f32 = 35.0
+const ROUND: f32 = 24.0
+
+pub fn State.colors(s: State) -> chill.look.Palette { chill.look.Palette.of(s.phone.is_dark) }
+
+/// As large as you want it: every size of text goes through this.
+pub fn State.sp(s: State, size: f32) -> f32 { ui.android.scaled_size(s.phone.scale, size) }
+
+/// The height of something with text in it, which grows with the text but never shrinks.
+pub fn State.high(s: State, points: f32) -> f32 { points * std.num.max(1.0, s.sp(16.0) / 16.0) }
+
+/// The largest size up to `size` at which all of `words` fit next to each other.
+priv fn size_for(mut v: ui.View<Msg>, words: Vec<str>, size: f32, room: f32) -> f32 {
+    let taken: f32 = 0.0
+    for each in words { taken += v.measure_text(each, chill.look.font(size, chill.look.BOLD)) }
+    if taken <= room { size } else { size * room / taken }
+}
+
+/// Over the page, for what has to be done or closed first.
+priv fn dim(mut v: ui.View<Msg>) -> ui.StyleId {
+    v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x000000, 0.55)) })
+}
+
+/// Something to press that is only a word, as high as a finger. The chosen one is `ink` and bold.
+priv struct Word {
+    key: str
+    label: str
+    /// What a screen reader says, if the word alone isn't enough.
+    said: str = ""
+    is_choice: bool = true
+    on: bool = false
+    ink: ui.Color
+    quiet: ui.Color
+    size: f32
+    high: f32 = 48.0
+    /// To each side of it, so that it is easier to hit.
+    pad: f32 = 0.0
+    min: f32 = 0.0
+    align: ui.Justify = .Start
+}
+
+priv fn word(w: Word, move msg: Msg, mut v: ui.View<Msg>) {
+    // As wide as when it is chosen, so that nothing moves.
+    let wide = std.num.max(v.measure_text(w.label, chill.look.font(w.size, chill.look.BOLD)) + 1.0 + 2.0 * w.pad, w.min)
+    let box = ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: w.high }, align: .Center, justify: w.align, pad: ui.Insets.xy(w.pad, 0.0) }
+    v.row(w.key, box) { mut v =>
+        v.on_click(move msg)
+        let flags = if w.is_choice { ui.SELECTABLE | (if w.on { ui.SELECTED } else { 0u8 }) } else { 0u8 }
+        v.describe(flags, "")
+        let face = if w.on || !w.is_choice { chill.look.BOLD } else { chill.look.PLAIN }
+        pressable(mut v, "label", w.label, w.size, face, if w.on { w.ink } else { w.quiet })
+        if !w.said.is_empty() {
+            v.decorative()
+            called(mut v, w.said)
+        }
+    }
+}
+
+/// Words that show that a finger is on what they belong to.
+priv fn pressable(mut v: ui.View<Msg>, key: str, words: str, size: f32, face: u8, color: ui.Color) {
+    let style = ui.Style { font: chill.look.font(size, face), color: .Some(color), pressed_opacity: .Some(0.55), inherit_hover: true }
+    v.text(key, words, v.style(style))
+}
+
+/// The name of the button that is open, for a screen reader. On Android that is the text inside it, so this one is there
+/// but can't be seen. Put it last, and make the rest of the button decorative.
+priv fn called(mut v: ui.View<Msg>, name: str) {
+    let unseen = v.style(ui.Style { color: .Some(ui.Color.clear()), skip_text_measure: true })
+    v.text_box("name", name, .Fixed { pt: 1.0 }, .Fixed { pt: 1.0 }, unseen)
+}
+
+@derive(Copy, Eq)
+priv enum Icon { Archive, Settings, Restore, Delete, Plus, Minus, Before, After }
+
+/// A button with nothing but an icon, called `label` for whoever can't see it.
+priv struct Symbol { key: str, icon: Icon, label: str, color: ui.Color, side: f32 = 22.0, wide: f32 = 48.0, high: f32 = 48.0 }
+
+priv fn symbol(b: Symbol, move msg: Msg, mut v: ui.View<Msg>) {
+    v.row(b.key, ui.Box { w: .Fixed { pt: b.wide }, h: .Fixed { pt: b.high }, align: .Center, justify: .Center }) { mut v =>
+        v.on_click(move msg)
+        draw_icon(mut v, b.icon, b.side, b.color)
+        called(mut v, b.label)
+    }
+}
+
+/// In lines, on a square of 20.
+priv fn draw_icon(mut v: ui.View<Msg>, icon: Icon, side: f32, color: ui.Color) {
+    let look = v.style(ui.Style { pressed_opacity: .Some(0.55), inherit_hover: true })
+    v.canvas_static_styled("icon", ui.Size { w: side, h: side }, look) { mut c =>
+        let one = side / 20.0
+        let pen = ui.canvas.StrokeStyle { width: 1.6 * one, ink: color }
+        let half = std.f32.PI / 2.0
+        match icon {
+            .Archive => {
+                trace(mut c, [(2.5, 4.0), (17.5, 4.0), (17.5, 7.5), (2.5, 7.5), (2.5, 4.0)], one, pen)
+                trace(mut c, [(4.0, 7.5), (4.0, 16.0), (16.0, 16.0), (16.0, 7.5)], one, pen)
+                trace(mut c, [(8.0, 11.0), (12.0, 11.0)], one, pen)
+            }
+            .Settings => {
+                trace(mut c, [(3.0, 6.0), (10.0, 6.0)], one, pen)
+                trace(mut c, [(14.0, 6.0), (17.0, 6.0)], one, pen)
+                trace(mut c, [(3.0, 14.0), (6.0, 14.0)], one, pen)
+                trace(mut c, [(10.0, 14.0), (17.0, 14.0)], one, pen)
+                c.arc(ui.canvas.Pt.new(12.0 * one, 6.0 * one), 2.0 * one, 0.0, 4.0 * half, pen)
+                c.arc(ui.canvas.Pt.new(8.0 * one, 14.0 * one), 2.0 * one, 0.0, 4.0 * half, pen)
+            }
+            .Restore => {
+                trace(mut c, [(7.0, 4.0), (3.5, 7.5), (7.0, 11.0)], one, pen)
+                trace(mut c, [(3.5, 7.5), (12.0, 7.5)], one, pen)
+                c.arc(ui.canvas.Pt.new(12.0 * one, 11.5 * one), 4.0 * one, -half, half, pen)
+                trace(mut c, [(12.0, 15.5), (8.0, 15.5)], one, pen)
+            }
+            .Delete => {
+                trace(mut c, [(3.5, 5.5), (16.5, 5.5)], one, pen)
+                trace(mut c, [(8.0, 5.5), (8.0, 3.5), (12.0, 3.5), (12.0, 5.5)], one, pen)
+                trace(mut c, [(5.0, 5.5), (5.8, 16.5), (14.2, 16.5), (15.0, 5.5)], one, pen)
+            }
+            .Plus => {
+                trace(mut c, [(10.0, 3.5), (10.0, 16.5)], one, pen)
+                trace(mut c, [(3.5, 10.0), (16.5, 10.0)], one, pen)
+            }
+            .Minus => trace(mut c, [(3.5, 10.0), (16.5, 10.0)], one, pen)
+            .Before => trace(mut c, [(12.0, 5.0), (7.0, 10.0), (12.0, 15.0)], one, pen)
+            .After => trace(mut c, [(8.0, 5.0), (13.0, 10.0), (8.0, 15.0)], one, pen)
+        }
+    }
+    v.decorative()
+}
+
+priv fn trace(mut c: ui.canvas.Ctx, points: Vec<(f32, f32)>, one: f32, pen: ui.canvas.StrokeStyle) {
+    for i in 1..points.len() {
+        let (from, to) = (points[i - 1], points[i])
+        c.line(ui.canvas.Pt.new(from.0 * one, from.1 * one), ui.canvas.Pt.new(to.0 * one, to.1 * one), pen)
+    }
+}
+
+/// A button that looks like one. `wide` is 0 for as wide as its words.
+priv fn button(s: State, key: str, label: str, wide: f32, high: f32, move msg: Msg, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    let size = s.sp(16.0)
+    let w = if wide > 0.0 { wide } else { v.measure_text(label, chill.look.font(size, chill.look.MEDIUM)) + 41.0 }
+    let look = v.style(ui.Style {
+        bg: .Some(p.button), pressed_bg: .Some(p.button.mix_srgb(p.ink, 0.14)), border_w: 1.0, border: .Some(p.edge), radius: high / 2.0
+    })
+    v.row(key, ui.Box { style: look, w: .Fixed { pt: w }, h: .Fixed { pt: high }, align: .Center, justify: .Center }) { mut v =>
+        v.on_click(move msg)
+        chill.look.text(mut v, "label", label, size, chill.look.MEDIUM, p.ink)
+    }
+}
+

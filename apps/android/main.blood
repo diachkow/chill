@@ -1,0 +1,245 @@
+/// What Android calls. This is the only place that says where items are kept, who lets you in and how it reminds you.
+namespace chill_android
+
+priv extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_view"; }
+
+/// As in MainActivity.java. Any other event from there only means that something may have changed.
+const OPEN: i32 = 2
+
+/// The open app.
+priv struct Screen {
+    state: State
+    surface: ui.android.Surface<Msg>
+    seen: Option<chill.Seen> = .None
+    /// Whether a screen reader is there, and what it sees.
+    is_read: bool = false
+    tree: Vec<u8> = []
+    /// Whether you were typing when Android ended the app, so the text gets the keyboard once it is drawn.
+    was_typing: bool = false
+    /// Until when the keyboard counts as moving. Android shows and moves its text field a little later than Blood draws what is
+    /// around it, so for that long Blood draws the text too, and the field can't be seen.
+    moves_until: u64 = 0
+    is_moving: bool = false
+    /// The field you were in when the last frame was drawn.
+    last_field: ui.Id = ui.Id.none()
+}
+
+/// As long as Android may need for it, in nanoseconds.
+const SETTLED: u64 = 120_000_000
+
+impl ui.App<Msg> for State {
+    fn draw(s: State, mut v: ui.View<Msg>) { draw(s, mut v) }
+    fn on(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) { on(mut s, msg, mut cmds) }
+}
+
+@export("JNI_OnLoad")
+pub fn load(vm: u64, reserved: u64) -> i32 {
+    let _ = reserved
+    provide { Bridge, chill.phone.Phone } { if chill.phone.Phone.load(vm) { Bridge.register(vm) } else { -1 } }
+}
+
+/// The alarm rang, or Android forgot about it.
+@export("Java_dev_diachkow_chill_Phone_look")
+pub fn look(java: u64, class: u64) {
+    let _ = (java, class)
+    let seen: Option<chill.Seen> = .None
+    provide { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock.Live, std.sys.SystemFs } {
+        let _ = ask(.Look, mut seen)
+        chill.phone.Phone.changed()
+    }
+}
+
+/// You pressed Done on a notification.
+@export("Java_dev_diachkow_chill_Phone_finish")
+pub fn finish(java: u64, class: u64, item: i64) {
+    let _ = (java, class)
+    let seen: Option<chill.Seen> = .None
+    provide { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock.Live, std.sys.SystemFs } {
+        let _ = ask(.Act { id: item.to_u64(), deed: .Finish }, mut seen)
+        chill.phone.Phone.changed()
+    }
+}
+
+/// Asks the services, and has Android wake the app for the next reminder.
+// shortcut: on the thread that draws, which a file answers in well under a frame. A server needs a thread of its own.
+priv fn ask(ask: chill.Ask, mut seen: Option<chill.Seen>) -> chill.Answer
+    needs { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock, std.sys.Fs } {
+    try {
+        let folder = chill.phone.folder()?
+        provide {
+            chill.local.NoAccount(folder)
+            chill.sqlite.Sqlite(chill.local.items_file(folder))
+            chill.Items.Local
+            chill.phone.Notifications
+        } {
+            let answer = chill.answer(ask, mut seen)
+            if answer.news is .Some(news) { chill.phone.wake(chill.next_reminder(news.active, news.settings, news.now)) }
+            answer
+        }
+    } catch { problem => chill.Answer { is_save: ask is .Save { .. }, problem: problem.message(), news: .None } }
+}
+
+@export("blood_android_open")
+pub fn open_screen(kept: [u8]) -> u64 {
+    provide { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock.Live, std.sys.SystemFs } {
+        // The first answer says what day it is, or why nobody knows.
+        let state = State.new(std.time.civil_from_days(0))
+        look_around(mut state)
+        let screen = Screen { state, surface: ui.android.Surface.new<Msg>(1024, .Dark) }
+        settle(mut screen)
+        if !kept.is_empty() { screen.was_typing = screen.state.bring_back(kept) }
+        std.hot.box_new<Screen>(move screen)
+    }
+}
+
+@export("blood_android_close")
+pub fn close_screen(handle: u64) -> bool { std.hot.try_box_drop<Screen>(handle) }
+
+/// What Android keeps for you while it has no room for the app. Asked for the size first.
+@export("blood_android_snapshot")
+pub fn snapshot(handle: u64, mut out: [u8]) -> u64 {
+    let .Some(s) = std.hot.try_box_take<Screen>(handle) else { return 0 }
+    defer { std.hot.box_put<Screen>(handle, move s) }
+    copy(std.bytes.of_str(s.state.keep()), mut out)
+}
+
+/// Where Android's own text field goes, and what is in it.
+@export("blood_android_editor")
+pub fn editor(handle: u64, mut out: [u8]) -> u64 {
+    let .Some(s) = std.hot.try_box_take<Screen>(handle) else { return 0 }
+    defer { std.hot.box_put<Screen>(handle, move s) }
+    let id = s.surface.inner.window.focused()
+    let .Some(e) = s.state.field(id) else { return 0 }
+    let size = e.write(s.surface, id, mut out)
+    // The width and the height of what may be seen of it.
+    if s.is_moving && out.len() >= 56 { for i in 48..56u64 { out[i] = 0 } }
+    size
+}
+
+/// What a screen reader sees.
+@export("blood_android_reader")
+pub fn reader(handle: u64, mut out: [u8]) -> u64 {
+    let .Some(s) = std.hot.try_box_take<Screen>(handle) else { return 0 }
+    defer { std.hot.box_put<Screen>(handle, move s) }
+    copy(s.tree, mut out)
+}
+
+/// Gives the size it needs, and copies only into enough room.
+priv fn copy(data: [u8], mut out: [u8]) -> u64 {
+    if out.len() >= data.len() { for i in 0..data.len() { out[i] = data[i] } }
+    data.len()
+}
+
+@export("blood_android_event")
+pub fn event(handle: u64, kind: u32, mods: u32, a: i32, b: i32, now_ns: u64, less_motion: bool, data: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<Screen>(handle) else { return 0 }
+    defer { std.hot.box_put<Screen>(handle, move s) }
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now_ns }
+    s.surface.inner.window.prefer(if less_motion { .Reduced } else { .Full })
+    provide { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock.Live, std.sys.SystemFs, ui.WindowHost } {
+        take(mut s, ev, data)
+        settle(mut s)
+        let is_typing = kind == ui.engine.EV_TICK && draw_frame(mut s, handle, now_ns)
+        let flags = s.surface.requests(if is_typing { 1 } else { 0 }, false)
+        if s.state.can_go_back() { flags | ui.android.REQ_BACK } else { flags }
+    }
+}
+
+priv fn take(mut s: Screen, ev: ui.engine.HostEvent, data: [u8])
+    needs { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock, std.sys.Fs } {
+    match ev.kind {
+        ui.android.EV_EDGES => if ui.android.Edges.decode(data) is .Some(edges) {
+            let bars = ui.android.Edges { ime: ui.android.Insets.zero(), ..edges }
+            s.state.phone.bars = bars.combined()
+            if s.state.phone.keyboard != edges.ime.bottom { s.moves_until = ev.t_ns + SETTLED }
+            s.state.phone.keyboard = edges.ime.bottom
+            s.surface.inner.window.invalidate()
+        }
+        ui.android.EV_TEXT_SCALE => {
+            s.state.phone.scale = [each for each in data]
+            s.surface.inner.window.invalidate()
+        }
+        ui.android.EV_EXTERNAL => {
+            look_around(mut s.state)
+            s.state.asks.push(.Look)
+            settle(mut s)
+            if ev.a == OPEN && data.len() == 8 { send(mut s, .Open(std.bytes.load_u64_le(data, 0))) }
+            s.surface.inner.window.invalidate()
+        }
+        ui.android.EV_ACCESS => s.is_read = s.surface.reader_enabled(ev)
+        ui.android.EV_ACCESS_ACTION => if !s.surface.scroll_page(ev) && ev.mods == ui.android.SET_TEXT {
+            s.state.set_text(ui.engine.a11y_event_id(ev), data)
+            s.surface.inner.window.invalidate()
+        }
+        // Done on the keyboard, which only the minutes have.
+        ui.android.EV_SUBMIT => if ev.a == 0 { send(mut s, .SetTime) }
+        _ => if s.state.receive_typed(ev, data) { s.surface.inner.window.invalidate() } else {
+            let typed_in = s.surface.inner.window.focused()
+            ui.android.route(mut s.surface.inner.window, mut s.state, ev)
+            // Whatever you press takes the focus from the text, and the keyboard would close and come back.
+            if ev.kind == ui.engine.EV_DOWN && s.state.field(typed_in) is .Some(_) && s.state.field(s.surface.inner.window.focused()) is .None {
+                s.surface.inner.window.input(mut s.state, .Focus { id: typed_in })
+            }
+        }
+    }
+}
+
+/// Whether Android's text field has to be there.
+priv fn draw_frame(mut s: Screen, handle: u64, now_ns: u64) -> bool needs { ui.WindowHost } {
+    s.state.dress(line_height(handle, s.state.sp(WRITING)))
+    s.surface.step(s.state, handle)
+    if s.was_typing {
+        s.was_typing = false
+        s.surface.inner.window.input(mut s.state, .Focus { id: text_id() })
+        s.surface.step(s.state, handle)
+    }
+    if s.state.is_new_spread {
+        s.state.is_new_spread = false
+        // Far beyond the lower end: the next layout brings it back there.
+        let _ = s.surface.inner.window.eph.scroll_by(behind_id(), 1_000_000.0, 1_000_000.0, now_ns)
+        s.surface.inner.window.invalidate()
+        s.surface.step(s.state, handle)
+    }
+    let id = s.surface.inner.window.focused()
+    if id != s.last_field { s.moves_until = now_ns + SETTLED }
+    s.last_field = id
+    s.is_moving = now_ns < s.moves_until
+    let is_typing = if s.is_moving { s.state.field(id) is .Some(_) } else { s.surface.overlay(id) }
+    s.surface.show(handle)
+    // Another frame, or the field would stay away.
+    if s.is_moving { s.surface.inner.window.invalidate() }
+    if s.is_read { s.tree = s.surface.project_reader([]) }
+    is_typing
+}
+
+/// Of one line of the bold face. Blood's lines and those in Android's field have to be the same, or a text would move when you
+/// begin to change it.
+priv fn line_height(handle: u64, size: f32) -> f32 needs { ui.WindowHost } {
+    let metrics: [f32; 4] = [0.0; 4]
+    // Ascent, descent and leading.
+    if ui.WindowHost.font_metrics(handle, size, chill.look.BOLD.to_u64(), mut metrics) < 3 { return size * chill.look.LEADING }
+    metrics[0] + metrics[1] + metrics[2]
+}
+
+priv fn send(mut s: Screen, msg: Msg) { ui.dispatch(mut s.surface.inner.window, mut s.state, msg) }
+
+priv fn look_around(mut s: State) needs { chill.phone.Phone } {
+    s.phone.is_dark = chill.phone.Phone.is_dark()
+    s.phone.may_notify = chill.phone.Phone.may_notify()
+}
+
+/// Does what the last event asked for.
+priv fn settle(mut s: Screen) needs { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock, std.sys.Fs } {
+    s.state.follow_keyboard(s.surface.inner.window.focused())
+    for wish in std.mem.take(mut s.state.wishes) {
+        match wish {
+            .AskToNotify => chill.phone.Phone.ask_to_notify()
+            .OpenNotificationSettings => chill.phone.Phone.open_notification_settings()
+        }
+    }
+    for each in std.mem.take(mut s.state.asks) {
+        let is_saved = s.state.receive(ask(each, mut s.seen))
+        if is_saved { s.surface.inner.window.input(mut s.state, .Focus { id: ui.Id.none() }) }
+        s.surface.inner.window.invalidate()
+    }
+}

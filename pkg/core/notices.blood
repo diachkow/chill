@@ -2,6 +2,8 @@ namespace chill
 
 /// The reminders on the screen of this device.
 pub shareable service Notices {
+    /// Whether you would see one now. If not, another device may remind you, or this one later.
+    fn are_seen() -> bool;
     fn show(item: Item);
     /// Takes away those of every other item.
     fn keep_only(ids: Vec<u64>);
@@ -11,11 +13,28 @@ pub shareable service Notices {
 pub fn remind(now: Moment) needs { Items, Notices } fails { Problem } {
     let Current { active, settings, .. } = Items.current()?
     let standing: Vec<u64> = []
+    let are_seen = Notices.are_seen()
     for item in active {
-        if item.is_due(now, settings) && Items.claim(item.id, now)? is .Some(current) {
+        if are_seen && item.is_due(now, settings) && Items.claim(item.id, now)? is .Some(current) {
             Notices.show(current)
             standing.push(current.id)
         } else if item.remind is .Some(remind) && remind.due <= now.day { standing.push(item.id) }
     }
     Notices.keep_only(standing)
+}
+
+/// The next moment at which one of `items` reminds you, for a device that sleeps until then. Whatever is due at `now` already
+/// counts as done for today, so call it after `remind`.
+pub fn next_reminder(items: Vec<Item>, settings: Settings, now: Moment) -> Option<Moment> {
+    let next: Option<Moment> = .None
+    for item in items {
+        let .Some(remind) = item.remind else { continue }
+        if item.archived { continue }
+        let minute = remind.time(settings)
+        let is_over = minute.to_u64() <= now.minute.to_u64() || (item.reminded is .Some(day) && day >= now.day)
+        let soonest = if is_over { std.time.add_days(now.day, 1) } else { now.day }
+        let at = Moment { day: std.num.max(remind.due, soonest), minute }
+        if next is .None || (next is .Some(best) && at.is_before(best)) { next = .Some(at) }
+    }
+    next
 }

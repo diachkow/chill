@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three cards, as in tools/icon.swift -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#ffffff" android:pathData="M40,29h28a7,7 0,0 1,7 7v12a7,7 0,0 1,-7 7h-28a7,7 0,0 1,-7 -7v-12a7,7 0,0 1,7 -7z" />
+    <path android:fillColor="#8fb9e8" android:pathData="M37,37h34a7,7 0,0 1,7 7v14a7,7 0,0 1,-7 7h-34a7,7 0,0 1,-7 -7v-14a7,7 0,0 1,7 -7z" />
+    <path android:fillColor="#1a5bab" android:pathData="M34.5,46h39.0a7.5,7.5 0,0 1,7.5 7.5v19.0a7.5,7.5 0,0 1,-7.5 7.5h-39.0a7.5,7.5 0,0 1,-7.5 -7.5v-19.0a7.5,7.5 0,0 1,7.5 -7.5z" />
+</vector>

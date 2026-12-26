@@ -1,0 +1,41 @@
+namespace chill.phone
+
+/// Any thread that Java started may call these.
+pub shareable extern service Phone {
+    /// Call once, when Android loads the library, with what it gives you then.
+    fn load(vm: u64) -> bool = "chill_phone_load";
+    /// Whether Android is set to dark.
+    fn is_dark() -> bool = "chill_phone_is_dark";
+    /// Whether you let chill show notifications.
+    fn may_notify() -> bool = "chill_phone_may_notify";
+    /// Shows Android's own question. It answers by itself once you have refused twice.
+    fn ask_to_notify() = "chill_phone_ask_to_notify";
+    /// Opens the page of Android's settings where you can allow it after all.
+    fn open_notification_settings() = "chill_phone_open_settings";
+    /// Tells the open app, if there is one, that something may have changed.
+    fn changed() = "chill_phone_changed";
+    priv fn folder_into(mut out: [u8]) -> u64 = "chill_phone_folder";
+    priv fn show(item: u64, text: [u8]) = "chill_phone_show";
+    priv fn keep(items: [u64]) = "chill_phone_keep";
+    priv fn wake_at(day: i64, minute: i32) = "chill_phone_wake_at";
+}
+
+/// The one folder that belongs to the app, and that no other app can read.
+pub fn folder() -> str needs { Phone } fails { chill.Problem } {
+    let room: [u8; 1024] = [0; 1024]
+    let length = Phone.folder_into(mut room)
+    if length == 0 || length > room.len() { fail chill.Problem { kind: .Unavailable("Android gave no folder for your items") } }
+    std.text.from_utf8_lossy(room[0..length])
+}
+
+/// Has Android start the app at that moment, even if it is closed by then. Replaces the moment of the last call.
+pub fn wake(at: Option<chill.Moment>) needs { Phone } {
+    if at is .Some(moment) { Phone.wake_at(std.time.days_from_civil(moment.day), moment.minute.to_i32()) } else { Phone.wake_at(0, -1) }
+}
+
+/// Reminders as Android's notifications.
+pub layer Notifications: chill.Notices needs { Phone } {
+    fn are_seen() -> bool { Phone.may_notify() }
+    fn show(item: chill.Item) { Phone.show(item.id, std.bytes.of_str(item.text)) }
+    fn keep_only(ids: Vec<u64>) { Phone.keep(ids) }
+}

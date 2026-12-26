@@ -81,6 +81,18 @@ A small stack as the icon, in the colour of the menu bar, without a number. Clic
 
 **Only this Quit ends the app.** ⌘Q in a window and Quit in the Dock close the windows and leave the icon, so that reminders keep coming.
 
+## The phone
+
+`apps/android` follows its page. What the page doesn't say:
+
+- **The keyboard's return key begins a new line.** On the Mac that is ⇧↩, which a phone doesn't have. Save is right above the keyboard.
+- **The sheet stands on the keyboard and moves with it.** "Another day" puts the calendar where the keyboard was, and pressing the text brings the keyboard back.
+- Login has one button until there is a server, and the settings no "Log in…".
+- It stays upright. On its side, a phone has no room to write above the keyboard.
+- Text follows the size you set in Android, and rows grow with it. The front card takes smaller type before it cuts a text.
+- On a narrow or short phone, fewer cards stand behind the front one, and the calendar scrolls.
+- Nothing darkens or ripples under a finger. The words you press get paler for that moment.
+
 ## Settings, login, archive
 
 - **Settings:** what it is on the left, the control on the right, in small groups. A change counts at once, so there is no Save.

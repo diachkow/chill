@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android paints it in the colours of the wallpaper -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#55000000" android:pathData="M40,29h28a7,7 0,0 1,7 7v12a7,7 0,0 1,-7 7h-28a7,7 0,0 1,-7 -7v-12a7,7 0,0 1,7 -7z" />
+    <path android:fillColor="#99000000" android:pathData="M37,37h34a7,7 0,0 1,7 7v14a7,7 0,0 1,-7 7h-34a7,7 0,0 1,-7 -7v-14a7,7 0,0 1,7 -7z" />
+    <path android:fillColor="#ff000000" android:pathData="M34.5,46h39.0a7.5,7.5 0,0 1,7.5 7.5v19.0a7.5,7.5 0,0 1,-7.5 7.5h-39.0a7.5,7.5 0,0 1,-7.5 -7.5v-19.0a7.5,7.5 0,0 1,7.5 -7.5z" />
+</vector>

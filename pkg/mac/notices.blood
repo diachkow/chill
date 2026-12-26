@@ -12,6 +12,7 @@ priv fn begin() -> bool needs { NotificationCentre } { NotificationCentre.start(
 pub layer Notifications: chill.Notices needs { NotificationCentre } {
     let started: bool = begin()
 
+    fn are_seen() -> bool { started }
     fn show(item: chill.Item) { if started { NotificationCentre.show(item.id, std.bytes.of_str(item.text)) } }
     fn keep_only(ids: Vec<u64>) { if started { NotificationCentre.keep(ids) } }
 }

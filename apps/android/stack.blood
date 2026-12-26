@@ -1,0 +1,115 @@
+/// The stack of cards: one item in front, and the others behind it.
+namespace chill_android
+
+/// How far a card behind is inside the front one, on each side. Every step is a smaller one, as things look further away.
+const INSET: [f32; 7] = [0.0, 7.5, 13.0, 17.0, 20.0, 22.0, 23.0]
+/// What you see of a card behind, and how far the next one lies over it.
+const BAND: f32 = 52.0
+const UNDER: f32 = 24.0
+/// Cards behind the front one, if there is room.
+const MOST: u64 = 6
+/// Below this the front card is not one any more.
+const FRONT: f32 = 250.0
+
+// Found by the path of its keys, so it has to follow the names below.
+pub fn behind_id() -> ui.Id { ui.key("root").child("page").child("stack").child("behind") }
+
+/// How a card behind is drawn: what it says, and what pressing it does.
+priv struct Behind { key: str, words: str, when: str, late: bool, paper: chill.look.Paper, back: u64 }
+
+/// Everything in this room, the front one at the bottom.
+priv fn stack(s: State, items: Vec<chill.Item>, wide: f32, high: f32, mut v: ui.View<Msg>) {
+    let p = s.colors()
+    let today = s.today()
+    let band = s.high(BAND)
+    let behind = items.len() - 1
+    let fit = std.num.clamp(((high - FRONT) / band).floor().to_i64(), 1, MOST.to_i64()).to_u64()
+    let is_cut = behind > fit && !s.is_spread
+    // The last card stands for all that has no room.
+    let shown = if is_cut { fit - 1 } else { behind }
+    let depths = chill.depths(items, today)
+    let colors = [if items[i].is_now(today) { p.due(depths[i]) } else { p.waits(depths[i]) } for i in 0..items.len()]
+    let above = std.num.min(behind, fit).to_f32() * band
+    v.stack("stack", ui.Box { h: .Fixed { pt: high } }) { mut v =>
+        if behind > 0 {
+            // It reaches below the front card, so that something is behind its round corners.
+            v.scroll("behind", ui.Box { h: .Fixed { pt: above + UNDER }, pad: chill.look.sides(0.0, 0.0, 0.0, UNDER) }) { mut v =>
+                if is_cut {
+                    let (count, are_notes) = chill.hidden(items, shown)
+                    let (words, msg) = if s.filter is .All && are_notes { ("$count any time", Msg.Show(.AnyTime)) } else {
+                        ("$count more", Msg.Spread)
+                    }
+                    let card = Behind { key: "rest", words, when: "", late: false, paper: colors[shown + 1], back: shown + 1 }
+                    behind_card(s, card, wide, move msg, mut v)
+                }
+                for j in 0..shown {
+                    let i = shown - j
+                    let item = items[i].clone()
+                    let (words, when) = (item.first_line(), item.short_when(today))
+                    let card = Behind { key: "item-${item.id}", words, when, late: item.is_late(today), paper: colors[i], back: i }
+                    behind_card(s, card, wide, .Raise(item.id), mut v)
+                }
+            }
+        }
+        v.col("place", ui.Box { pad: chill.look.sides(0.0, above, 0.0, 0.0) }) { mut v =>
+            front_card(s, items[0], colors[0], wide, high - above, mut v)
+        }
+    }
+}
+
+priv fn behind_card(s: State, c: Behind, wide: f32, move msg: Msg, mut v: ui.View<Msg>) {
+    let inset = INSET[std.num.min(c.back, 6)]
+    let band = s.high(BAND)
+    let box = ui.Box {
+        style: v.style(ui.Style { animate: true }), h: .Fixed { pt: band }, align: .Center, gap: 6.0, pad: ui.Insets.xy(EDGE + WORDS, 0.0)
+    }
+    v.row(c.key, box) { mut v =>
+        v.on_click(move msg)
+        let line = c.paper.fill.mix_srgb(c.paper.ink, 0.22)
+        chill.look.paint(mut v, ui.Rect.new(EDGE + inset, 0.0, wide - 2.0 * inset, band + UNDER), c.paper.fill, ROUND, .Some(line))
+        let (large, small) = (s.sp(17.0), s.sp(15.0))
+        let face = if c.late { chill.look.BOLD } else { chill.look.PLAIN }
+        // The gap in the row, on both sides of the space in the middle.
+        let taken = 13.0 + (if c.when.is_empty() { 0.0 } else { v.measure_text(c.when, chill.look.font(small, face)) })
+        let words = chill.look.cut(mut v, c.words, large, chill.look.STRONG, wide - 2.0 * WORDS - taken)
+        pressable(mut v, "words", words, large, chill.look.STRONG, c.paper.ink)
+        v.space()
+        if !c.when.is_empty() { pressable(mut v, "when", c.when, small, face, c.paper.ink) }
+    }
+}
+
+priv fn front_card(s: State, item: chill.Item, paper: chill.look.Paper, wide: f32, high: f32, mut v: ui.View<Msg>) {
+    let deeds = s.high(60.0)
+    let words_wide = wide - 2.0 * WORDS
+    let slides = v.style(ui.Style { animate: true })
+    let pad = chill.look.sides(EDGE + WORDS, 24.0, EDGE + WORDS, 8.0)
+    v.col("front-${item.id}", ui.Box { style: slides, h: .Fixed { pt: high }, pad }) { mut v =>
+        chill.look.paint(mut v, ui.Rect.new(EDGE, 0.0, wide, high), paper.fill, ROUND)
+        let when = item.long_when(s.today())
+        let small = s.sp(18.0)
+        let free = high - 32.0 - deeds - (if when.is_empty() { 0.0 } else { small * 1.5 + 8.0 })
+        let (words, size) = chill.look.fitted(mut v, item.text, [s.sp(52.0), s.sp(45.0), s.sp(37.0), s.sp(28.0)], words_wide, free)
+        v.col("open", ui.Box {}) { mut v =>
+            v.on_click(.Open(item.id))
+            chill.look.paragraph(mut v, "words", words, size, chill.look.BOLD, paper.ink, .Left)
+        }
+        if !when.is_empty() {
+            v.row("when", ui.Box { pad: chill.look.sides(0.0, 8.0, 0.0, 0.0) }) { mut v =>
+                chill.look.paragraph(mut v, "words", when, small, chill.look.MEDIUM, paper.ink, .Left)
+            }
+        }
+        v.space()
+        v.row("deeds", ui.Box { h: .Fixed { pt: deeds } }) { mut v =>
+            let (half, size) = (words_wide * 0.45, s.sp(18.0))
+            let (ink, quiet) = (paper.ink, paper.ink)
+            let done = Word { key: "done", label: "Done", said: "Done: ${item.text}", is_choice: false, ink, quiet, size, high: deeds, min: half }
+            word(done, .Act { id: item.id, deed: .Finish }, mut v)
+            v.space()
+            if item.can_wait(s.today()) {
+                let said = "Tomorrow: ${item.text}"
+                let later = Word { key: "later", label: "Tomorrow", said, is_choice: false, ink, quiet, size, high: deeds, min: half, align: .End }
+                word(later, .Act { id: item.id, deed: .PutOff }, mut v)
+            }
+        }
+    }
+}
