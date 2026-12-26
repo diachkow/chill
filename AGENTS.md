@@ -43,7 +43,8 @@ Calm, minimal, nothing that asks for attention. When in doubt, leave it out: eve
 
 | Skill | Use it when |
 |---|---|
-| `blood-style` | writing or reviewing any Blood, or the C and Java next to it |
+| `blood` | writing or reviewing any Blood: the language, by its makers. Where it differs from `blood-style` or this file, ours win, above all on tests |
+| `blood-style` | the same, and the C and Java next to it: our rules |
 | `build-android` | creating or changing `apps/android`, its manifest, Java or build |
 | `verify-phone` | anything visible in the Android app may have changed |
 | `verify-desktop` | anything visible in the macOS app may have changed |

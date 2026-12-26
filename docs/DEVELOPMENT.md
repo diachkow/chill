@@ -49,9 +49,10 @@ Blood is pre-alpha, and nothing you remember about it is reliable. Look things u
 
 - `blood guide <topic>` prints short guides: `language`, `effects`, `ownership`, `ffi`, `testing`, `packages`, `ui`, `traps`, `std`.
 - `blood map --sig 'std.text.*pad*'` finds functions by name, and `blood show --docs std.sys.run_batch` explains one.
-- The `blood-style` skill has our rules and the traps we already hit.
+- The `blood` skill explains the language, its errors and its traps. It is an unchanged copy from [Blood's repository](https://github.com/anomalyco/blood/tree/v0.0.22/skills/blood) at the tag of our version, since the newest one describes functions we don't have.
+- The `blood-style` skill has our rules and the traps we already hit. They win where the two differ.
 
-The version is `0.0.22`, pinned in `workspace.blood` and `mise.toml`. Upgrade both together, in a commit of its own, never on the way to something else. Blood's own packages follow it by themselves with `source: .Blood`: run `blood pkg update`, then look at `pkg/drive/drive.m` and the Android host in `apps/android`, which rely on what pkg/ui does inside.
+The version is `0.0.22`, pinned in `workspace.blood` and `mise.toml`. Upgrade both together, and the `blood` skill with them, in a commit of its own, never on the way to something else. Blood's own packages follow it by themselves with `source: .Blood`: run `blood pkg update`, then look at `pkg/drive/drive.m` and the Android host in `apps/android`, which rely on what pkg/ui does inside.
 
 ## Architecture
 
