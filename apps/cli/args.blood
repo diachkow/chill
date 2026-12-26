@@ -8,7 +8,7 @@ pub enum Command {
     Login { @cli.Command(help: "Print JSON") json: bool }
     @cli.Command(help: "Stop using it. Your items stay for the next login")
     Logout { @cli.Command(help: "Print JSON") json: bool }
-    @cli.Command(help: "Show what is active: due, then later, then without a date")
+    @cli.Command(help: "Show what is active, what matters most first")
     List { @cli.Command(help: "Print JSON") json: bool }
     @cli.Command(help: "Add an item and print its id: `chill add 'Call mum' --on 2027-01-05 --at 14:30`")
     Add {
@@ -28,6 +28,10 @@ pub enum Command {
     Done { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
     @cli.Command(help: "Put an item off to tomorrow")
     Tomorrow { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Put an item on top, until it is done, put off, or another one is put there")
+    Top { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    @cli.Command(help: "Send an item behind all others for today. Its date stays, and once it is due, it comes back")
+    Later { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
     @cli.Command(help: "Archive an item, even if it repeats. Without an id, show the archive")
     Archive { @cli.Command(positional: true) id: Option<u64>, @cli.Command(help: "Print JSON") json: bool }
     @cli.Command(help: "Bring an item back from the archive")

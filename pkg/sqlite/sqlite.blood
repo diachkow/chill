@@ -1,7 +1,7 @@
 namespace chill.sqlite
 
 /// Each one takes a file from the version of its position to the next. Never edit one that was released, only add.
-const UPGRADES: [str; 3] = [
+const UPGRADES: [str; 4] = [
     """
     CREATE TABLE items (
       id        INTEGER PRIMARY KEY AUTOINCREMENT,  -- never used twice, so an old id can't hit a new item
@@ -26,6 +26,10 @@ const UPGRADES: [str; 3] = [
     """
     """
     ALTER TABLE items ADD COLUMN turn INTEGER NOT NULL DEFAULT 0;  -- the place among those without a date, 0 if never put off
+    """
+    """
+    ALTER TABLE items ADD COLUMN picked INTEGER NOT NULL DEFAULT 0 CHECK (picked IN (0, 1));  -- on top, at most one
+    ALTER TABLE items ADD COLUMN put_back INTEGER;  -- the day it was sent behind all others, like `due`. `turn` then counts for all
     """
 ]
 

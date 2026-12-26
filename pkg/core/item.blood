@@ -13,7 +13,12 @@ pub struct Item {
     pub archived: bool = false
     /// The last day it reminded you.
     pub reminded: Option<std.time.Date> = .None
-    /// Its place among those without a date, if you put it off there: the larger, the later. 0 if you never did.
+    /// You put it on top. At most one is.
+    pub picked: bool = false
+    /// The day you sent it behind all others. The next day it is back among them.
+    pub put_back: Option<std.time.Date> = .None
+    /// Its place among those you sent back: the larger, the later. Without a date it stays behind the others like it for good. 0 if
+    /// you never did.
     pub turn: u64 = 0
     /// Grows with every change to any item, so the largest is the one that changed last.
     pub revision: u64 = 0
@@ -41,52 +46,6 @@ pub struct Settings {
     pub remind_at: Minute = Minute(540)
 }
 
-/// Active items in the order in which they are shown.
-pub struct Groups {
-    /// Overdue and due today, the oldest first.
-    pub now: Vec<Item>
-    /// The nearest first.
-    pub later: Vec<Item>
-    /// Without a date, the newest first, and then those you put off, the last one at the end.
-    pub undated: Vec<Item>
-}
-
-pub fn Groups.of(items: Vec<Item>, today: std.time.Date, settings: Settings) -> Groups {
-    let now: Vec<Item> = []
-    let later: Vec<Item> = []
-    let undated: Vec<Item> = []
-    for item in items {
-        match item.remind {
-            .Some(remind) if remind.due <= today => now.push(item.clone())
-            .Some(_) => later.push(item.clone())
-            .None => undated.push(item.clone())
-        }
-    }
-    now.sort_by { (a: Item, b: Item) -> Ordering => compare(a, b, settings) }
-    later.sort_by { (a: Item, b: Item) -> Ordering => compare(a, b, settings) }
-    undated.sort_by { (a: Item, b: Item) -> Ordering => if a.turn != b.turn { a.turn.cmp(b.turn) } else { b.id.cmp(a.id) } }
-    Groups { now, later, undated }
-}
-
-/// By date, then time, then age.
-priv fn compare(a: Item, b: Item, settings: Settings) -> Ordering {
-    let .Some(one) = a.remind else { return .Equal }
-    let .Some(two) = b.remind else { return .Equal }
-    if one.due != two.due { return one.due.cmp(two.due) }
-    let (first, second) = (one.time(settings).to_u64(), two.time(settings).to_u64())
-    if first != second { return first.cmp(second) }
-    a.id.cmp(b.id)
-}
-
-/// The one order there is: what matters most first.
-pub fn Groups.in_order(g: Groups) -> Vec<Item> {
-    let all: Vec<Item> = []
-    for item in g.now { all.push(item.clone()) }
-    for item in g.later { all.push(item.clone()) }
-    for item in g.undated { all.push(item.clone()) }
-    all
-}
-
 /// The first day it is for.
 pub fn Remind.first(r: Remind) -> std.time.Date {
     if r.repeat is .Some(repeat) && r.planned is .None { repeat.first(r.due) } else { r.due }
@@ -108,13 +67,17 @@ priv fn take(mut item: Item, draft: Draft, now: Moment, settings: Settings) {
     if item.remind == draft.remind { return }
     item.remind = draft.remind.clone()
     item.reminded = .None
+    item.put_back = .None
     item.turn = 0
+    // A later day puts it off, so it is no longer what you want to see first.
+    if draft.remind is .Some(remind) && remind.due > now.day { item.picked = false }
     if item.is_due(now, settings) { item.reminded = .Some(now.day) }
 }
 
 /// Into the archive, or on to its next day.
 priv fn finish(mut item: Item, today: std.time.Date) {
     if item.archived { return }
+    item.picked = false
     if item.remind is .Some(remind) && remind.repeat is .Some(repeat) {
         let due = repeat.next(remind.planned ?? remind.due, today)
         item.remind = .Some(Remind { due, at: remind.at, repeat: .Some(repeat.clone()) })
@@ -135,6 +98,8 @@ priv fn put_off(mut item: Item, today: std.time.Date) {
     }
     item.remind = .Some(put)
     item.reminded = .None
+    item.picked = false
+    item.put_back = .None
     item.turn = 0
 }
 

@@ -27,7 +27,8 @@ pub fn Command.wants_json(c: Command) -> bool {
     match c {
         .Login { json } | .Logout { json } | .List { json } | .Remind { json } => json
         .Add { json, .. } | .Edit { json, .. } | .Settings { json, .. } | .Archive { json, .. } => json
-        .Done { json, .. } | .Tomorrow { json, .. } | .Restore { json, .. } | .Delete { json, .. } => json
+        .Done { json, .. } | .Tomorrow { json, .. } | .Top { json, .. } | .Later { json, .. } => json
+        .Restore { json, .. } | .Delete { json, .. } => json
     }
 }
 
@@ -64,6 +65,8 @@ priv fn obey(command: Command, json: bool)
         }
         .Done { id, .. } => print_item(chill.Items.act(id, .Finish, now)?, now, json)?
         .Tomorrow { id, .. } => print_item(chill.Items.act(id, .PutOff, now)?, now, json)?
+        .Top { id, .. } => print_item(chill.Items.act(id, .PutFirst, now)?, now, json)?
+        .Later { id, .. } => print_item(chill.Items.act(id, .PutLast, now)?, now, json)?
         .Archive { id, .. } => if id is .Some(one) {
             print_item(chill.Items.act(one, .PutAway, now)?, now, json)?
         } else {

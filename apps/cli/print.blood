@@ -42,7 +42,7 @@ priv fn print_list(now: chill.Moment, json: bool)
     needs { chill.Items, std.sys.Stdio }
     fails { chill.Problem, std.sys.IoError } {
     let chill.Current { active, settings, .. } = chill.Items.current()?
-    print_items(chill.Groups.of(active, now.day, settings).in_order(), now, json)?
+    print_items(chill.in_order(active, now, settings), now, json)?
 }
 
 priv fn print_settings(settings: chill.Settings, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {

@@ -6,27 +6,63 @@ pub enum Filter { All, Today, Later, AnyTime }
 
 pub const FILTERS: [(Filter, str); 4] = [(.All, "All"), (.Today, "Today"), (.Later, "Later"), (.AnyTime, "Any time")]
 
-/// What the filter lets through, the front one first. `raised` stands in front of the others if it is among them, and those in
-/// `behind` stand at the end, in that order, unless their day has come.
-pub fn Groups.stack(g: Groups, filter: Filter, raised: Option<u64>, behind: Vec<u64>, today: std.time.Date) -> Vec<Item> {
-    let items = match filter {
-        .All => g.in_order()
-        .Today => g.now.clone()
-        .Later => g.later.clone()
-        .AnyTime => g.undated.clone()
-    }
-    let front: Vec<Item> = []
-    let middle: Vec<Item> = []
+/// An item with a time of its own goes to the top so many minutes before it.
+const AHEAD: u64 = 60
+/// So many days after its date, an item no longer stands in front of what is due today. And so many before it, it counts as soon.
+const NEAR: i64 = 7
+
+/// The one order there is, everywhere: what matters most first. An item stands on the first step that fits it, and before others
+/// there by what is said for the step:
+///
+/// 1. You put it on top.
+/// 2. It has its time now, from an hour before until the day is over. The one whose hour began last.
+/// 3. It is due: missed in the last week, or for today. The oldest.
+/// 4. It was missed longer ago. The oldest.
+/// 5. It comes within a week. The nearest.
+/// 6. It has no date. The newest, and then those you sent back.
+/// 7. It is further away. The nearest.
+/// 8. You sent it back today, and it isn't due. The one that has been there longest.
+pub fn in_order(items: Vec<Item>, now: Moment, settings: Settings) -> Vec<Item> {
+    let all = items.clone()
+    all.sort_by_key { item => place(item, now, settings) }
+    all
+}
+
+/// The step, and then what counts on it. The smaller, the further in front.
+priv fn place(item: Item, now: Moment, settings: Settings) -> (i64, i64, i64, i64) {
+    let (id, turn) = (item.id.to_i64(), item.turn.to_i64())
+    if item.picked { return (1, 0, 0, id) }
+    if item.put_back == .Some(now.day) && !item.is_now(now.day) { return (8, turn, 0, id) }
+    let .Some(remind) = item.remind else { return (6, turn, 0, -id) }
+    if item.hour(now.day) is .Some(from) && from <= now.minute.to_u64() { return (2, -from.to_i64(), 0, id) }
+    let away = number(remind.due) - number(now.day)
+    let step: i64 = if away < -NEAR { 4 } else if away <= 0 { 3 } else if away <= NEAR { 5 } else { 7 }
+    (step, away, remind.time(settings).to_i64(), id)
+}
+
+/// The minute of `today` from which it has its time. None if it isn't due, was missed too long ago, or has no time of its own.
+priv fn Item.hour(item: Item, today: std.time.Date) -> Option<u64> {
+    let .Some(remind) = item.remind else { return .None }
+    let .Some(at) = remind.at else { return .None }
+    let away = number(remind.due) - number(today)
+    if away > 0 || away < -NEAR { .None } else { .Some(at.to_u64() - std.num.min(at.to_u64(), AHEAD)) }
+}
+
+/// When the order may be another one without anybody changing an item, for a device that sleeps until then.
+pub fn next_order(items: Vec<Item>, now: Moment) -> Moment {
+    let next = Moment { day: std.time.add_days(now.day, 1), minute: Minute(0) }
     for item in items {
-        if raised == .Some(item.id) { front.push(item.clone()) } else if !behind.contains(item.id) || item.is_now(today) {
-            middle.push(item.clone())
+        if item.hour(now.day) is .Some(from) && from > now.minute.to_u64() && Minute.check(from.to_u16()) is .Some(minute) {
+            let at = Moment { day: now.day, minute }
+            if at.is_before(next) { next = at }
         }
     }
-    for item in middle { front.push(item.clone()) }
-    for id in behind {
-        for item in items { if item.id == id && raised != .Some(id) && !item.is_now(today) { front.push(item.clone()) } }
-    }
-    front
+    next
+}
+
+/// What the filter lets through, the front one first.
+pub fn News.stack(n: News, filter: Filter) -> Vec<Item> {
+    [item.clone() for item in in_order(n.active, n.now, n.settings) if filter.fits(item, n.now.day)]
 }
 
 /// Whether the item is in the stack with this filter.

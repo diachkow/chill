@@ -74,10 +74,10 @@ priv fn ask(ask: chill.Ask, mut seen: Option<chill.Seen>) -> chill.Answer
     if answer.news is .Some(news) {
         let next = chill.next_reminder(news.active, news.settings, news.now)
         if chill.phone.Phone.has_widget() {
-            chill.phone.show_first(chill.Groups.of(news.active, news.now.day, news.settings).in_order(), news.now.day)
-            // At midnight, tomorrow becomes today there too.
-            let midnight = chill.Moment { day: std.time.add_days(news.now.day, 1), minute: chill.Minute(0) }
-            if !(next is .Some(at) && at.is_before(midnight)) { next = .Some(midnight) }
+            chill.phone.show_first(news.stack(.All), news.now.day)
+            // Another item may be the first one by then.
+            let turn = chill.next_order(news.active, news.now)
+            if !(next is .Some(at) && at.is_before(turn)) { next = .Some(turn) }
         }
         chill.phone.wake(next)
     } else if !answer.problem.is_empty() && (try chill.now()).ok() is .Some(now) {
@@ -232,9 +232,10 @@ priv fn move_card(mut s: Screen, now_ns: u64) needs { chill.phone.Phone, chill.s
     let w = old
     let id = front_id(w.id)
     let items = s.state.stack()
-    // Finished on a notification, for example.
+    // Finished on a notification, for example, or brought back by Undo behind one you have put on top since then.
     if items.is_empty() || items[0].id != w.id {
         s.state.swipe = .None
+        if s.state.change is .Some(c) && !c.is_rising { s.state.change = .None }
         s.surface.inner.window.motion.drop(id, .X)
         return
     }

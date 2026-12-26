@@ -33,7 +33,8 @@ An item is either **active** or in the **archive**.
 | **Tomorrow** | Its date becomes tomorrow, and its time stays. If it repeats, only this once: the schedule goes on as planned |
 | **Archive** | It moves to the archive, even if it repeats. This is how you stop a repeating item |
 | **Restore** | It comes back from the archive as it was, with its reminder |
-| **Later** | In the apps, for an item that isn't due yet: it goes behind all others. Its date stays. The place is kept only if it has no date, or else until you filter or the day is over |
+| **On top** | Pressing a card behind puts it first, everywhere, until you are done with it, put it off or press another one. There is only one. A new date after today also ends it |
+| **Later** | In the apps, for an item that isn't due yet: it goes behind all others for the rest of the day. Its date stays. Without a date, it also stays behind the others like it after that |
 | **Undo** | For 5 seconds, the apps can take back Done, Tomorrow and Later. The item is as it was before, and a repeating one is on its old date again |
 | **Delete** | It is gone for good. The apps offer it only in the archive, the CLI for any item |
 
@@ -41,11 +42,19 @@ If two devices change the same item, the later change wins.
 
 ### Order
 
-1. **Now:** overdue and due today, the oldest date first
-2. **Later:** with a date after today, the nearest first
-3. **Any time:** without a date, the newest first. Then those you put off with Later, the last one at the end
+There is one, for the window, the phone, the menu bar, the widget and the CLI. The first of these that fits an item says where it goes:
 
-The menu bar shows only the first item of this order.
+1. **You put it on top**
+2. **It has its time now:** it is due, has a time of its own, and that is less than an hour away or was earlier today. The one whose hour began last
+3. **It is due:** missed in the last seven days, the oldest first, and then today's
+4. **It was missed longer ago.** It still reminds you every day, but no longer hides what is for today
+5. **It comes in the next seven days,** the nearest first
+6. **It has no date.** The newest first, then those you put off with Later, the last one at the end
+7. **It is further away,** the nearest first
+
+What you sent back with Later today stands behind all of these, unless it is due.
+
+The menu bar and the widget show only the first item. No text is read, and nothing is counted or learned, so you can always tell why an item is first. [sketches/top-card.html](sketches/top-card.html) lets you try this order and the ones that weren't chosen.
 
 ## Reminders
 
@@ -118,7 +127,9 @@ chill list                       active items, in the order above
 chill add <text> [when]          prints the new item's id
 chill edit <id> [text] [when]
 chill done <id>
-chill tomorrow <id>               puts it off
+chill tomorrow <id>              puts it off
+chill top <id>                   puts it first, until it is done or another one is
+chill later <id>                 behind all others for today
 chill archive [<id>]             without an id, lists the archive
 chill restore <id>
 chill delete <id>                gone for good, without asking
@@ -153,7 +164,7 @@ when:  --on 2027-01-05  --at 14:30  --no-reminder
 - If chill can't read its items when it is woken, such as with a full disk, it tries again 15 minutes later. A reminder may come late, but not never
 - The first time you save an item with a date, Android asks whether chill may notify you. If you refuse, the settings say so, and lead to where you can change it
 - An unsaved text survives Android ending the app in the background, but not you swiping it away
-- **A widget** for the home screen shows the item that matters most, the first of the order above, as the menu bar does on the Mac. Tapping it opens the app. It changes with every change in the app, and at midnight
+- **A widget** for the home screen shows the item that matters most, the first of the order above, as the menu bar does on the Mac. Tapping it opens the app. It changes with every change in the app, an hour before an item has its time, and at midnight
 - Your items are left out of Google's backups, since "everything stays on this phone". So without an account, a lost phone means lost items
 - Android 9 or later, on 64-bit phones
 
@@ -176,7 +187,7 @@ pub shareable service Items {
     fn current() -> Current;                   // that version, the active items and the settings
     fn archive() -> Vec<Item>;
     fn add(draft: Draft, now: Moment) -> Item;
-    fn act(id: u64, deed: Deed, now: Moment) -> Item;    // change, finish, put off, put last, put away, restore, delete, undo
+    fn act(id: u64, deed: Deed, now: Moment) -> Item;    // change, finish, put off, put last, put first, put away, restore, delete, undo
     fn claim(id: u64, now: Moment) -> Option<Item>;      // "may I remind?"
     fn save_settings(settings: Settings);
 }
@@ -201,7 +212,7 @@ All but `Notices` can fail with `Problem`. These are the places where an impleme
 | `GET /v1/version` | a number that grows with every change. What the open phone app asks for |
 | `GET /v1/items` | that version, all active items and the settings |
 | `POST /v1/items`, `PUT /v1/items/{id}` | add, change |
-| `POST /v1/items/{id}/done`, `/tomorrow`, `/later`, `/archive`, `/restore`, `/undo` | the first two send the device's date, since the server doesn't know where you are |
+| `POST /v1/items/{id}/done`, `/tomorrow`, `/later`, `/top`, `/archive`, `/restore`, `/undo` | the first three send the device's date, since the server doesn't know where you are |
 | `POST /v1/items/{id}/claim` | "may I remind?", with the device's date and time. Yes, once per item and day |
 | `GET /v1/archive` | the archive |
 | `DELETE /v1/items/{id}` | delete for good, archived or not |

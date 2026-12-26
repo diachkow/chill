@@ -17,10 +17,6 @@ pub struct State {
     pub looks: chill.mac.Looks
     pub page: Page = .Stack
     pub filter: chill.Filter = .All
-    /// The item you pressed, which stands in front until you are done with it.
-    priv raised: Option<u64> = .None
-    /// The items you sent to the back with Later, the last one at the end. Until you filter, or the day is over.
-    priv behind: Vec<u64> = []
     /// Whether the whole stack is there to scroll, however long it is.
     pub is_spread: bool = false
     /// Whether it still has to scroll to its lower end, where the nearest cards are.
@@ -121,21 +117,16 @@ pub fn State.now(s: State) -> chill.Moment { if s.news is .Some(news) { news.now
 
 pub fn State.today(s: State) -> std.time.Date { s.now().day }
 
-pub fn State.groups(s: State) -> chill.Groups {
-    let .Some(news) = s.news else { return chill.Groups { now: [], later: [], undated: [] } }
-    chill.Groups.of(news.active, news.now.day, news.settings)
-}
-
 /// What the quick window is about.
 pub fn State.editor(s: State) -> Editor { if s.old is .Some(old) { old.clone() } else { s.fresh.clone() } }
 
 /// What the filter lets through, the front one first.
-pub fn State.stack(s: State) -> Vec<chill.Item> { s.groups().stack(s.filter, s.raised, s.behind, s.today()) }
+pub fn State.stack(s: State) -> Vec<chill.Item> { if s.news is .Some(news) { news.stack(s.filter) } else { [] } }
 
 pub fn State.front(s: State) -> Option<chill.Item> { first_of(s.stack()) }
 
 /// What matters most of all, whatever the window shows.
-pub fn State.first(s: State) -> Option<chill.Item> { first_of(s.groups().in_order()) }
+pub fn State.first(s: State) -> Option<chill.Item> { if s.news is .Some(news) { first_of(news.stack(.All)) } else { .None } }
 
 priv fn first_of(items: Vec<chill.Item>) -> Option<chill.Item> { if items.is_empty() { .None } else { .Some(items[0].clone()) } }
 
@@ -169,12 +160,10 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
             s.page = .Stack
             s.filter = filter
             s.is_spread = false
-            s.raised = .None
-            s.behind = []
         }
         .Raise(id) => {
-            s.raised = .Some(id)
             s.is_spread = false
+            s.asks.push(.Act { id, deed: .PutFirst })
         }
         .Spread => {
             s.is_spread = true
@@ -208,9 +197,6 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
         .Act { id, deed } => act(mut s, id, move deed, mut cmds)
         .Undo => if s.undo is .Some(was) {
             s.asks.push(.Act { id: was.id, deed: .Undo(was.clone()) })
-            // In front again, where you left it.
-            s.raised = .Some(was.id)
-            s.behind.retain { each => each != was.id }
             if !s.filter.fits(was, s.today()) { s.filter = .All }
             s.undo = .None
         }
@@ -233,17 +219,13 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
     }
 }
 
-/// The front goes back to what matters most.
 priv fn act(mut s: State, id: u64, move deed: chill.Deed, mut cmds: ui.Cmds<Msg>) {
     s.undo = .None
-    s.behind.retain { each => each != id }
-    if deed is .PutLast { s.behind.push(id) }
     if deed is .Finish | .PutOff | .PutLast && s.news is .Some(news) {
         s.undo = news.active_item(id)
         s.undos += 1
         cmds.after(std.time.seconds(chill.UNDO_SECONDS), .Forget(s.undos))
     }
-    if s.raised == .Some(id) { s.raised = .None }
     if deed is .Delete { s.deleting = .None }
     s.asks.push(.Act { id, deed })
 }
@@ -272,7 +254,6 @@ priv fn receive(mut s: State, move answer: chill.Answer) {
     s.problem = if is_save { "" } else { problem }
     if news is .Some(latest) {
         if s.news is .None { s.remind_at.set(latest.settings.remind_at.text()) }
-        if latest.now.day != s.today() { s.behind = [] }
         s.news = .Some(move latest)
     }
 }

@@ -32,6 +32,7 @@ Storage, login and everything else from outside are services, so that the next s
 - [x] Reminders with Done, also when the app is closed, after a restart, in deep sleep, after a change of clock or time zone
 - [x] Tried on the emulated phone: small screen, large text, dark, long texts, Android ending the app while you write
 - [x] A widget with the front card
+- [x] One order for everything, which knows what you put on top, what has its time, and what you have let lie
 - [x] A signing key of its own, before the app goes on your phone, and a safe copy of it: `mise run release setup`. If it gets lost, you have to uninstall the app to update it, and lose its items
 - [x] Getting each new version onto your phone by itself: `mise run release` puts it on GitHub, where [Obtainium](https://github.com/ImranR98/Obtainium) on the phone looks for it
 - [ ] On your phone: how it feels, and whether its battery saver stops reminders

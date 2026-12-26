@@ -23,7 +23,7 @@ pub shareable service Items {
 pub struct Current {
     /// What `version` was, or an earlier one if something changed in that moment.
     pub version: u64
-    /// In no particular order: see `Groups`.
+    /// In no particular order: see `in_order`.
     pub active: Vec<Item>
     pub settings: Settings
 }
@@ -35,8 +35,10 @@ pub enum Deed {
     Finish
     /// To tomorrow, whatever its date is.
     PutOff
-    /// Behind all others without a date. One with a date stays as it is, since that says when it comes: apps only show it later.
+    /// Behind all others for today. Its date stays.
     PutLast
+    /// On top, until you are done with it, put it off or put another one there.
+    PutFirst
     /// Archives it, even if it repeats.
     PutAway
     Restore
@@ -73,19 +75,39 @@ priv fn act(id: u64, deed: Deed, now: Moment) -> Item needs { Storage } fails { 
         .PutLast => {
             // Every change makes the version larger, so this is after all others.
             let turn = Storage.version()? + 1
-            edit(id) { mut item => if item.remind is .None { item.turn = turn } }?
+            edit(id) { mut item =>
+                item.picked = false
+                item.put_back = .Some(now.day)
+                item.turn = turn
+            }?
         }
-        .PutAway => edit(id) { mut item => item.archived = true }?
+        .PutFirst => {
+            // Only one that is there.
+            if find(id)?.archived { fail Problem { kind: .NoSuchItem } }
+            for item in Storage.items(false)? {
+                if item.picked && item.id != id { let _ = edit(item.id) { mut item => item.picked = false }? }
+            }
+            edit(id) { mut item => item.picked = true }?
+        }
+        .PutAway => edit(id) { mut item =>
+            item.archived = true
+            item.picked = false
+        }?
         .Restore => {
             check_room()?
             edit(id) { mut item => item.archived = false }?
         }
         .Undo(was) => {
             if find(id)?.archived { check_room()? }
+            // Unless you have put another one on top since then.
+            let is_free = true
+            for item in Storage.items(false)? { if item.picked && item.id != id { is_free = false } }
             edit(id) { mut item =>
                 item.remind = was.remind.clone()
                 item.reminded = was.reminded
                 item.archived = was.archived
+                item.picked = was.picked && is_free
+                item.put_back = was.put_back
                 item.turn = was.turn
             }?
         }
