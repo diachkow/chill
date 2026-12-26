@@ -49,7 +49,7 @@ The development app, `apps/desktop-dev`, calls `chill.drive.start()` first in `m
 
 ## Limits
 
-- Don't use `screencapture`. `shot` captures only our window, over a deliberately harsh striped backdrop, and nothing else of the user's screen.
+- Don't use `screencapture`. `shot` captures only our window, and nothing else of the user's screen.
 - `shot` waits until everything is at rest. A flash or a jump on the way doesn't show.
 - Window buttons look grey, because the app never comes to the front. That is expected.
 - A notification of the app would appear in front of the user. The development build must not post any.

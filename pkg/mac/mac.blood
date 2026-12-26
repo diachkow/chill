@@ -1,12 +1,16 @@
 namespace chill.mac
 
-/// All but `wake` belongs to the main thread.
-pub shareable extern service Mac {
+/// The one thing here that any thread may call.
+pub shareable extern service Attention {
+    /// Gets the app's attention.
+    fn wake() = "chill_mac_wake";
+}
+
+/// All of this belongs to the main thread.
+pub extern service Mac {
     /// Call once, before the first window opens. Gives a descriptor that becomes readable when there is an event, when the
     /// looks changed, or after `wake`.
     fn start() -> i32 = "chill_mac_start";
-    /// Gets the app's attention from any thread.
-    fn wake() = "chill_mac_wake";
     /// Call once, after the first window opened.
     fn show_icon() = "chill_mac_show_icon";
     fn set_in_dock(on: bool) = "chill_mac_set_in_dock";
@@ -87,13 +91,13 @@ pub fn in_middle(width: f32) -> Corner needs { Mac } {
 }
 
 /// Gives the panel called `title` round corners. Once is enough.
-pub fn dress(title: str) needs { Mac } { Mac.dress_window(std.bytes.of_str(title)) }
+pub fn dress(title: str) needs { Mac } { Mac.dress_window(title) }
 
 /// Brings an open window in front of every other app.
-pub fn to_front(title: str) needs { Mac } { Mac.window_to_front(std.bytes.of_str(title)) }
+pub fn to_front(title: str) needs { Mac } { Mac.window_to_front(title) }
 
 /// Whether the app opens when you log in to the Mac.
-pub shareable service AtLogin {
+pub service AtLogin {
     fn is_on() -> bool;
     /// macOS can refuse, so ask `is_on` afterwards.
     fn set(on: bool);

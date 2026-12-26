@@ -7,12 +7,12 @@ pub fn main() -> u8 {
             let folder = chill.local.sandbox()?
             let ahead = chill.local.clock_ahead()?
             provide { chill.local.MovedClock(ahead) } {
-                let command = cli.parse<chill_cli.Command>(std.os.args()) catch { usage => return cli.report(move usage) }
+                let args = cli.parse<chill_cli.Args>(std.os.args()) catch { usage => return cli.report(move usage) }
                 provide {
-                    chill.local.NoAccount(folder)
-                    chill.sqlite.Sqlite(chill.local.items_file(folder))
+                    chill.local.Auth.OnDevice(folder)
+                    chill.sqlite.Storage.Sqlite(chill.local.items_file(folder))
                     chill.Items.Local
-                } { chill_cli.run(command) }
+                } { chill_cli.run(args) }
             }
         } catch { problem => chill_cli.complain(problem, false) }
     }

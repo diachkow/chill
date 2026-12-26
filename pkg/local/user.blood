@@ -1,7 +1,7 @@
 namespace chill.local
 
 /// Lets you in without an account: there is one user, and everything stays on this Mac. A file in `folder` remembers it.
-pub layer NoAccount(folder: str): chill.Auth needs { std.sys.Fs } {
+pub layer Auth.OnDevice(folder: str): chill.Auth needs { std.sys.Fs } {
     fn user() -> Option<chill.User> fails { chill.Problem } { read(folder)? }
     fn enter() -> chill.User fails { chill.Problem } {
         write(folder, "here")?

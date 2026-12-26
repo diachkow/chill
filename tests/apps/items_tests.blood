@@ -28,11 +28,11 @@ test "without a login there is nothing to see or change" {
     provide { std.sys.Host } {
         let s = Sandbox.logged_out()?
         defer Sandbox.close(move s)
-        assert s.refused(["list"], 1)? == "chill: log in first\n"
+        assert s.refused(["list"])? == "chill: log in first\n"
         assert s.ok(["login"])? == "on this device only"
         assert s.ok(["add", "mine"])? == "1"
         let _ = s.ok(["logout"])?
-        assert s.refused(["add", "nobody's"], 1)? == "chill: log in first\n"
+        assert s.refused(["add", "nobody's"])? == "chill: log in first\n"
         let _ = s.ok(["login"])?
         assert s.ok(["list"])? == "1  mine"
     }

@@ -23,9 +23,7 @@ priv fn print(line: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std
 
 /// `12  Call mum · today 14:30`, with only the first line of the text.
 priv fn line(item: chill.Item, now: chill.Moment) -> str {
-    let lines = item.text.lines()
-    let said = "${item.id}  ${lines[0]}"
-    if lines.len() > 1 { said.push(" …") }
+    let said = "${item.id}  ${item.first_line()}"
     if item.remind is .Some(remind) { said.push(" · ${remind.wording(now.day)}") }
     said
 }
@@ -42,7 +40,7 @@ priv fn print_list(now: chill.Moment, json: bool)
     needs { chill.Items, std.sys.Stdio }
     fails { chill.Problem, std.sys.IoError } {
     let chill.Current { active, settings, .. } = chill.Items.current()?
-    print_items(chill.in_order(active, now, settings), now, json)?
+    print_items([item.to_owned() for item in chill.in_order(active, now, settings)], now, json)?
 }
 
 priv fn print_settings(settings: chill.Settings, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {

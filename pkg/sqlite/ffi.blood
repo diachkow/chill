@@ -20,15 +20,15 @@ pub shareable extern service Sqlite3 {
     priv fn errmsg(db: u64) -> Option<std.ffi.CStr> = "sqlite3_errmsg";
 }
 
-const OK: i32 = 0
-const ROW: i32 = 100
-const DONE: i32 = 101
-const NULL: i32 = 5
+priv const OK: i32 = 0
+priv const ROW: i32 = 100
+priv const DONE: i32 = 101
+priv const NULL: i32 = 5
 /// READWRITE | CREATE | FULLMUTEX
-const OPEN_FLAGS: i32 = 0x10006
-const BUSY_MS: i32 = 5000
+priv const OPEN_FLAGS: i32 = 0x10006
+priv const BUSY_MS: i32 = 5000
 /// SQLITE_TRANSIENT: SQLite copies the text before the call returns.
-const TRANSIENT: i64 = -1
+priv const TRANSIENT: i64 = -1
 
 /// An open database. Has to be closed exactly once.
 priv linear struct Db { raw: u64 }

@@ -6,28 +6,21 @@ pub type Minute = u16 where self < 1440
 impl std.Eq for Minute { fn eq(a: Minute, b: Minute) -> bool { a.to_u64() == b.to_u64() } }
 
 /// What the clock on the wall says. Reminders are about this, and not about an instant: 9:00 is 9:00 wherever you are.
-@derive(Copy, Eq)
+@derive(Copy, Eq, Ord)
 pub struct Moment { pub day: std.time.Date, pub minute: Minute }
-
-pub fn Moment.is_before(a: Moment, b: Moment) -> bool { a.day < b.day || (a.day == b.day && a.minute.to_u64() < b.minute.to_u64()) }
 
 /// Less than a day later.
 pub fn Moment.after(m: Moment, minutes: Minute) -> Moment {
-    let count = m.minute.to_u64() + minutes.to_u64()
-    if count < 1440 { Moment { day: m.day, minute: minute_of(count.to_u16()) } } else {
-        Moment { day: std.time.add_days(m.day, 1), minute: minute_of((count - 1440).to_u16()) }
-    }
+    let count = m.minute + minutes
+    if count < 1440 { Moment { day: m.day, minute: count } } else { Moment { day: std.time.add_days(m.day, 1), minute: Minute(count - 1440) } }
 }
 
 pub fn now() -> Moment needs { std.sys.Clock } fails { Problem } {
     let at = std.time.local(std.sys.Clock.wall()) catch {
         std.sys.IoError { .. } => fail Problem { kind: .Unavailable("could not find out the time zone") }
     }
-    Moment { day: at.date, minute: minute_of(at.time.hour.to_u16() * 60 + at.time.minute.to_u16()) }
+    Moment { day: at.date, minute: Minute(at.time.hour.to_u16() * 60 + at.time.minute.to_u16()) }
 }
-
-/// The caller knows that `count` is less than a day.
-priv fn minute_of(count: u16) -> Minute { Minute.check(count) ?? Minute(0) }
 
 /// Reads `9:00` and `14:30`.
 pub fn Minute.parse(text: str) -> Option<Minute> {
@@ -36,7 +29,7 @@ pub fn Minute.parse(text: str) -> Option<Minute> {
     let hours = digits(parts[0])?
     let minutes = digits(parts[1])?
     if hours > 23 || minutes > 59 { return .None }
-    Minute.check((hours * 60 + minutes).to_u16())
+    Minute.check(hours * 60 + minutes)
 }
 
 pub fn Minute.text(m: Minute) -> str {
@@ -45,14 +38,4 @@ pub fn Minute.text(m: Minute) -> str {
     "${count / 60}:${if minutes < 10 { "0" } else { "" }}$minutes"
 }
 
-/// A short number without a sign.
-priv fn digits(text: str) -> Option<u64> {
-    if text.is_empty() || text.len() > 4 { return .None }
-    let value: u64 = 0
-    for i in 0..text.len() {
-        let digit = text.byte(i)
-        if digit < '0' || digit > '9' { return .None }
-        value = value * 10 + (digit - '0').to_u64()
-    }
-    .Some(value)
-}
+priv fn digits(text: str) -> Option<u16> { (try std.num.parse_u16(text)).ok() }

@@ -1,8 +1,8 @@
 namespace chill_cli
 
 /// Does what was asked and answers the exit code.
-pub fn run(command: Command) -> u8 needs { chill.Auth, chill.Items, std.sys.Clock, std.sys.Stdio } {
-    let json = command.wants_json()
+pub fn run(args: Args) -> u8 needs { chill.Auth, chill.Items, std.sys.Clock, std.sys.Stdio } {
+    let Args { json, command } = args
     try {
         obey(command, json)?
         0
@@ -23,24 +23,15 @@ pub fn complain(problem: chill.Problem, json: bool) -> u8 needs { std.sys.Stdio 
     1
 }
 
-pub fn Command.wants_json(c: Command) -> bool {
-    match c {
-        .Login { json } | .Logout { json } | .List { json } | .Remind { json } => json
-        .Add { json, .. } | .Edit { json, .. } | .Settings { json, .. } | .Archive { json, .. } => json
-        .Done { json, .. } | .Tomorrow { json, .. } | .Top { json, .. } | .Later { json, .. } => json
-        .Restore { json, .. } | .Delete { json, .. } => json
-    }
-}
-
 priv fn obey(command: Command, json: bool)
     needs { chill.Auth, chill.Items, std.sys.Clock, std.sys.Stdio }
     fails { chill.Problem, std.Malformed, std.sys.IoError } {
     match command {
-        .Login { .. } => {
+        .Login => {
             print_user(chill.Auth.enter()?, json)?
             return
         }
-        .Logout { .. } => {
+        .Logout => {
             chill.Auth.leave()?
             if json { print("{}")? }
             return
@@ -49,13 +40,13 @@ priv fn obey(command: Command, json: bool)
     }
     let now = chill.now()?
     match command {
-        .Login { .. } | .Logout { .. } => {}
-        .List { .. } => print_list(now, json)?
-        .Add { text, when, .. } => {
+        .Login | .Logout => {}
+        .List => print_list(now, json)?
+        .Add { text, when } => {
             let item = chill.Items.add(chill.Draft { text: read_text(text)?, remind: when.over(.None, now.day) }, now)?
             print(if json { std.json.encode(Shown.of(item)) } else { "${item.id}" })?
         }
-        .Edit { id, text, when, no_reminder, .. } => {
+        .Edit { id, text, when, no_reminder } => {
             let was = find(id)?
             let draft = chill.Draft {
                 text: if text is .Some(given) { read_text(given)? } else { was.text.clone() }
@@ -63,22 +54,22 @@ priv fn obey(command: Command, json: bool)
             }
             print_item(chill.Items.act(id, .Change(draft), now)?, now, json)?
         }
-        .Done { id, .. } => print_item(chill.Items.act(id, .Finish, now)?, now, json)?
-        .Tomorrow { id, .. } => print_item(chill.Items.act(id, .PutOff, now)?, now, json)?
-        .Top { id, .. } => print_item(chill.Items.act(id, .PutFirst, now)?, now, json)?
-        .Later { id, .. } => print_item(chill.Items.act(id, .PutLast, now)?, now, json)?
-        .Archive { id, .. } => if id is .Some(one) {
+        .Done { id } => print_item(chill.Items.act(id, .Finish, now)?, now, json)?
+        .Tomorrow { id } => print_item(chill.Items.act(id, .PutOff, now)?, now, json)?
+        .Top { id } => print_item(chill.Items.act(id, .PutFirst, now)?, now, json)?
+        .Later { id } => print_item(chill.Items.act(id, .PutLast, now)?, now, json)?
+        .Archive { id } => if id is .Some(one) {
             print_item(chill.Items.act(one, .PutAway, now)?, now, json)?
         } else {
             print_items(chill.Items.archive()?, now, json)?
         }
-        .Restore { id, .. } => print_item(chill.Items.act(id, .Restore, now)?, now, json)?
-        .Delete { id, .. } => {
+        .Restore { id } => print_item(chill.Items.act(id, .Restore, now)?, now, json)?
+        .Delete { id } => {
             let _ = chill.Items.act(id, .Delete, now)?
             if json { print("{}")? }
         }
-        .Remind { .. } => provide { Printed(json, now) } { chill.remind(now)? }
-        .Settings { remind_at, .. } => {
+        .Remind => provide { Printed(json, now) } { chill.remind(now)? }
+        .Settings { remind_at } => {
             if remind_at is .Some(time) { chill.Items.save_settings(chill.Settings { remind_at: time.minute })? }
             print_settings(chill.Items.current()?.settings, json)?
         }
@@ -87,8 +78,8 @@ priv fn obey(command: Command, json: bool)
 
 /// One of the active or archived items.
 priv fn find(id: u64) -> chill.Item needs { chill.Items } fails { chill.Problem } {
-    for item in chill.Items.current()?.active { if item.id == id { return item.clone() } }
-    for item in chill.Items.archive()? { if item.id == id { return item.clone() } }
+    if chill.Items.current()?.active.find({ item => item.id == id }) is .Some(item) { return item }
+    if chill.Items.archive()?.find({ item => item.id == id }) is .Some(item) { return item }
     fail chill.Problem { kind: .NoSuchItem }
 }
 

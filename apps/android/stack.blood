@@ -2,14 +2,14 @@
 namespace chill_android
 
 /// How far a card behind is inside the front one, on each side. Every step is a smaller one, as things look further away.
-const INSET: [f32; 7] = [0.0, 7.5, 13.0, 17.0, 20.0, 22.0, 23.0]
+priv const INSET: [f32; 7] = [0.0, 7.5, 13.0, 17.0, 20.0, 22.0, 23.0]
 /// What you see of a card behind, and how far the next one lies over it.
-const BAND: f32 = 52.0
-const UNDER: f32 = 24.0
+priv const BAND: f32 = 52.0
+priv const UNDER: f32 = 24.0
 /// Cards behind the front one, if there is room.
-const MOST: u64 = 6
+priv const MOST: u64 = 6
 /// Below this the front card is not one any more.
-const FRONT: f32 = 250.0
+priv const FRONT: f32 = 250.0
 
 // Found by the path of its keys, so it has to follow the names below.
 pub fn behind_id() -> ui.Id { ui.key("root").child("page").child("stack").child("behind") }
@@ -24,7 +24,7 @@ priv fn State.left(s: State, is_rising: bool) -> f32 { if s.change is .Some(c) &
 priv struct Behind { key: str, words: str, when: str, late: bool, paper: chill.look.Paper, back: u64 }
 
 /// Everything in this room, the front one at the bottom.
-priv fn stack(s: State, items: Vec<chill.Item>, wide: f32, high: f32, mut v: ui.View<Msg>) {
+priv fn stack(s: State, items: Vec<view chill.Item>, wide: f32, high: f32, mut v: ui.View<Msg>) {
     let p = s.colors()
     let today = s.today()
     let band = s.band()
@@ -34,7 +34,7 @@ priv fn stack(s: State, items: Vec<chill.Item>, wide: f32, high: f32, mut v: ui.
     // The last card stands for all that has no room.
     let shown = if is_cut { fit - 1 } else { behind }
     let depths = chill.depths(items, today)
-    let colors = [if items[i].is_now(today) { p.due(depths[i]) } else { p.waits(depths[i]) } for i in 0..items.len()]
+    let colors = [p.card(items[i].is_now(today), depths[i]) for i in 0..items.len()]
     let above = std.num.min(behind, fit).to_f32() * band
     v.stack("stack", ui.Box { h: .Fixed { pt: high } }) { mut v =>
         if behind > 0 {
@@ -50,9 +50,9 @@ priv fn stack(s: State, items: Vec<chill.Item>, wide: f32, high: f32, mut v: ui.
                 }
                 for j in 0..shown {
                     let i = shown - j
-                    let item = items[i].clone()
+                    let item = items[i]
                     let (words, when) = (item.first_line(), item.short_when(today))
-                    let front = if item.is_now(today) { p.due(0) } else { p.waits(0) }
+                    let front = p.card(item.is_now(today), 0)
                     let paper = if i == 1 { colors[i].toward(front, s.left(false)) } else { colors[i] }
                     let card = Behind { key: "item-${item.id}", words, when, late: item.is_late(today), paper, back: i }
                     behind_card(s, card, wide, high - above, .Raise(item.id), mut v)
@@ -60,7 +60,7 @@ priv fn stack(s: State, items: Vec<chill.Item>, wide: f32, high: f32, mut v: ui.
             }
         }
         v.col("place", ui.Box { pad: chill.look.sides(0.0, above, 0.0, 0.0) }) { mut v =>
-            let sheet = if items[0].is_now(today) { p.due(1) } else { p.waits(1) }
+            let sheet = p.card(items[0].is_now(today), 1)
             front_card(s, items[0], colors[0], sheet, wide, high - above, mut v)
         }
     }

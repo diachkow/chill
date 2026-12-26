@@ -1,7 +1,7 @@
 namespace chill.sqlite
 
 /// Each one takes a file from the version of its position to the next. Never edit one that was released, only add.
-const UPGRADES: [str; 4] = [
+priv const UPGRADES: [str; 4] = [
     """
     CREATE TABLE items (
       id        INTEGER PRIMARY KEY AUTOINCREMENT,  -- never used twice, so an old id can't hit a new item
@@ -69,48 +69,23 @@ priv fn upgrade(db: Db) needs { Sqlite3 } fails { chill.Problem } {
     commit(db)?
 }
 
+/// Lends the file to `use` for as long as that takes.
+priv fn opened<T>(path: str, use: Db -> T fails E) -> T needs { Sqlite3 } fails { chill.Problem, E } {
+    let db = open(path)?
+    defer close(move db)
+    use(db)?
+}
+
 /// Every call opens the file for itself, which takes well under a millisecond. So threads can call it at once.
-pub layer Sqlite(path: str): chill.Storage needs { Sqlite3, std.sys.Fs } fails { chill.Problem } {
+pub layer Storage.Sqlite(path: str): chill.Storage needs { Sqlite3, std.sys.Fs } fails { chill.Problem } {
     let file: str = ready(path)?
 
-    fn version() -> u64 fails { chill.Problem } {
-        let db = open(file)?
-        defer close(move db)
-        number(db, "SELECT version FROM state")?.to_u64()
-    }
-    fn items(archived: bool) -> Vec<chill.Item> fails { chill.Problem } {
-        let db = open(file)?
-        defer close(move db)
-        items(db, archived)?
-    }
-    fn item(id: u64) -> Option<chill.Item> fails { chill.Problem } {
-        let db = open(file)?
-        defer close(move db)
-        item(db, id)?
-    }
-    fn insert(item: chill.Item) -> u64 fails { chill.Problem } {
-        let db = open(file)?
-        defer close(move db)
-        insert(db, item)?
-    }
-    fn save(item: chill.Item) -> bool fails { chill.Problem } {
-        let db = open(file)?
-        defer close(move db)
-        save(db, item)?
-    }
-    fn delete(id: u64) -> bool fails { chill.Problem } {
-        let db = open(file)?
-        defer close(move db)
-        delete(db, id)?
-    }
-    fn settings() -> chill.Settings fails { chill.Problem } {
-        let db = open(file)?
-        defer close(move db)
-        settings(db)?
-    }
-    fn save_settings(settings: chill.Settings) fails { chill.Problem } {
-        let db = open(file)?
-        defer close(move db)
-        save_settings(db, settings)?
-    }
+    fn version() -> u64 fails { chill.Problem } { opened(file) { db => number(db, "SELECT version FROM state")?.to_u64() }? }
+    fn items(archived: bool) -> Vec<chill.Item> fails { chill.Problem } { opened(file) { db => items(db, archived)? }? }
+    fn item(id: u64) -> Option<chill.Item> fails { chill.Problem } { opened(file) { db => item(db, id)? }? }
+    fn insert(item: chill.Item) -> u64 fails { chill.Problem } { opened(file) { db => insert(db, item)? }? }
+    fn save(item: chill.Item) -> bool fails { chill.Problem } { opened(file) { db => save(db, item)? }? }
+    fn delete(id: u64) -> bool fails { chill.Problem } { opened(file) { db => delete(db, id)? }? }
+    fn settings() -> chill.Settings fails { chill.Problem } { opened(file) { db => settings(db)? }? }
+    fn save_settings(settings: chill.Settings) fails { chill.Problem } { opened(file) { db => save_settings(db, settings)? }? }
 }

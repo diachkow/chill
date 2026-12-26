@@ -3,7 +3,7 @@ namespace chill_desktop
 
 /// Answers until there is nobody left to ask.
 priv fn work(asks: std.sync.Channel<chill.Ask>, answers: std.sync.Channel<chill.Answer>)
-    needs { chill.Auth, chill.Items, chill.Notices, chill.mac.Mac, std.sys.Clock } {
+    needs { chill.Auth, chill.Items, chill.Notices, chill.mac.Attention, std.sys.Clock } {
     let seen: Option<chill.Seen> = .None
     loop {
         let ask = asks.recv() catch { std.sync.ChannelClosed { .. } => return }
@@ -11,6 +11,6 @@ priv fn work(asks: std.sync.Channel<chill.Ask>, answers: std.sync.Channel<chill.
         if ask is .Look && answer.news is .None && answer.problem.is_empty() { continue }
         // Can only fail once nobody listens any more.
         let _ = answers.try_send(move answer)
-        chill.mac.Mac.wake()
+        chill.mac.Attention.wake()
     }
 }

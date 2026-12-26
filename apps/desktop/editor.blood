@@ -12,7 +12,7 @@ pub struct Editor {
 }
 
 /// Stands for a line break, since the field has only one line. So an item of several lines survives being changed.
-const BREAK: str = "⏎"
+priv const BREAK: str = "⏎"
 
 pub enum Edit {
     Text(ui.FieldChange)

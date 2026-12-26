@@ -1,11 +1,11 @@
 /// The sheet to write on: one item, and when to remind you. It looks the same by day and by night.
 namespace chill_android
 
-const SHEET_EDGE: f32 = 12.0
-const SHEET_WORDS: f32 = 24.0
+priv const SHEET_EDGE: f32 = 12.0
+priv const SHEET_WORDS: f32 = 24.0
 /// The two cards behind show this much of themselves.
-const PEEK: f32 = 8.0
-const ROW: f32 = 44.0
+priv const PEEK: f32 = 8.0
+priv const ROW: f32 = 44.0
 
 // Found by the path of their keys, so these have to follow the names below.
 pub fn text_id() -> ui.Id { ui.key("root").child("over").child("sheet").child("place").child("card").child("text").child("field") }

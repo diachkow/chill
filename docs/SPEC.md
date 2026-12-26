@@ -203,8 +203,8 @@ All but `Notices` can fail with `Problem`. These are the places where an impleme
 | Service | Now, on one device | With the server |
 |---|---|---|
 | `Items` | `Items.Local`: the rules, on `Storage` | in the apps, a layer that sends each call as a request. On the server, `Items.Local` again |
-| `Storage` | `chill.sqlite.Sqlite`: a file | on the server, the SQLite of the Durable Object |
-| `Auth` | `chill.local.NoAccount`: one user, without an email | the browser and Google |
+| `Storage` | `chill.sqlite.Storage.Sqlite`: a file | on the server, the SQLite of the Durable Object |
+| `Auth` | `chill.local.Auth.OnDevice`: one user, without an email | the browser and Google |
 | `Notices` | macOS, Android, or printed by the CLI | the same |
 
 | Request | |
@@ -256,23 +256,6 @@ If something here fails on the real Cloudflare, the fallback is `wrangler deploy
 - **The session token** is random. The server keeps only its hash. The Mac app and the CLI keep it in the Keychain, the phone in the app's private storage, left out of backups.
 - **An account** is `google:` and Google's permanent id for you, not the email, which can change. Each has its own database, so one account's requests can't reach another's items.
 - The server checks every size, date and rule itself. Clients are not trusted.
-
-### Packages
-
-```
-pkg/core       chill            items, repeating, what is due, the format of requests
-pkg/look       chill.look       colours, type and how words fit on a card, for every app
-pkg/sqlite     chill.sqlite     `Storage` in a file
-pkg/mac        chill.mac        the menu bar icon, notifications, opening at login
-pkg/local      chill.local      what stands in for the server until there is one: a user without an account, the folder
-pkg/client     chill.client     talks to the server from a Mac: HTTPS, live changes, Keychain
-apps/server    chill_server     the core on Cloudflare, and host.mjs
-infra                           what runs on Cloudflare, for Thermite
-apps/cli       chill_cli
-pkg/phone      chill.phone      notifications, alarms and the widget on Android, and all our Java
-apps/android   chill_android    has its own connection, since only Java has HTTPS there
-apps/desktop   chill_desktop
-```
 
 ### Testing
 

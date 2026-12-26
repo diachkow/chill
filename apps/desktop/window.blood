@@ -2,12 +2,12 @@
 namespace chill_desktop
 
 /// The strip that the window buttons are in.
-const BAR: f32 = 46.0
+priv const BAR: f32 = 46.0
 /// From the edge of the window to a card or a group.
-const EDGE: f32 = 18.0
+priv const EDGE: f32 = 18.0
 /// From the edge of a card to its words.
-const WORDS: f32 = 31.0
-const FOOT: f32 = 50.0
+priv const WORDS: f32 = 31.0
+priv const FOOT: f32 = 50.0
 
 pub fn draw_main(s: State, mut v: ui.View<Msg>) {
     let p = chill.look.Palette.of(s.looks.dark)
@@ -42,9 +42,9 @@ priv fn keys(s: State, mut v: ui.View<Msg>) {
     // pkg/ui would give these to the window even while a control has the keyboard, and then space on `Today` would finish an item.
     if s.page is .Archive || !s.ring.is_none() { return }
     let .Some(front) = s.front() else { return }
-    v.key(.Space, ui.Mods {}, .Finish(front.id))
+    v.key(.Space, ui.Mods {}, .Act { id: front.id, deed: .Finish })
     v.key(.Enter, ui.Mods {}, .Open(front.id))
-    if chill.delay(s.stack(), s.today()) is .Some(delay) { v.key(.Left, ui.Mods {}, .PutOff(front.id, delay)) }
+    if chill.delay(s.stack(), s.today()) is .Some(delay) { v.key(.Left, ui.Mods {}, .Act { id: front.id, deed: delay.deed() }) }
 }
 
 priv fn bar(s: State, p: chill.look.Palette, mut v: ui.View<Msg>) {
@@ -170,13 +170,13 @@ priv fn settings(s: State, p: chill.look.Palette, news: chill.News, mut v: ui.Vi
     }
 }
 
-priv fn group(p: chill.look.Palette, key: str, mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
+priv fn group(p: chill.look.Palette, key: str, mut v: ui.View<Msg>, body: (mut ui.View<Msg>) -> ()) {
     let look = v.style(ui.Style { bg: .Some(p.group), radius: 12.0, border_w: 0.5, border: .Some(p.edge) })
     v.col(key, ui.Box { style: look }) { mut v => body(mut v) }
 }
 
 /// What it is on the left, and what changes it on the right.
-priv fn setting(p: chill.look.Palette, key: str, name: str, hint: str, is_next: bool, mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
+priv fn setting(p: chill.look.Palette, key: str, name: str, hint: str, is_next: bool, mut v: ui.View<Msg>, body: (mut ui.View<Msg>) -> ()) {
     let wide = v.vp().w - 2.0 * EDGE
     v.row(key, ui.Box { h: .Fixed { pt: 61.0 }, align: .Center, pad: ui.Insets.xy(14.0, 0.0) }) { mut v =>
         if is_next { chill.look.paint(mut v, ui.Rect.new(0.0, 0.0, wide, 1.0), p.group.mix_srgb(p.edge, 0.6), 0.0) }

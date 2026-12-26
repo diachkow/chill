@@ -1,5 +1,5 @@
 /// What stands in for the server until there is one: a user without an account, and where this Mac keeps the items.
 Package {
     name: "chill.local"
-    deps: [Dep { name: "chill", source: .Path { path: "../core" } }]
+    deps: [Dep { name: "chill" }]
 }

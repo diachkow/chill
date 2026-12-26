@@ -31,10 +31,10 @@ pub fn next_reminder(items: Vec<Item>, settings: Settings, now: Moment) -> Optio
         let .Some(remind) = item.remind else { continue }
         if item.archived { continue }
         let minute = remind.time(settings)
-        let is_over = minute.to_u64() <= now.minute.to_u64() || (item.reminded is .Some(day) && day >= now.day)
+        let is_over = minute <= now.minute || (item.reminded is .Some(day) && day >= now.day)
         let soonest = if is_over { std.time.add_days(now.day, 1) } else { now.day }
         let at = Moment { day: std.num.max(remind.due, soonest), minute }
-        if next is .None || (next is .Some(best) && at.is_before(best)) { next = .Some(at) }
+        next = .Some(std.num.min(next ?? at, at))
     }
     next
 }

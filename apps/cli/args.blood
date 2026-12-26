@@ -4,18 +4,23 @@ namespace chill_cli
 @derive(cli.Command)
 // mise-tasks/app puts the number in.
 @cli.Command(name: "chill", version: "chill development")
+pub struct Args {
+    @cli.Command(help: "Print JSON") pub json: bool
+    pub command: Command
+}
+
+@derive(cli.Command)
 pub enum Command {
     @cli.Command(help: "Start using chill on this Mac, without an account")
-    Login { @cli.Command(help: "Print JSON") json: bool }
+    Login
     @cli.Command(help: "Stop using it. Your items stay for the next login")
-    Logout { @cli.Command(help: "Print JSON") json: bool }
+    Logout
     @cli.Command(help: "Show what is active, what matters most first")
-    List { @cli.Command(help: "Print JSON") json: bool }
+    List
     @cli.Command(help: "Add an item and print its id: `chill add 'Call mum' --on 2027-01-05 --at 14:30`")
     Add {
         @cli.Command(positional: true, help: "The text, or - to read it from standard input") text: str
         when: When
-        @cli.Command(help: "Print JSON") json: bool
     }
     @cli.Command(help: "Change the text or the reminder of an item. What you leave out stays")
     Edit {
@@ -23,28 +28,26 @@ pub enum Command {
         @cli.Command(positional: true, help: "The text, or - to read it from standard input") text: Option<str>
         when: When
         @cli.Command(long: "no-reminder", help: "Never remind") no_reminder: bool
-        @cli.Command(help: "Print JSON") json: bool
     }
     @cli.Command(help: "Finish an item. One that repeats moves to its next day")
-    Done { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    Done { @cli.Command(positional: true) id: u64 }
     @cli.Command(help: "Put an item off to tomorrow")
-    Tomorrow { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    Tomorrow { @cli.Command(positional: true) id: u64 }
     @cli.Command(help: "Put an item on top, until it is done, put off, or another one is put there")
-    Top { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    Top { @cli.Command(positional: true) id: u64 }
     @cli.Command(help: "Send an item behind all others for today. Its date stays, and once it is due, it comes back")
-    Later { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    Later { @cli.Command(positional: true) id: u64 }
     @cli.Command(help: "Archive an item, even if it repeats. Without an id, show the archive")
-    Archive { @cli.Command(positional: true) id: Option<u64>, @cli.Command(help: "Print JSON") json: bool }
+    Archive { @cli.Command(positional: true) id: Option<u64> }
     @cli.Command(help: "Bring an item back from the archive")
-    Restore { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    Restore { @cli.Command(positional: true) id: u64 }
     @cli.Command(help: "Delete an item for good, without asking")
-    Delete { @cli.Command(positional: true) id: u64, @cli.Command(help: "Print JSON") json: bool }
+    Delete { @cli.Command(positional: true) id: u64 }
     @cli.Command(help: "Show what should remind you right now. It counts as reminded, so no device does it again today")
-    Remind { @cli.Command(help: "Print JSON") json: bool }
+    Remind
     @cli.Command(help: "Show the settings, or change them")
     Settings {
         @cli.Command(long: "remind-at", help: "When items without a time remind you, such as 9:00") remind_at: Option<Time>
-        @cli.Command(help: "Print JSON") json: bool
     }
 }
 

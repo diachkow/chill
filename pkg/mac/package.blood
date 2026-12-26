@@ -1,7 +1,7 @@
 /// What the app needs from macOS and `pkg/ui` doesn't offer.
 Package {
     name: "chill.mac"
-    deps: [Dep { name: "chill", source: .Path { path: "../core" } }]
+    deps: [Dep { name: "chill" }]
     ffi: Ffi {
         symbols: ["chill_mac_*"]
         macos: Link {

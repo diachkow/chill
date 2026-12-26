@@ -100,15 +100,10 @@ priv fn act(id: u64, deed: Deed, now: Moment) -> Item needs { Storage } fails { 
         .Undo(was) => {
             if find(id)?.archived { check_room()? }
             // Unless you have put another one on top since then.
-            let is_free = true
-            for item in Storage.items(false)? { if item.picked && item.id != id { is_free = false } }
+            let is_free = !Storage.items(false)?.any { item => item.picked && item.id != id }
             edit(id) { mut item =>
-                item.remind = was.remind.clone()
-                item.reminded = was.reminded
-                item.archived = was.archived
-                item.picked = was.picked && is_free
-                item.put_back = was.put_back
-                item.turn = was.turn
+                let Item { text, revision, .. } = item.clone()
+                item = Item { id, text, revision, picked: was.picked && is_free, ..was.clone() }
             }?
         }
         .Delete => {
@@ -137,7 +132,7 @@ priv fn find(id: u64) -> Item needs { Storage } fails { Problem } {
 }
 
 /// Changes an item as it is at that moment, and starts over if another program got in between.
-priv fn edit(id: u64, change: |mut Item| -> ()) -> Item needs { Storage } fails { Problem } {
+priv fn edit(id: u64, change: (mut Item) -> ()) -> Item needs { Storage } fails { Problem } {
     loop {
         let item = find(id)?
         let before = item.clone()

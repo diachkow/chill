@@ -35,7 +35,7 @@ pub fn Item.long_when(item: Item, today: std.time.Date) -> str {
 
 /// Several lines are too much for one.
 pub fn Item.first_line(item: Item) -> str {
-    let lines = item.text.lines()
+    let lines = item.text.lines_views()
     if lines.len() > 1 { "${lines[0]} …" } else { item.text.clone() }
 }
 
@@ -45,7 +45,7 @@ pub fn Remind.promise(r: Remind, now: Moment, settings: Settings) -> str {
     let due = r.first()
     // As `take` has it: what has already passed today comes tomorrow.
     let tomorrow = std.time.add_days(now.day, 1)
-    let first = if due > now.day { due } else if at.to_u64() > now.minute.to_u64() { now.day } else { tomorrow }
+    let first = if due > now.day { due } else if at > now.minute { now.day } else { tomorrow }
     let day = day_wording(first, now.day)
     if r.repeat is .Some(repeat) {
         // "Every Monday, from Monday" would say little.
@@ -56,7 +56,7 @@ pub fn Remind.promise(r: Remind, now: Moment, settings: Settings) -> str {
 }
 
 /// With a capital letter.
-pub fn sentence(words: str) -> str { if words.is_empty() { "" } else { "${std.text.upper(words[..1])}${words[1..]}" } }
+pub fn sentence(words: str) -> str { if words.is_empty() { "" } else { "${words[..1].upper()}${words[1..]}" } }
 
 /// The day as seen from `today`.
 pub fn day_wording(day: std.time.Date, today: std.time.Date) -> str {
@@ -84,8 +84,8 @@ pub fn Repeat.wording(r: Repeat) -> str {
     match r {
         .Days { every } => rhythm(every, "day")
         .Weeks { every, on } => {
-            if every.to_u64() == 1 && on.len() == 1 { return "every ${std.time.weekday_long(on[0])}" }
-            if every.to_u64() == 1 && on.len() == 7 { return "every day" }
+            if every == 1 && on.len() == 1 { return "every ${std.time.weekday_long(on[0])}" }
+            if every == 1 && on.len() == 7 { return "every day" }
             "${rhythm(every, "week")} on ${std.text.join([std.time.weekday_short(day) for day in on], ", ")}"
         }
         .Months { every, on } => "${rhythm(every, "month")} on the ${on.wording()}"
@@ -93,26 +93,14 @@ pub fn Repeat.wording(r: Repeat) -> str {
     }
 }
 
-priv fn rhythm(every: Every, unit: str) -> str {
-    let count = every.to_u64()
-    if count == 1 { "every $unit" } else { "every $count ${unit}s" }
-}
+priv fn rhythm(every: Every, unit: str) -> str { "every ${counted(every, unit)}" }
 
 /// `5th`, `last day`, `second Tuesday`.
 pub fn MonthDay.wording(on: MonthDay) -> str {
     match on {
         .Day(day) => ordinal(day.to_u64())
         .Last => "last day"
-        .Nth { week, day } => {
-            let which = match week {
-                .First => "first"
-                .Second => "second"
-                .Third => "third"
-                .Fourth => "fourth"
-                .Last => "last"
-            }
-            "$which ${std.time.weekday_long(day)}"
-        }
+        .Nth { week, day } => "${week.name()} ${std.time.weekday_long(day)}"
     }
 }
 

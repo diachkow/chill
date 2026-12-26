@@ -26,7 +26,7 @@ pub enum MonthDay {
 pub enum Week { First, Second, Third, Fourth, Last }
 
 pub const WEEKDAYS: [std.time.Weekday; 7] = [.Mon, .Tue, .Wed, .Thu, .Fri, .Sat, .Sun]
-const WEEKS: [(Week, str); 5] = [(.First, "first"), (.Second, "second"), (.Third, "third"), (.Fourth, "fourth"), (.Last, "last")]
+priv const WEEKS: [(Week, str); 5] = [(.First, "first"), (.Second, "second"), (.Third, "third"), (.Fourth, "fourth"), (.Last, "last")]
 
 /// The first day that fits, from `day` on.
 pub fn Repeat.first(r: Repeat, day: std.time.Date) -> std.time.Date {
@@ -84,10 +84,10 @@ priv fn MonthDay.fits(on: MonthDay, day: std.time.Date) -> bool {
         .Day(wanted) => is_day(day, wanted)
         .Last => day.day.to_u64() == last_day(day)
         .Nth { week, day: weekday } => std.time.weekday(day) == weekday && match week {
-            .First => day.day.to_u64() <= 7
-            .Second => day.day.to_u64() > 7 && day.day.to_u64() <= 14
-            .Third => day.day.to_u64() > 14 && day.day.to_u64() <= 21
-            .Fourth => day.day.to_u64() > 21 && day.day.to_u64() <= 28
+            .First => day.day <= 7
+            .Second => day.day > 7 && day.day <= 14
+            .Third => day.day > 14 && day.day <= 21
+            .Fourth => day.day > 21 && day.day <= 28
             .Last => day.day.to_u64() + 7 > last_day(day)
         }
     }
@@ -95,12 +95,12 @@ priv fn MonthDay.fits(on: MonthDay, day: std.time.Date) -> bool {
 
 /// Reads what `text` writes: `3 days`, `week on mon,thu`, `2 months on second tue`, `month on last`, `year on 02-29`.
 pub fn Repeat.parse(text: str) -> Option<Repeat> {
-    let words = std.text.split_whitespace(text)
+    let words = text.split_whitespace()
     if words.is_empty() { return .None }
     let count = digits(words[0])
     let at: u64 = if count is .Some(_) { 1 } else { 0 }
     if words.len() <= at { return .None }
-    let every = Every.check((count ?? 1).to_u16())?
+    let every = Every.check(count ?? 1)?
     let rest = words.slice(at + 1, words.len())
     let on: Vec<str> = []
     if !rest.is_empty() {
@@ -130,12 +130,12 @@ pub fn Repeat.text(r: Repeat) -> str {
     }
 }
 
-priv fn counted(every: Every, unit: str) -> str { if every.to_u64() == 1 { unit.clone() } else { "${every.to_u64()} ${unit}s" } }
+priv fn counted(every: Every, unit: str) -> str { if every == 1 { unit.clone() } else { "${every.to_u64()} ${unit}s" } }
 
 priv fn two(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
 
 /// `mon`.
-priv fn short(day: std.time.Weekday) -> str { std.text.lower(std.time.weekday_short(day)) }
+priv fn short(day: std.time.Weekday) -> str { std.time.weekday_short(day).lower() }
 
 priv fn parse_weekday(text: str) -> Option<std.time.Weekday> {
     for day in WEEKDAYS { if short(day) == text { return .Some(day) } }
@@ -171,7 +171,7 @@ priv fn MonthDay.text(on: MonthDay) -> str {
     }
 }
 
-priv fn Week.name(w: Week) -> str {
+pub fn Week.name(w: Week) -> str {
     for (week, name) in WEEKS { if week == w { return name.clone() } }
     ""
 }

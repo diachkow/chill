@@ -2,9 +2,9 @@
 namespace chill_desktop
 
 /// What pkg/ui puts left and right of the words in a text field.
-const FIELD_MARGIN: f32 = 8.0
-const SMALL: f32 = 13.0
-const TEXT: f32 = 15.0
+priv const FIELD_MARGIN: f32 = 8.0
+priv const SMALL: f32 = 13.0
+priv const TEXT: f32 = 15.0
 
 /// The ring around what the keyboard acts on. Call it first in a container of that size. `outset` below 0 is inside.
 priv fn ring(s: State, id: ui.Id, color: ui.Color, w: f32, h: f32, radius: f32, outset: f32, mut v: ui.View<Msg>) {

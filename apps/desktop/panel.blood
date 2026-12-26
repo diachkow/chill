@@ -1,12 +1,12 @@
 /// The panel under the icon in the menu bar: the one thing that matters most, and the commands.
 namespace chill_desktop
 
-const PANEL_TITLE: str = "chill panel"
-const PANEL_WIDTH: f32 = 340.0
-const PANEL_EDGE: f32 = 14.0
-const PANEL_WORDS: f32 = 22.0
-const PANEL_CARD: f32 = 128.0
-const COMMAND: f32 = 29.0
+priv const PANEL_TITLE: str = "chill panel"
+priv const PANEL_WIDTH: f32 = 340.0
+priv const PANEL_EDGE: f32 = 14.0
+priv const PANEL_WORDS: f32 = 22.0
+priv const PANEL_CARD: f32 = 128.0
+priv const COMMAND: f32 = 29.0
 
 priv fn panel_height(s: State) -> f32 {
     let card = if s.first() is .Some(_) { PANEL_EDGE + PANEL_CARD } else { 0.0 }
@@ -20,7 +20,7 @@ pub fn draw_panel(s: State, mut v: ui.View<Msg>) {
     v.col("root", ui.Box { style: v.style(ui.Style { bg: .Some(p.ground) }), w: .Fill, h: .Fill }) { mut v =>
         if s.first() is .Some(item) {
             v.col("card", ui.Box { pad: chill.look.sides(0.0, PANEL_EDGE, 0.0, 0.0) }) { mut v =>
-                let paper = paper(p, item, 0, s.today())
+                let paper = p.card(item.is_now(s.today()), 0)
                 let room = Room { edge: PANEL_EDGE, words: PANEL_WORDS, wide: PANEL_WIDTH - 2.0 * PANEL_EDGE, high: PANEL_CARD }
                 front_card(s, item, paper, room, .Panel, mut v)
             }

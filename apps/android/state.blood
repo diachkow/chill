@@ -118,14 +118,14 @@ pub fn Note.of(item: chill.Item, today: std.time.Date) -> Note {
 
 priv fn writing(text: str) -> ui.android.Editor {
     let e = ui.android.Editor { keyboard: .Message, action: .Newline, face: chill.look.BOLD }
-    e.set(text.clone(), text.len, text.len)
+    e.set(text.clone(), text.len(), text.len())
     e
 }
 
 /// Chosen whole, so that the first digit replaces it.
 priv fn digits(text: str, action: ui.android.ReturnKey) -> ui.android.Editor {
     let e = ui.android.Editor { keyboard: .Number, action, face: chill.look.STRONG }
-    e.set(text.clone(), 0, text.len)
+    e.set(text.clone(), 0, text.len())
     e
 }
 
@@ -137,7 +137,10 @@ pub fn State.is_in(s: State) -> bool { s.news is .Some(news) && news.user is .So
 pub fn State.settings(s: State) -> chill.Settings { if s.news is .Some(news) { news.settings } else { chill.Settings {} } }
 
 /// What the filter lets through, the front one first.
-pub fn State.stack(s: State) -> Vec<chill.Item> { if s.news is .Some(news) { news.stack(s.filter) } else { [] } }
+pub fn State.stack(s: State) -> Vec<view chill.Item> {
+    let news: view chill.News = if s.news is .Some(news) { news } else { return [] }
+    news.stack(s.filter)
+}
 
 pub fn State.today(s: State) -> std.time.Date { if s.news is .Some(news) { news.now.day } else { s.fresh.plan.month } }
 
@@ -269,11 +272,9 @@ priv fn shut(mut s: State, mut cmds: ui.Cmds<Msg>) {
 pub fn open(mut s: State, id: u64, mut cmds: ui.Cmds<Msg>) {
     let .Some(news) = s.news else { return }
     if !(s.old is .Some(old) && old.id == .Some(id)) {
-        let found: Option<Note> = .None
         // It may be gone since the notification came.
-        for item in news.active { if item.id == id { found = .Some(Note.of(item, news.now.day)) } }
-        if found is .None { return }
-        s.old = move found
+        let .Some(item) = news.active_item(id) else { return }
+        s.old = .Some(Note.of(item, news.now.day))
     }
     write(mut s, mut cmds)
 }
@@ -307,11 +308,6 @@ pub fn State.follow_keyboard(mut s: State, focused: ui.Id) {
 
 priv fn save(mut s: State) {
     let note = s.note()
-    if note.text.value.trim().is_empty() {
-        note.problem = "Write something first"
-        keep(mut s, move note)
-        return
-    }
     // Undoing would bring back its old date.
     s.undo = .None
     s.asks.push(.Save { id: note.id, draft: chill.Draft { text: note.text.value.clone(), remind: note.plan.remind.clone() } })
@@ -327,7 +323,7 @@ priv fn set_time(mut s: State, mut cmds: ui.Cmds<Msg>) {
         return
     }
     // `5` is five past.
-    let .Some(time) = chill.Minute.parse(if minute.len == 1 { "$hour:0$minute" } else { "$hour:$minute" }) else {
+    let .Some(time) = chill.Minute.parse(if minute.len() == 1 { "$hour:0$minute" } else { "$hour:$minute" }) else {
         cmds.focus(minute_id())
         return
     }
@@ -369,13 +365,8 @@ pub fn State.receive(mut s: State, move answer: chill.Answer) -> bool {
 
 /// What you just saved should be in sight, and not behind a filter that hides it.
 priv fn show_saved(mut s: State, note: Note) {
-    let is_there = match s.filter {
-        .All => true
-        .Today => note.plan.away(s.today()) is .Some(days) && days <= 0
-        .Later => note.plan.away(s.today()) is .Some(days) && days > 0
-        .AnyTime => note.plan.remind is .None
-    }
-    if s.page != .Stack || !is_there { turn(mut s, .Stack) }
+    let item = chill.Item { id: 0, text: "", remind: note.plan.remind.clone() }
+    if s.page != .Stack || !s.filter.fits(item, s.today()) { turn(mut s, .Stack) }
 }
 
 /// What is typed into the field `id`.
@@ -387,7 +378,7 @@ pub fn State.field(s: State, id: ui.Id) -> Option<ui.android.Editor> {
 }
 
 /// Changes the field that is open with `id`.
-priv fn edit_field(mut s: State, id: ui.Id, change: |mut ui.android.Editor| -> ()) {
+priv fn edit_field(mut s: State, id: ui.Id, change: (mut ui.android.Editor) -> ()) {
     if s.clock is .Some(clock) {
         let changed = clock.clone()
         if id == hour_id() { change(mut changed.hour) }
@@ -412,7 +403,7 @@ pub fn State.receive_typed(mut s: State, ev: ui.engine.HostEvent, data: [u8]) ->
 /// A screen reader wrote it for you.
 pub fn State.set_text(mut s: State, id: ui.Id, data: [u8]) {
     let text = std.text.from_utf8_lossy(data)
-    edit_field(mut s, id) { mut e => e.set(text.clone(), text.len, text.len) }
+    edit_field(mut s, id) { mut e => e.set(text.clone(), text.len(), text.len()) }
 }
 
 /// How large the text on the sheet is.

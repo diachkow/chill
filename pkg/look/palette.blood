@@ -38,9 +38,8 @@ pub struct Palette {
     pub danger: ui.Color
 }
 
-pub fn Palette.due(p: Palette, back: u64) -> Paper { p.due[std.num.min(back, 5)] }
-
-pub fn Palette.waits(p: Palette, back: u64) -> Paper { p.waits[std.num.min(back, 6)] }
+/// The card so far back among those of its kind.
+pub fn Palette.card(p: Palette, is_due: bool, back: u64) -> Paper { if is_due { p.due[std.num.min(back, 5)] } else { p.waits[std.num.min(back, 6)] } }
 
 /// Where you write looks the same by day and by night: dark around, and a light card.
 pub struct Desk {

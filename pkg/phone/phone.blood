@@ -39,15 +39,15 @@ pub fn wake(at: Option<chill.Moment>) needs { Phone } {
 }
 
 /// More would only get too small to read.
-const WIDGET_TEXT: u64 = 140
+priv const WIDGET_TEXT: u64 = 140
 
 /// Shows what matters most on the home screen, or that there is nothing.
-pub fn show_first(items: Vec<chill.Item>, today: std.time.Date) needs { Phone } {
+pub fn show_first(items: Vec<view chill.Item>, today: std.time.Date) needs { Phone } {
     if items.is_empty() {
-        Phone.show_widget(std.bytes.of_str("Nothing to do today"), [], 0)
+        Phone.show_widget("Nothing to do today", [], 0)
         return
     }
-    let first = items[0].clone()
+    let first = items[0]
     let text = ""
     let count: u64 = 0
     for ch in first.text.chars() {
@@ -58,12 +58,12 @@ pub fn show_first(items: Vec<chill.Item>, today: std.time.Date) needs { Phone } 
         }
         text.push(std.text.from_scalar(ch))
     }
-    Phone.show_widget(std.bytes.of_str(text), std.bytes.of_str(first.long_when(today)), if first.is_now(today) { 2 } else { 1 })
+    Phone.show_widget(text, first.long_when(today), if first.is_now(today) { 2 } else { 1 })
 }
 
 /// Reminders as Android's notifications.
-pub layer Notifications: chill.Notices needs { Phone } {
+pub layer Notices.Live: chill.Notices needs { Phone } {
     fn are_seen() -> bool { Phone.may_notify() }
-    fn show(item: chill.Item) { Phone.show(item.id, std.bytes.of_str(item.text)) }
+    fn show(item: chill.Item) { Phone.show(item.id, item.text) }
     fn keep_only(ids: Vec<u64>) { Phone.keep(ids) }
 }

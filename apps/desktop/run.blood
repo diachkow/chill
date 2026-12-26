@@ -1,33 +1,33 @@
 namespace chill_desktop
 
-const MAIN_TITLE: str = "chill"
+priv const MAIN_TITLE: str = "chill"
 
 /// Shows the windows and the icon until you quit, and gives the exit code.
 pub fn run() -> u8
     needs {
-        chill.Auth, chill.Items, chill.Notices, chill.mac.AtLogin, chill.mac.Mac
-        std.os.Libc, std.sys.Clock, std.tasks.Tasks, ui.WindowHost
+        chill.Auth, chill.Items, chill.Notices, chill.mac.AtLogin, chill.mac.Attention, chill.mac.Mac
+        std.sys.Clock, std.tasks.Tasks, ui.WindowHost
     }
     fails { chill.Problem } {
     let wake = chill.mac.Mac.start()
     let s = State.new(chill.mac.looks(), chill.now()?)
     let asks = std.sync.Channel.unbounded<chill.Ask>()
     let answers = std.sync.Channel.unbounded<chill.Answer>()
-    scope {
+    let code = scope {
         let worker = fork { work(asks, answers) }
         let code = show(mut s, wake, asks, answers)
         // Lets it finish what it was asked last.
         std.sync.Channel.close(asks)
-        let _ = std.tasks.Task.join(move worker)
-        std.os.exit(code)
+        std.tasks.Task.join_ok(move worker)
+        code
     }
     std.sync.Channel.release(move asks)
     std.sync.Channel.release(move answers)
-    0
+    code
 }
 
 priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<chill.Ask>, answers: std.sync.Channel<chill.Answer>) -> u8
-    needs { chill.mac.AtLogin, chill.mac.Mac, std.os.Libc, std.sys.Clock, ui.WindowHost } {
+    needs { chill.mac.AtLogin, chill.mac.Attention, chill.mac.Mac, std.sys.Clock, ui.WindowHost } {
     let r = ui.app.Runner.open<Place, Msg>()
     r.set_quit_policy(.Explicit)
     let dressed: Vec<Place> = []
@@ -59,7 +59,7 @@ priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<chill.Ask>, answers
                 .Panel => draw_panel(s, mut v)
             }
         }
-        , { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) }
+        , on
     ) {
         if is_new {
             is_new = false
@@ -75,9 +75,9 @@ priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<chill.Ask>, answers
             dressed.retain { each => each != place }
             if is_there { dressed.push(place) }
         }
-        for event in chill.mac.events() { let _ = r.send(mut s, .Main, .Outside(event), { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) }) }
+        for event in chill.mac.events() { let _ = r.send(mut s, .Main, .Outside(event), on) }
         while answers.try_recv() is .Ok(answer) {
-            let _ = r.send(mut s, .Main, .Answered(move answer), { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+            let _ = r.send(mut s, .Main, .Answered(move answer), on)
             r.invalidate_all()
         }
         let looks = chill.mac.looks()
@@ -93,8 +93,8 @@ priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<chill.Ask>, answers
         if s.is_wanted && !r.is_open(.Panel) {
             s.is_wanted = false
             chill.mac.to_front(MAIN_TITLE)
-        } else if s.is_wanted { chill.mac.Mac.wake() }
-        for ask in std.mem.take(mut s.asks) { let _ = asks.try_send(ask.clone()) }
+        } else if s.is_wanted { chill.mac.Attention.wake() }
+        for ask in move std.mem.take(mut s.asks) { let _ = asks.try_send(move ask) }
         move_keyboard(mut s, mut r)
         show_nearest(mut s, mut r)
     }
@@ -103,7 +103,7 @@ priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<chill.Ask>, answers
 }
 
 /// Takes the keyboard to where it is wanted, which has to be drawn first. pkg/ui forgets a wish that comes too early.
-priv fn move_keyboard(mut s: State, mut r: ui.app.Runner<Place, Msg>) needs { chill.mac.AtLogin, chill.mac.Mac, std.sys.Clock, ui.WindowHost } {
+priv fn move_keyboard(mut s: State, mut r: ui.app.Runner<Place, Msg>) needs { chill.mac.AtLogin, chill.mac.Attention, chill.mac.Mac, std.sys.Clock, ui.WindowHost } {
     for place in [Place.Main, .Quick, .Panel] {
         let .Some(at) = r.find_slot(place) else { continue }
         let .Some(slot) = r.take_slot(at) else { continue }
@@ -121,11 +121,11 @@ priv fn move_keyboard(mut s: State, mut r: ui.app.Runner<Place, Msg>) needs { ch
             if (is_there && wish.held) || std.sys.Clock.now() > wish.until { s.wish = .None } else {
                 s.wish = .Some(Wish { held: is_there, ..wish })
                 if !is_there {
-                    let _ = r.send(mut s, place, .Refocus(wish.id), { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+                    let _ = r.send(mut s, place, .Refocus(wish.id), on)
                 }
                 r.invalidate(place)
                 // Draw it first, then come back here: otherwise `next` waits for you.
-                chill.mac.Mac.wake()
+                chill.mac.Attention.wake()
             }
         }
     }

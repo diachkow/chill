@@ -1,8 +1,8 @@
 /// The whole screen: the stack, the archive, the settings, the way in, and what lies over them.
 namespace chill_android
 
-const BAR: f32 = 60.0
-const FOOT: f32 = 66.0
+priv const BAR: f32 = 60.0
+priv const FOOT: f32 = 66.0
 
 pub fn hour_id() -> ui.Id { clock_field("hour") }
 pub fn minute_id() -> ui.Id { clock_field("minute") }
@@ -233,12 +233,12 @@ priv fn dialog(s: State, clock: Clock, mut v: ui.View<Msg>) {
         v.col("dialog", ui.Box { style: look, w: .Fixed { pt: 300.0 }, pad: chill.look.sides(24.0, 24.0, 24.0, 14.0) }) { mut v =>
             chill.look.text(mut v, "title", "Remind me at", s.sp(17.0), chill.look.STRONG, p.ink)
             v.row("time", ui.Box { align: .Center, justify: .Center, gap: 12.0, pad: chill.look.sides(0.0, 20.0, 0.0, 16.0) }) { mut v =>
-                number(s, p, "hour", "Hour", clock.hour, mut v)
+                number(p, "hour", "Hour", clock.hour, mut v)
                 chill.look.text(mut v, "colon", ":", DIGITS, chill.look.STRONG, p.ink)
-                number(s, p, "minute", "Minute", clock.minute, mut v)
+                number(p, "minute", "Minute", clock.minute, mut v)
             }
             v.row("end", ui.Box { justify: .End, gap: 6.0 }) { mut v =>
-                let ink = if s.phone.is_dark { p.due(0).fill } else { p.on }
+                let ink = if s.phone.is_dark { p.card(true, 0).fill } else { p.on }
                 let size = s.sp(16.0)
                 word(Word { key: "cancel", label: "Cancel", is_choice: false, ink, quiet: ink, size, pad: 16.0 }, .CloseClock, mut v)
                 word(Word { key: "ok", label: "OK", is_choice: false, ink, quiet: ink, size, pad: 16.0 }, .SetTime, mut v)
@@ -248,10 +248,9 @@ priv fn dialog(s: State, clock: Clock, mut v: ui.View<Msg>) {
 }
 
 /// Large already, so it doesn't follow the size of the other text.
-const DIGITS: f32 = 48.0
+priv const DIGITS: f32 = 48.0
 
-priv fn number(s: State, p: chill.look.Palette, key: str, label: str, e: ui.android.Editor, mut v: ui.View<Msg>) {
-    let _ = s
+priv fn number(p: chill.look.Palette, key: str, label: str, e: ui.android.Editor, mut v: ui.View<Msg>) {
     let look = v.style(ui.Style { bg: .Some(p.field), radius: 16.0, border_w: 1.0, border: .Some(p.edge) })
     // The two digits stand in the middle.
     let side = (104.0 - v.measure_text("00", chill.look.font(DIGITS, chill.look.STRONG))) / 2.0

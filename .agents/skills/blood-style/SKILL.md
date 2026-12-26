@@ -5,7 +5,7 @@ description: Rules and coding standards for the Blood in the chill workspace, co
 
 # Blood in chill
 
-Blood is new and changes quickly, so trust the compiler and `blood guide`, not your memory. Read `blood guide language`, `effects` and `ownership` before your first change, and `ffi` before touching C. `blood map --sig 'std.*word*'` finds what already exists. Our rules win where they differ, above all on [tests](#tests).
+Blood is new and changes quickly, so trust the compiler, the `blood` skill and `blood guide`, not your memory. Read that skill before your first change, and `blood guide ffi` before touching C. What it says isn't repeated here: this file has only our own rules, and traps it doesn't mention. `blood map --sig 'std.*word*'` finds what already exists. Our rules win where they differ, above all on [tests](#tests).
 
 Let the language carry the design: a signature with `needs` and `fails` instead of an object holding its dependencies, an enum instead of flags, a `linear` type instead of a comment that says "close this".
 
@@ -61,40 +61,15 @@ priv fn explain(input: str) -> str {
 ## Effects
 
 - A function that touches the outside world `needs` a service, and says exactly which. `needs { std.sys.Fs }`, never `std.sys.Host`.
-- **Only `main` provides.** The compiler insists for `std.sys.Host` and for every layer with C behind it. A test's `provide { std.sys.Host }` is for running programs.
+- **Only an entry point says which implementation is used,** or a helper of it: `main`, and the exports that Android calls. A test's `provide { std.sys.Host }` is for running programs.
+- A layer is named after its service: `Storage.Sqlite`, `Notices.Live`.
 - Add a service only where the outside world begins, in the core's words: `save a note`, not `run a query`. Don't wrap a service in functions that only pass the call on.
-- A service that is called from another thread is a `shareable service`, and so is every `extern service` its layers use.
 - State belongs in the layer that needs it. A layer around another of the same service adds to it, without the caller knowing.
-- Something that must be closed is a `linear struct`, paired with `defer` in the next line:
-
-```blood
-priv linear struct Statement { raw: u64 }
-
-priv fn prepare(raw: u64) -> Statement { Statement { raw } }
-
-priv fn finish(move s: Statement) {
-    let Statement { raw } = move s
-    let _ = raw
-}
-
-priv fn read() -> u64 {
-    let s = prepare(7)
-    defer finish(move s)
-    s.raw
-}
-```
-
-## Ownership
-
-- Borrow in parameters. Take `move` only to keep the value. Return owned values, or a `view` of an argument when copying would be a waste.
-- `.clone()` is the only copy, and each one should have a reason.
-- `for x in xs` borrows, `v.get_view(i)` borrows, `v.get(i)` clones. `v[i]` traps past the end.
-
 ## Files and names
 
 - A file per topic (`note.blood`, `reminder.blood`), all with the package's namespace. Not per kind of code: no `types`, `utils`, `helpers`.
 - Name the namespace once: `chill.settings.Error`, not `SettingsError`. A type that belongs to one other is `Owner.Companion`, as in `ParseError.Kind`.
-- `parse` reads text, `to_*` copies, `into_*` consumes, `from_*` builds. `message` is for the user.
+- `message` is for the user. The other prefixes are as in `blood guide naming`.
 - `pub` for what another package uses, `priv` for everything else. Never leave an item bare: that is public today and private in a later version.
 - `///` on what the name and types don't say: errors, invariants, units. Comments explain why.
 
@@ -114,21 +89,9 @@ There is no formatter, so keep to this by hand, and run `mise run check`:
 
 - One `ffi` file per package declares the `extern service`, and nothing else calls it. Its functions are `priv`.
 - Use a C file only when Blood can't call the API directly. It does one thing, returns a status, copies into a buffer the caller owns, and frees what it allocates. Build it with `-Wall -Wextra -Werror`.
-- `[u8]` becomes a pointer and a `size_t`, `mut n: u64` a `uint64_t *`. `str` can't cross.
+- `[u8]` becomes a pointer and a `size_t`, `mut n: u64` a `uint64_t *`. A `str` lends itself as `[u8]`, so pass it as it is. Reading text back as a `CStr` stops at the first NUL.
 - **A C string that can be NULL is `Option<std.ffi.CStr>`,** as a parameter and as a result. A NULL in a plain `CStr` kills the program when it is read.
-- `CStr.from_str` lives only inside its `provide { std.mem.Arena }`.
 - Java is for what only Android's Java can do. It passes on to Blood and decides nothing: see the `build-android` skill.
-
-```blood
-pub extern service Environment {
-    priv fn getenv(name: std.ffi.CStr) -> Option<std.ffi.CStr> = "getenv";
-}
-
-priv fn shell() -> str needs { Environment } fails { std.Malformed } {
-    let .Some(value) = Environment.getenv(c"SHELL") else { return "none" }
-    value.to_str()?
-}
-```
 
 ## Dependencies
 
@@ -154,24 +117,15 @@ Most were found in Kasa, on Blood 0.0.20. If one is gone in our version, remove 
 
 | You see | Because | Do |
 |---|---|---|
-| `view_escapes` on `f(s[1..])` | a `str` result might still point into the slice you passed | `f(s[1..].clone())` if you keep the result |
-| `no method .to_owned on str` | a slice of a `str` counts as a `str` | `.clone()` |
 | `use_after_move` after `[entry.key]` | a list literal takes its items | `[entry.key.clone()]` |
-| `catch` wants cases of an error you didn't expect | it covers the arguments of the call too | put the argument in a `let` first |
 | `fork body may raise at most one error type` | a task has one error type | wrap them in one |
-| `linear_not_consumed` around `errdefer close(move x)` | `x` moves again later in the same block | put the `errdefer` in an inner block |
-| the callback of `Vec.drain_with` can't use `?` | it can't fail | for processes use `std.sys.run_batch` |
-| `match try f() {` doesn't parse | | `let answer = try f()`, then `match answer` |
-| `expected std.text.Char` for `' '` | it is a type with a rule | `std.text.Char(' ')` |
+| `expected std.text.Char` for `' '` in a call | it is a type with a rule | `std.text.Char(' ')` |
 | `unsupported construct: field_default` | a tuple can't be a default | use a small struct |
-| no `impl` of a trait for a type, both from elsewhere | one of them must be ours | wrap the type in a struct |
-| `no method .x on T` for a method you can see | a `priv` method is private to its file, a `priv` function is not | make it a function, or `pub` |
+| `view_escapes` when a function gives a `view` out of an `Option` in its argument | `if x is .Some(v)` binds a copy | `let v: view T = if x is .Some(v) { v } else { return .. }` |
 | `its type has no Eq impl` on `Option<Minute>` | a type with a rule gets no `Eq` of its own | write the `impl std.Eq` |
 | `its state is not Shareable` | an open database in the layer of a `shareable service` | open it in every call, as `pkg/sqlite` |
 | `trim()` leaves a no-break space | it knows only ASCII | replace `\u{a0}` and `\u{202f}` first |
 | `use_after_free` when reading a buffer C filled | a `CStr` can't point into an arena | `std.text.from_utf8_lossy(out[0..len])` |
-| `/* */` is refused | only `//` and `///` exist | |
 | a key bound in a window does nothing | pkg/ui drops keys beyond twice the window's `capacity` | raise `capacity` |
 | the last line of text in a window is cut off below | pkg/ui counts wrapped lines too low | give it the height yourself, as `message` in `../kasa-blood/apps/desktop/controls.blood` |
 | a built program is killed at once | `strip` broke its signature | don't strip |
-| `requires capability .Env, not granted` | our own package lists `caps` in its manifest | leave `caps` out of our packages, `needs` says it |

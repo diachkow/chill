@@ -1,17 +1,17 @@
 /// The quick window: one item, and when to remind you.
 namespace chill_desktop
 
-const QUICK_TITLE: str = "chill quick"
-const QUICK_WIDTH: f32 = 640.0
-const QUICK_EDGE: f32 = 14.0
-const QUICK_WORDS: f32 = 22.0
-const WRITING: f32 = 32.0
-const CELL: f32 = 34.0
-const CELL_HIGH: f32 = 28.0
-const LABEL: f32 = 58.0
+priv const QUICK_TITLE: str = "chill quick"
+priv const QUICK_WIDTH: f32 = 640.0
+priv const QUICK_EDGE: f32 = 14.0
+priv const QUICK_WORDS: f32 = 22.0
+priv const WRITING: f32 = 32.0
+priv const CELL: f32 = 34.0
+priv const CELL_HIGH: f32 = 28.0
+priv const LABEL: f32 = 58.0
 /// The two cards behind show this much of themselves.
-const PEEK: f32 = 8.0
-const CHOICES: f32 = 236.0
+priv const PEEK: f32 = 8.0
+priv const CHOICES: f32 = 236.0
 
 priv fn card_height(s: State) -> f32 { 108.0 + (if s.editor().plan.is_open { CHOICES } else { 0.0 }) }
 

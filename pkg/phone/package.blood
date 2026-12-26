@@ -2,7 +2,7 @@
 /// `java` is compiled with the app, by `mise run apk`.
 Package {
     name: "chill.phone"
-    deps: [Dep { name: "chill", source: .Path { path: "../core" } }]
+    deps: [Dep { name: "chill" }]
     ffi: Ffi {
         symbols: ["chill_phone_*"]
         common: Link { c_sources: ["phone.c"], c_flags: ["-std=c23", "-Wall", "-Wextra", "-Werror"], libs: ["log"] }

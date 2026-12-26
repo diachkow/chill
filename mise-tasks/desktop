@@ -12,7 +12,7 @@
 #   mise run desktop icon             press the icon in the menu bar
 #   mise run desktop resize <w> <h>   resize the window, in points
 #   mise run desktop focus            leave the window and come back to it
-#   mise run desktop look <light|dark> [less-motion] [less-transparency]
+#   mise run desktop look <light|dark> [less-motion]
 #   mise run desktop reset            stop and wipe the throwaway data
 #   mise run desktop stop
 set -euo pipefail

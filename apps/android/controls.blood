@@ -2,9 +2,9 @@
 namespace chill_android
 
 /// From the edge of the screen to a card, and from there to its words.
-const EDGE: f32 = 16.0
-const WORDS: f32 = 35.0
-const ROUND: f32 = 24.0
+priv const EDGE: f32 = 16.0
+priv const WORDS: f32 = 35.0
+priv const ROUND: f32 = 24.0
 
 pub fn State.colors(s: State) -> chill.look.Palette { chill.look.Palette.of(s.phone.is_dark) }
 

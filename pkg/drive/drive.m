@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <unistd.h>
 
-static bool g_less_motion, g_less_transparency;
+static bool g_less_motion;
 
 static IMP replace(Class class, SEL name, IMP with) { return method_setImplementation(class_getInstanceMethod(class, name), with); }
 
@@ -15,7 +15,6 @@ static IMP replace(Class class, SEL name, IMP with) { return method_setImplement
 static void nothing(id self, SEL cmd, long argument) { (void)self; (void)cmd; (void)argument; }
 static BOOL never(id self, SEL cmd) { (void)self; (void)cmd; return NO; }
 static BOOL less_motion(id self, SEL cmd) { (void)self; (void)cmd; return g_less_motion; }
-static BOOL less_transparency(id self, SEL cmd) { (void)self; (void)cmd; return g_less_transparency; }
 
 // Under the wallpaper, on whatever desktop is in front, however the app opens its window. macOS 26 lets no app put a
 // window on another desktop, not even its own. tools/capture.swift still sees it here, and fails if it is higher up.
@@ -168,9 +167,8 @@ static void drive(NSString *line) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
             [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidBecomeKeyNotification object:window];
         });
-    } else if ([what isEqual:@"look"] && words.count >= 2) { // look light|dark [less-motion] [less-transparency]
+    } else if ([what isEqual:@"look"] && words.count >= 2) { // look light|dark [less-motion]
         g_less_motion = [words containsObject:@"less-motion"];
-        g_less_transparency = [words containsObject:@"less-transparency"];
         NSApp.appearance = [NSAppearance appearanceNamed:[words[1] isEqual:@"light"] ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
     }
 }
@@ -206,7 +204,6 @@ bool chill_drive_start(const char *path) {
     replace(object_getClass(NSPasteboard.class), @selector(generalPasteboard), (IMP)own_pasteboard);
     replace(NSWorkspace.class, @selector(openURL:), (IMP)open_nothing);
     replace(NSWorkspace.class, @selector(accessibilityDisplayShouldReduceMotion), (IMP)less_motion);
-    replace(NSWorkspace.class, @selector(accessibilityDisplayShouldReduceTransparency), (IMP)less_transparency);
     [NSThread detachNewThreadWithBlock:^{
         NSMutableData *line = [NSMutableData data];
         char byte;

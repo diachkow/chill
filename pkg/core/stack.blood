@@ -7,9 +7,9 @@ pub enum Filter { All, Today, Later, AnyTime }
 pub const FILTERS: [(Filter, str); 4] = [(.All, "All"), (.Today, "Today"), (.Later, "Later"), (.AnyTime, "Any time")]
 
 /// An item with a time of its own goes to the top so many minutes before it.
-const AHEAD: u64 = 60
+priv const AHEAD: u64 = 60
 /// So many days after its date, an item no longer stands in front of what is due today. And so many before it, it counts as soon.
-const NEAR: i64 = 7
+priv const NEAR: i64 = 7
 
 /// The one order there is, everywhere: what matters most first. An item stands on the first step that fits it, and before others
 /// there by what is said for the step:
@@ -22,8 +22,12 @@ const NEAR: i64 = 7
 /// 6. It has no date. The newest, and then those you sent back.
 /// 7. It is further away. The nearest.
 /// 8. You sent it back today, and it isn't due. The one that has been there longest.
-pub fn in_order(items: Vec<Item>, now: Moment, settings: Settings) -> Vec<Item> {
-    let all = items.clone()
+pub fn in_order(items: Vec<Item>, now: Moment, settings: Settings) -> Vec<view Item> {
+    let all: Vec<view Item> = []
+    for i in 0..items.len() {
+        let item: view Item = items[i]
+        all.push(move item)
+    }
     all.sort_by_key { item => place(item, now, settings) }
     all
 }
@@ -54,15 +58,17 @@ pub fn next_order(items: Vec<Item>, now: Moment) -> Moment {
     for item in items {
         if item.hour(now.day) is .Some(from) && from > now.minute.to_u64() && Minute.check(from.to_u16()) is .Some(minute) {
             let at = Moment { day: now.day, minute }
-            if at.is_before(next) { next = at }
+            next = std.num.min(next, at)
         }
     }
     next
 }
 
 /// What the filter lets through, the front one first.
-pub fn News.stack(n: News, filter: Filter) -> Vec<Item> {
-    [item.clone() for item in in_order(n.active, n.now, n.settings) if filter.fits(item, n.now.day)]
+pub fn News.stack(n: News, filter: Filter) -> Vec<view Item> {
+    let all = in_order(n.active, n.now, n.settings)
+    all.retain { item => filter.fits(item, n.now.day) }
+    all
 }
 
 /// Whether the item is in the stack with this filter.
@@ -76,7 +82,7 @@ pub fn Filter.fits(f: Filter, item: Item, today: std.time.Date) -> bool {
 }
 
 /// How many cards of its own kind, due or not, stand in front of each. The first card of all counts for neither.
-pub fn depths(items: Vec<Item>, today: std.time.Date) -> Vec<u64> {
+pub fn depths(items: Vec<view Item>, today: std.time.Date) -> Vec<u64> {
     let (due, waiting): (u64, u64) = (0, 0)
     let all: Vec<u64> = []
     for i in 0..items.len() {
@@ -93,17 +99,13 @@ pub fn depths(items: Vec<Item>, today: std.time.Date) -> Vec<u64> {
 
 /// What the last card stands for if only `shown` fit behind the front one: how many, and whether these are all the ones without a
 /// date, which have a filter of their own.
-pub fn hidden(items: Vec<Item>, shown: u64) -> (u64, bool) {
+pub fn hidden(items: Vec<view Item>, shown: u64) -> (u64, bool) {
     let rest = items.slice(shown + 1, items.len())
     let notes = undated(rest)
     (rest.len(), notes == rest.len() && notes == undated(items))
 }
 
-priv fn undated(items: Vec<Item>) -> u64 {
-    let count: u64 = 0
-    for item in items { if item.remind is .None { count += 1 } }
-    count
-}
+priv fn undated(items: Vec<view Item>) -> u64 { items.count { item => item.remind is .None } }
 
 /// Whether its day has come, whatever the time.
 pub fn Item.is_now(item: Item, today: std.time.Date) -> bool { item.remind is .Some(remind) && remind.due <= today }
@@ -120,7 +122,7 @@ pub enum Delay {
 }
 
 /// How the first of these can be put off. Not at all if it isn't due and nothing is behind it.
-pub fn delay(items: Vec<Item>, today: std.time.Date) -> Option<Delay> {
+pub fn delay(items: Vec<view Item>, today: std.time.Date) -> Option<Delay> {
     if items.is_empty() { .None } else if items[0].is_now(today) { .Some(.Tomorrow) } else if items.len() > 1 { .Some(.Later) } else { .None }
 }
 

@@ -67,7 +67,7 @@ pub fn fitted<Msg>(mut v: ui.View<Msg>, words: str, sizes: Vec<f32>, wide: f32, 
         let count = broken[i].len().to_f32()
         // A word that is wider than the card would break in the middle.
         let widest: f32 = 0.0
-        for word in std.text.split_whitespace(words) { widest = std.num.max(widest, v.measure_text(word, font(sizes[i], BOLD))) }
+        for word in words.words_views() { widest = std.num.max(widest, v.measure_text(word, font(sizes[i], BOLD))) }
         if count <= most && count * sizes[i] * LEADING <= high && widest <= wide { return (words.clone(), sizes[i]) }
     }
     let lines = broken[last].clone()
@@ -88,21 +88,21 @@ pub const LEADING: f32 = 1.2
 pub fn lines_of<Msg>(mut v: ui.View<Msg>, words: str, used: ui.Font, wide: f32) -> Vec<str> {
     let lines: Vec<str> = []
     let space = v.measure_text(" ", used)
-    for part in words.lines() {
+    for part in words.lines_views() {
         let line = ""
         let taken: f32 = 0.0
-        for word in std.text.split_whitespace(part) {
+        for word in part.words_views() {
             if lines.len() > 6 { return lines }
             let more = v.measure_text(word, used)
             if line.is_empty() {
-                line = word.clone()
+                line = word.to_owned()
                 taken = more
             } else if taken + space + more <= wide {
                 line = "$line $word"
                 taken += space + more
             } else {
                 lines.push(line)
-                line = word.clone()
+                line = word.to_owned()
                 taken = more
             }
         }

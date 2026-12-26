@@ -29,9 +29,9 @@ pub enum Stage {
 }
 
 /// Slower than this, in points a second, a short pull is only a look at what is behind.
-const FLICK: f32 = 500.0
+priv const FLICK: f32 = 500.0
 /// A finger that rested this long before it let go had no speed, in nanoseconds.
-const RESTED: u64 = 80_000_000
+priv const RESTED: u64 = 80_000_000
 
 /// Whether there is a card to throw, and nothing over it.
 pub fn State.can_swipe(s: State) -> bool { s.page is .Stack && !s.is_writing && s.clock is .None && !s.stack().is_empty() }

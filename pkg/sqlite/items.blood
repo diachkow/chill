@@ -1,6 +1,6 @@
 namespace chill.sqlite
 
-const COLUMNS: str = "id, text, due, at, repeat, reminded, archived, revision, planned, turn, picked, put_back"
+priv const COLUMNS: str = "id, text, due, at, repeat, reminded, archived, revision, planned, turn, picked, put_back"
 
 /// Call it in a transaction, before the change that it counts.
 priv fn count_change(db: Db) needs { Sqlite3 } fails { chill.Problem } { run(db, "UPDATE state SET version = version + 1")? }

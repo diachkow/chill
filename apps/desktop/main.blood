@@ -2,14 +2,14 @@ namespace chill_desktop
 
 /// The installed app. This is the only place that says where items are kept, who lets you in and how it reminds you.
 pub fn main() -> u8 {
-    provide { std.sys.Host, chill.mac.Mac, chill.mac.NotificationCentre, chill.sqlite.Sqlite3, std.os.Libc, ui.WindowHost } {
+    provide { std.sys.Host, chill.mac.Attention, chill.mac.Mac, chill.mac.NotificationCentre, chill.sqlite.Sqlite3, ui.WindowHost } {
         try {
             let folder = chill.local.folder()?
             provide {
-                chill.local.NoAccount(folder)
-                chill.sqlite.Sqlite(chill.local.items_file(folder))
+                chill.local.Auth.OnDevice(folder)
+                chill.sqlite.Storage.Sqlite(chill.local.items_file(folder))
                 chill.Items.Local
-                chill.mac.Notifications
+                chill.mac.Notices.Live
                 chill.mac.AtLogin.Live
                 std.tasks.PoolTasks
             } { run()? }

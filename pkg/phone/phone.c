@@ -1,5 +1,6 @@
 // Calls the static methods of Phone.java. Every thread that gets here was started by Java, so none has to be attached.
 #include <jni.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -43,19 +44,23 @@ static bool ask(const char *name) {
     return !failed(env) && answer;
 }
 
-static void tell(const char *name) {
+// Calls a method that gives nothing back, with arguments of exactly the types that `type` names.
+static void tell(const char *name, const char *type, ...) {
     JNIEnv *env = java();
-    jmethodID id = env ? method(env, name, "()V") : NULL;
+    jmethodID id = env ? method(env, name, type) : NULL;
     if (!id) return;
-    (*env)->CallStaticVoidMethod(env, phone, id);
+    va_list arguments;
+    va_start(arguments, type);
+    (*env)->CallStaticVoidMethodV(env, phone, id, arguments);
+    va_end(arguments);
     failed(env);
 }
 
 bool chill_phone_is_dark(void) { return ask("isDark"); }
 bool chill_phone_may_notify(void) { return ask("mayNotify"); }
-void chill_phone_ask_to_notify(void) { tell("askToNotify"); }
-void chill_phone_open_settings(void) { tell("openNotificationSettings"); }
-void chill_phone_changed(void) { tell("changed"); }
+void chill_phone_ask_to_notify(void) { tell("askToNotify", "()V"); }
+void chill_phone_open_settings(void) { tell("openNotificationSettings", "()V"); }
+void chill_phone_changed(void) { tell("changed", "()V"); }
 
 // The length of the path, which is only there if it fits.
 uint64_t chill_phone_folder(uint8_t *out, size_t room) {
@@ -79,52 +84,31 @@ static jbyteArray bytes(JNIEnv *env, const uint8_t *from, size_t length) {
 
 void chill_phone_show(uint64_t item, const uint8_t *text, size_t length) {
     JNIEnv *env = java();
-    jmethodID id = env ? method(env, "show", "(J[B)V") : NULL;
-    if (!id) return;
-    jbyteArray words = bytes(env, text, length);
+    jbyteArray words = env ? bytes(env, text, length) : NULL;
     if (!words) return;
-    (*env)->CallStaticVoidMethod(env, phone, id, (jlong)item, words);
-    failed(env);
+    tell("show", "(J[B)V", (jlong)item, words);
     (*env)->DeleteLocalRef(env, words);
 }
 
 void chill_phone_keep(const uint64_t *items, size_t count) {
     JNIEnv *env = java();
-    jmethodID id = env ? method(env, "keepOnly", "([J)V") : NULL;
-    if (!id) return;
-    jlongArray kept = (*env)->NewLongArray(env, (jsize)count);
-    if (failed(env)) return;
+    jlongArray kept = env ? (*env)->NewLongArray(env, (jsize)count) : NULL;
+    if (!env || failed(env)) return;
     (*env)->SetLongArrayRegion(env, kept, 0, (jsize)count, (const jlong *)items);
-    (*env)->CallStaticVoidMethod(env, phone, id, kept);
-    failed(env);
+    tell("keepOnly", "([J)V", kept);
     (*env)->DeleteLocalRef(env, kept);
 }
 
-void chill_phone_wake_at(int64_t day, int32_t minute) {
-    JNIEnv *env = java();
-    jmethodID id = env ? method(env, "wakeAt", "(JI)V") : NULL;
-    if (!id) return;
-    (*env)->CallStaticVoidMethod(env, phone, id, (jlong)day, (jint)minute);
-    failed(env);
-}
-
-void chill_phone_reserve_edges(int32_t top, int32_t bottom) {
-    JNIEnv *env = java();
-    jmethodID id = env ? method(env, "reserveEdges", "(II)V") : NULL;
-    if (!id) return;
-    (*env)->CallStaticVoidMethod(env, phone, id, (jint)top, (jint)bottom);
-    failed(env);
-}
+void chill_phone_wake_at(int64_t day, int32_t minute) { tell("wakeAt", "(JI)V", (jlong)day, (jint)minute); }
+void chill_phone_reserve_edges(int32_t top, int32_t bottom) { tell("reserveEdges", "(II)V", (jint)top, (jint)bottom); }
 
 bool chill_phone_has_widget(void) { return ask("hasWidget"); }
 
 void chill_phone_show_widget(const uint8_t *text, size_t text_length, const uint8_t *when, size_t when_length, int32_t kind) {
     JNIEnv *env = java();
-    jmethodID id = env ? method(env, "showWidget", "([B[BI)V") : NULL;
-    if (!id) return;
+    if (!env) return;
     jbyteArray words = bytes(env, text, text_length), time = bytes(env, when, when_length);
-    if (words && time) (*env)->CallStaticVoidMethod(env, phone, id, words, time, (jint)kind);
-    failed(env);
+    if (words && time) tell("showWidget", "([B[BI)V", words, time, (jint)kind);
     (*env)->DeleteLocalRef(env, words);
     (*env)->DeleteLocalRef(env, time);
 }

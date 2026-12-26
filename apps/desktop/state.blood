@@ -86,9 +86,6 @@ pub enum Msg {
     Edit(Edit)
     Save
     PutAway
-    Finish(u64)
-    /// As its button says.
-    PutOff(u64, chill.Delay)
     Act { id: u64, deed: chill.Deed }
     Undo
     /// The moment to undo it is over.
@@ -120,20 +117,32 @@ pub fn State.today(s: State) -> std.time.Date { s.now().day }
 /// What the quick window is about.
 pub fn State.editor(s: State) -> Editor { if s.old is .Some(old) { old.clone() } else { s.fresh.clone() } }
 
-/// What the filter lets through, the front one first.
-pub fn State.stack(s: State) -> Vec<chill.Item> { if s.news is .Some(news) { news.stack(s.filter) } else { [] } }
+priv fn keep(mut s: State, move e: Editor) { if s.old is .Some(_) { s.old = .Some(move e) } else { s.fresh = move e } }
 
-pub fn State.front(s: State) -> Option<chill.Item> { first_of(s.stack()) }
+/// What the filter lets through, the front one first.
+pub fn State.stack(s: State) -> Vec<view chill.Item> {
+    let news: view chill.News = if s.news is .Some(news) { news } else { return [] }
+    news.stack(s.filter)
+}
+
+pub fn State.front(s: State) -> Option<view chill.Item> { first_of(s.stack()) }
 
 /// What matters most of all, whatever the window shows.
-pub fn State.first(s: State) -> Option<chill.Item> { if s.news is .Some(news) { first_of(news.stack(.All)) } else { .None } }
+pub fn State.first(s: State) -> Option<view chill.Item> {
+    let news: view chill.News = if s.news is .Some(news) { news } else { return .None }
+    first_of(news.stack(.All))
+}
 
-priv fn first_of(items: Vec<chill.Item>) -> Option<chill.Item> { if items.is_empty() { .None } else { .Some(items[0].clone()) } }
+priv fn first_of(items: Vec<view chill.Item>) -> Option<view chill.Item> {
+    if items.is_empty() { return .None }
+    let first: view chill.Item = items[0]
+    .Some(move first)
+}
 
 /// How long to wait for a control that isn't drawn yet, in nanoseconds.
-const PATIENCE: u64 = 1_000_000_000
+priv const PATIENCE: u64 = 1_000_000_000
 /// The longest a click takes, in nanoseconds.
-const MOMENT: u64 = 300_000_000
+priv const MOMENT: u64 = 300_000_000
 
 priv fn focus(mut s: State, place: Place, id: ui.Id) needs { std.sys.Clock } {
     s.wish = .Some(Wish { place, id, until: std.sys.Clock.now() + PATIENCE })
@@ -192,8 +201,6 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
             s.old = .None
             close(mut s, .Quick)
         }
-        .Finish(id) => act(mut s, id, .Finish, mut cmds)
-        .PutOff(id, delay) => act(mut s, id, delay.deed(), mut cmds)
         .Act { id, deed } => act(mut s, id, move deed, mut cmds)
         .Undo => if s.undo is .Some(was) {
             s.asks.push(.Act { id: was.id, deed: .Undo(was.clone()) })
@@ -243,11 +250,11 @@ priv fn receive(mut s: State, move answer: chill.Answer) {
             // Only now, so that nothing you wrote gets lost.
             if s.old is .Some(_) { s.old = .None } else { s.fresh = Editor.blank(s.today()) }
             close(mut s, .Quick)
-        } else if s.old is .Some(old) {
-            let kept = old.clone()
-            kept.problem = problem.clone()
-            s.old = .Some(move kept)
-        } else { s.fresh.problem = problem.clone() }
+        } else {
+            let editor = s.editor()
+            editor.problem = problem.clone()
+            keep(mut s, move editor)
+        }
     }
     // What didn't work can't be undone.
     if !problem.is_empty() { s.undo = .None }
@@ -338,10 +345,8 @@ priv fn open_item(mut s: State, id: u64) needs { chill.mac.Mac, std.sys.Clock } 
     let is_same = s.old is .Some(old) && old.id == .Some(id)
     if !is_same {
         // It may be gone since the notification came.
-        let found: Option<Editor> = .None
-        for item in news.active { if item.id == id { found = .Some(Editor.of(item, news.now.day)) } }
-        if found is .None { return }
-        s.old = move found
+        let .Some(item) = news.active_item(id) else { return }
+        s.old = .Some(Editor.of(item, news.now.day))
     }
     open_quick(mut s)
 }
@@ -350,25 +355,22 @@ priv fn change(mut s: State, edit: Edit) needs { std.sys.Clock } {
     let today = s.today()
     // The keyboard goes along with the day.
     let follows = edit is .Plan(step) && step is .Choose | .Move(_)
-    let changed: Editor = if s.old is .Some(old) { old.clone() } else { s.fresh.clone() }
+    let changed = s.editor()
     changed.apply(edit, today)
     if follows && changed.plan.remind is .Some(remind) { focus(mut s, .Quick, day_id(remind.due)) }
-    if s.old is .Some(_) { s.old = .Some(move changed) } else { s.fresh = move changed }
+    keep(mut s, move changed)
 }
 
 priv fn save(mut s: State) {
     if s.is_saving { return }
     let editor = s.editor()
-    let refused = if !editor.is_time_clear() { "That is not a time like 14:30" } else if editor.draft().text.trim().is_empty() {
-        "Write something first"
-    } else { "" }
-    if refused.is_empty() {
-        s.is_saving = true
-        // Undoing would bring back its old date.
-        s.undo = .None
-        s.asks.push(.Save { id: editor.id, draft: editor.draft() })
+    if !editor.is_time_clear() {
+        editor.problem = "That is not a time like 14:30"
+        keep(mut s, move editor)
         return
     }
-    editor.problem = refused
-    if s.old is .Some(_) { s.old = .Some(move editor) } else { s.fresh = move editor }
+    s.is_saving = true
+    // Undoing would bring back its old date.
+    s.undo = .None
+    s.asks.push(.Save { id: editor.id, draft: editor.draft() })
 }
