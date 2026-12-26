@@ -22,13 +22,19 @@ mkdir -p "$run/shots"
 
 die() { echo "phone: $*" >&2; exit 1; }
 on() { [ "$(adb get-state 2>/dev/null)" = device ]; }
+running() { pgrep -f 'qemu-system.* -avd chill( |$)' > /dev/null; }
 boot() {
-  on && return
-  # -gpu host: without a window the emulator would draw on the CPU, which is slow and loud.
-  nohup emulator -avd chill -port 5580 -no-window -no-audio -no-boot-anim -no-metrics -gpu host > "$run/log" 2>&1 &
+  # One with a window may be there already, or still starting.
+  local own=
+  if ! running; then
+    # -gpu host: without a window the emulator would draw on the CPU, which is slow and loud.
+    # -no-snapshot: what one with a window saved when it was closed is not for tests.
+    nohup emulator -avd chill -port 5580 -no-window -no-audio -no-boot-anim -no-metrics -no-snapshot -gpu host > "$run/log" 2>&1 &
+    own=$!
+  fi
   for _ in $(seq 240); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && return
-    kill -0 $! 2>/dev/null || die "the emulator ended, see $run/log"
+    running || { [ -n "$own" ] && kill -0 "$own" 2>/dev/null; } || die "the emulator ended, see $run/log"
     sleep 0.5
   done
   die "the phone did not start in 2 minutes, see $run/log"
@@ -45,6 +51,7 @@ case $command in
     adb logcat -c
     adb shell am force-stop "$app"
     adb shell am start -W -n "$app/.MainActivity" | grep -E '^(Status|Error|TotalTime)'
+    adb shell dumpsys package "$app" | sed -n 's/^ *versionName=/Installed version /p'
     sleep 1
     adb shell pidof "$app" > /dev/null || { "$0" log >&2; die "the app ended during startup"; }
     ;;

@@ -33,8 +33,6 @@ priv struct Word {
     /// What a screen reader says, if the word alone isn't enough.
     said: str = ""
     is_choice: bool = true
-    /// Whether it gets paler under a finger. Not where that would look like the other choice.
-    pales: bool = true
     on: bool = false
     ink: ui.Color
     quiet: ui.Color
@@ -55,10 +53,7 @@ priv fn word(w: Word, move msg: Msg, mut v: ui.View<Msg>) {
         let flags = if w.is_choice { ui.SELECTABLE | (if w.on { ui.SELECTED } else { 0u8 }) } else { 0u8 }
         v.describe(flags, "")
         let face = if w.on || !w.is_choice { chill.look.BOLD } else { chill.look.PLAIN }
-        let color = if w.on { w.ink } else { w.quiet }
-        if w.pales { pressable(mut v, "label", w.label, w.size, face, color) } else {
-            chill.look.text(mut v, "label", w.label, w.size, face, color)
-        }
+        pressable(mut v, "label", w.label, w.size, face, if w.on { w.ink } else { w.quiet })
         if !w.said.is_empty() {
             v.decorative()
             called(mut v, w.said)

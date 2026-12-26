@@ -245,10 +245,6 @@ priv fn move_card(mut s: Screen, now_ns: u64) needs { chill.phone.Phone, chill.s
                 s.surface.inner.window.motion.animate(id, .X, from, goal, now_ns, .Curve(AWAY))
                 w.stage = .Leaving { to, is_new: false }
                 s.state.swipe = .Some(w)
-            } else {
-                // So that its word stays in view, also when a button sent it off.
-                w.pull = at
-                s.state.swipe = .Some(w)
             }
         }
     }

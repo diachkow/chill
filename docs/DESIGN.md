@@ -88,7 +88,8 @@ A small stack as the icon, in the colour of the menu bar, without a number. Clic
 `apps/android` follows its page. What the page doesn't say:
 
 - **Swipe the front card: right is Done, left is Tomorrow, or Later.** The buttons say which side is which, and send the card off to that side too, so whoever taps them learns to swipe.
-  - The card follows the finger. The word for that side stays where it is on the screen until the card is gone, and never fades. The other one does. The same when a button sends the card off. From a third of the width on, the word is larger, and letting go counts. So does a quick flick.
+  - The card follows the finger. Both words fade away as soon as it begins to move, in about a quarter of a second, and come back if the card does. The same when a button sends it off.
+  - Letting go counts from a third of the width on. So does a quick flick.
   - A card that can't go to tomorrow gives way only a little to the left.
   - The next card lies behind it as an empty sheet, and that same sheet becomes the front card. With Undo, the card comes back from the side it left to.
   - No tilt and no coloured stamps, as other apps have.

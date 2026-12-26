@@ -76,11 +76,6 @@ pub fn Swipe.release(mut w: Swipe, wide: f32, t_ns: u64) {
 /// Where the card is drawn. To a side it can't go to, it gives way only a little.
 pub fn Swipe.shown(w: Swipe) -> f32 { if w.pull < 0.0 && !w.can_wait { w.pull * 0.15 } else { w.pull } }
 
-/// How much the pull means one side, from -1 for putting it off to 1 for done. From there on, letting go counts.
-pub fn Swipe.meaning(w: Swipe, wide: f32) -> f32 {
-    if w.pull < 0.0 && !w.can_wait { 0.0 } else { std.num.clamp(w.pull * 3.0 / wide, -1.0, 1.0) }
-}
-
 /// The card behind becomes the front one after a throw, or the front one goes behind after Undo. It has to look as if it was one
 /// sheet all the time, so it changes its colour and its size on the way.
 @derive(Copy)
