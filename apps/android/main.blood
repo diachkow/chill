@@ -11,8 +11,7 @@ priv struct Screen {
     state: State
     surface: ui.android.Surface<Msg>
     seen: Option<chill.Seen> = .None
-    /// Whether a screen reader is there, and what it sees.
-    is_read: bool = false
+    /// What a screen reader sees.
     tree: Vec<u8> = []
     /// Whether you were typing when Android ended the app, so the text gets the keyboard once it is drawn.
     was_typing: bool = false
@@ -22,7 +21,13 @@ priv struct Screen {
     is_moving: bool = false
     /// The field you were in when the last frame was drawn.
     last_field: ui.Id = ui.Id.none()
+    /// Where Android was told not to take a swipe from the edge of the screen for Back.
+    reserved: Span = Span {}
 }
+
+/// From top to bottom, in points. Nothing if both are 0.
+@derive(Copy, Eq)
+priv struct Span { top: i32 = 0, bottom: i32 = 0 }
 
 /// As long as Android may need for it, in nanoseconds.
 const SETTLED: u64 = 120_000_000
@@ -136,13 +141,146 @@ pub fn event(handle: u64, kind: u32, mods: u32, a: i32, b: i32, now_ns: u64, les
     defer { std.hot.box_put<Screen>(handle, move s) }
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now_ns }
     s.surface.inner.window.prefer(if less_motion { .Reduced } else { .Full })
+    s.state.phone.less_motion = less_motion
+    s.state.phone.wide = s.surface.inner.window.vp().w
     provide { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock.Live, std.sys.SystemFs, ui.WindowHost } {
-        take(mut s, ev, data)
+        let is_swipe = swipe(mut s, ev)
+        if !is_swipe { take(mut s, ev, data) }
         settle(mut s)
         let is_typing = kind == ui.engine.EV_TICK && draw_frame(mut s, handle, now_ns)
         let flags = s.surface.requests(if is_typing { 1 } else { 0 }, false)
+        // Then what goes sideways from here on comes to `swipe`, and what goes up or down still scrolls.
+        if kind == ui.engine.EV_DOWN && s.state.swipe is .Some(_) { flags |= ui.android.REQ_DRAGGING }
         if s.state.can_go_back() { flags | ui.android.REQ_BACK } else { flags }
     }
+}
+
+/// Whether the finger is moving the card, so that nothing else should hear of it.
+priv fn swipe(mut s: Screen, ev: ui.engine.HostEvent) -> bool
+    needs { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock, std.sys.Fs } {
+    // In sixteenths of a point.
+    let x = ev.a.to_f32() / 16.0
+    if ev.kind == ui.engine.EV_DOWN {
+        if !s.state.can_swipe() { return false }
+        let y = ev.b.to_f32() / 16.0
+        let card = s.surface.inner.window.rect_of(front_id(s.state.stack()[0].id))
+        // The card that is still on its way out has been thrown for sure. The finger is on the next one, which takes its place.
+        let is_early = s.state.swipe is .Some(w) && w.stage is .Leaving { .. }
+        if s.state.swipe is .Some(w) && w.stage is .Leaving { to, .. } {
+            land(mut s, w.id, to)
+            settle(mut s)
+        }
+        let is_on_card = card is .Some(at) && y >= at.y && y < at.y + at.h
+        if is_on_card { s.state.touch(x, ev.t_ns) }
+        // It may swipe, but its buttons don't hear of it: tapping Done twice by mistake would finish two.
+        return is_early && is_on_card
+    }
+    let .Some(old) = s.state.swipe else { return false }
+    if !(old.stage is .Touched | .Held) { return false }
+    let w = old
+    match ev.kind {
+        ui.engine.EV_MOVE => {
+            // It was no press on a button after all.
+            if w.stage is .Touched { ui.android.cancel(mut s.surface.inner.window) }
+            w.drag(x, s.surface.inner.window.motion.at(front_id(w.id), .X, ev.t_ns).x, ev.t_ns)
+        }
+        ui.engine.EV_UP | ui.engine.EV_BLUR => w.release(s.state.phone.wide, ev.t_ns)
+        _ => return false
+    }
+    s.state.swipe = .Some(w)
+    s.surface.inner.window.invalidate()
+    old.stage is .Held || ev.kind == ui.engine.EV_MOVE
+}
+
+/// The card is out of sight.
+priv fn land(mut s: Screen, id: u64, to: Side) {
+    s.state.swipe = .None
+    s.surface.inner.window.motion.drop(front_id(id), .X)
+    if !s.state.phone.less_motion {
+        // Its upper edge, for now. `change_card` makes the difference out of it.
+        let edge: f32 = if s.surface.inner.window.rect_of(front_id(id)) is .Some(card) { card.y - s.state.band() } else { 0.0 }
+        s.state.change = .Some(Change { is_rising: true, lift: edge })
+    }
+    send(mut s, .Act { id, deed: to.deed() })
+}
+
+/// Moves the front card to where it should be in this frame.
+priv fn move_card(mut s: Screen, now_ns: u64) needs { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock, std.sys.Fs } {
+    let .Some(old) = s.state.swipe else { return }
+    let w = old
+    let id = front_id(w.id)
+    let items = s.state.stack()
+    // Finished on a notification, for example.
+    if items.is_empty() || items[0].id != w.id {
+        s.state.swipe = .None
+        s.surface.inner.window.motion.drop(id, .X)
+        return
+    }
+    let is_still = s.state.phone.less_motion
+    let from = ui.motion.Pose { x: w.shown(), v: w.speed }
+    let at = s.surface.inner.window.motion.at(id, .X, now_ns).x
+    match w.stage {
+        .Touched => return
+        .Held => s.surface.inner.window.motion.animate(id, .X, ui.motion.Pose { x: from.x, v: 0.0 }, from.x, now_ns, .Inherit)
+        .Returning { is_new } => if is_still || (!is_new && at.abs() < 0.5) {
+            s.state.swipe = .None
+            s.surface.inner.window.motion.drop(id, .X)
+        } else if is_new {
+            s.surface.inner.window.motion.animate(id, .X, from, 0.0, now_ns, .Curve(BACK))
+            w.stage = .Returning { is_new: false }
+            s.state.swipe = .Some(w)
+        } else {
+            w.pull = at
+            s.state.swipe = .Some(w)
+        }
+        .Leaving { to, is_new } => {
+            let wide = s.state.phone.wide
+            if is_still || (!is_new && at.abs() >= wide) {
+                land(mut s, w.id, to)
+                settle(mut s)
+            } else if is_new {
+                // Aims beyond the edge, so that it is still fast when it gets there.
+                let goal = match to { .Left => -1.4 * wide, .Right => 1.4 * wide }
+                s.surface.inner.window.motion.animate(id, .X, from, goal, now_ns, .Curve(AWAY))
+                w.stage = .Leaving { to, is_new: false }
+                s.state.swipe = .Some(w)
+            }
+        }
+    }
+    s.surface.inner.window.invalidate()
+}
+
+/// Carries on what `Change` describes, once the new front card has its place.
+priv fn change_card(mut s: Screen, handle: u64, now_ns: u64) needs { ui.WindowHost } {
+    let .Some(old) = s.state.change else { return }
+    let c = old
+    let items = s.state.stack()
+    let is_new = c.began is .None
+    if is_new && c.is_rising && !items.is_empty() && s.surface.inner.window.rect_of(front_id(items[0].id)) is .Some(card) {
+        c.lift = std.num.max(card.y - c.lift, 0.0)
+    }
+    c.step(now_ns)
+    s.state.change = if c.left < 0.005 { .None } else { .Some(c) }
+    s.surface.inner.window.invalidate()
+    s.surface.step(s.state, handle)
+    // The next frame goes on.
+    if s.state.change is .Some(_) { s.surface.inner.window.invalidate() }
+}
+
+const BACK: ui.motion.Spring = ui.motion.Spring { duration: 0.35, bounce: 0.0 }
+const AWAY: ui.motion.Spring = ui.motion.Spring { duration: 0.45, bounce: 0.0 }
+
+/// Android's Back begins at the edges of the screen, as a swipe may. It lets an app keep 200 points of them, which go to the lower
+/// end of the card, where a thumb is.
+priv fn reserve_edges(mut s: Screen) needs { chill.phone.Phone } {
+    let span = Span {}
+    if s.state.can_swipe() && s.surface.inner.window.rect_of(front_id(s.state.stack()[0].id)) is .Some(card) {
+        let bottom = (card.y + card.h).to_i32()
+        span = Span { top: std.num.max(card.y.to_i32(), bottom - 200), bottom }
+    }
+    if span == s.reserved { return }
+    s.reserved = span
+    chill.phone.Phone.reserve_edges(span.top, span.bottom)
 }
 
 priv fn take(mut s: Screen, ev: ui.engine.HostEvent, data: [u8])
@@ -166,7 +304,7 @@ priv fn take(mut s: Screen, ev: ui.engine.HostEvent, data: [u8])
             if ev.a == OPEN && data.len() == 8 { send(mut s, .Open(std.bytes.load_u64_le(data, 0))) }
             s.surface.inner.window.invalidate()
         }
-        ui.android.EV_ACCESS => s.is_read = s.surface.reader_enabled(ev)
+        ui.android.EV_ACCESS => s.state.phone.is_read = s.surface.reader_enabled(ev)
         ui.android.EV_ACCESS_ACTION => if !s.surface.scroll_page(ev) && ev.mods == ui.android.SET_TEXT {
             s.state.set_text(ui.engine.a11y_event_id(ev), data)
             s.surface.inner.window.invalidate()
@@ -185,9 +323,12 @@ priv fn take(mut s: Screen, ev: ui.engine.HostEvent, data: [u8])
 }
 
 /// Whether Android's text field has to be there.
-priv fn draw_frame(mut s: Screen, handle: u64, now_ns: u64) -> bool needs { ui.WindowHost } {
+priv fn draw_frame(mut s: Screen, handle: u64, now_ns: u64) -> bool
+    needs { chill.phone.Phone, chill.sqlite.Sqlite3, std.sys.Clock, std.sys.Fs, ui.WindowHost } {
+    move_card(mut s, now_ns)
     s.state.dress(line_height(handle, s.state.sp(WRITING)))
     s.surface.step(s.state, handle)
+    change_card(mut s, handle, now_ns)
     if s.was_typing {
         s.was_typing = false
         s.surface.inner.window.input(mut s.state, .Focus { id: text_id() })
@@ -200,6 +341,7 @@ priv fn draw_frame(mut s: Screen, handle: u64, now_ns: u64) -> bool needs { ui.W
         s.surface.inner.window.invalidate()
         s.surface.step(s.state, handle)
     }
+    reserve_edges(mut s)
     let id = s.surface.inner.window.focused()
     if id != s.last_field { s.moves_until = now_ns + SETTLED }
     s.last_field = id
@@ -208,7 +350,7 @@ priv fn draw_frame(mut s: Screen, handle: u64, now_ns: u64) -> bool needs { ui.W
     s.surface.show(handle)
     // Another frame, or the field would stay away.
     if s.is_moving { s.surface.inner.window.invalidate() }
-    if s.is_read { s.tree = s.surface.project_reader([]) }
+    if s.state.phone.is_read { s.tree = s.surface.project_reader([]) }
     is_typing
 }
 

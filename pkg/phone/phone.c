@@ -101,3 +101,11 @@ void chill_phone_wake_at(int64_t day, int32_t minute) {
     (*env)->CallStaticVoidMethod(env, phone, id, (jlong)day, (jint)minute);
     failed(env);
 }
+
+void chill_phone_reserve_edges(int32_t top, int32_t bottom) {
+    JNIEnv *env = java();
+    jmethodID id = env ? method(env, "reserveEdges", "(II)V") : NULL;
+    if (!id) return;
+    (*env)->CallStaticVoidMethod(env, phone, id, (jint)top, (jint)bottom);
+    failed(env);
+}

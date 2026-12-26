@@ -11,6 +11,11 @@ pub const BOLD: u8 = 3
 @derive(Copy, Eq)
 pub struct Paper { pub fill: ui.Color, pub ink: ui.Color }
 
+/// On its way to `other`, from 0 to 1.
+pub fn Paper.toward(p: Paper, other: Paper, part: f32) -> Paper {
+    Paper { fill: p.fill.mix_srgb(other.fill, part), ink: p.ink.mix_srgb(other.ink, part) }
+}
+
 pub struct Palette {
     pub ground: ui.Color
     pub ink: ui.Color

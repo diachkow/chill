@@ -18,6 +18,7 @@ cat "$(mise exec -- blood pkg info ui.android | awk '$1 == "cached:" { print $2 
 ```
 apps/android/main.blood      what Android calls, and the only place that names a layer
 apps/android/state.blood     what each tap does. No drawing, no services
+apps/android/swipe.blood     throwing the front card away. `main.blood` moves it, frame by frame
 apps/android/{window,stack,sheet,controls}.blood   the screens
 apps/android/AndroidManifest.xml, res/
 pkg/phone/phone.blood        notifications and the alarm, as services

@@ -34,7 +34,7 @@ The colours are in `pkg/look/palette.blood`, by role. Light and dark follow the 
 - **Type:** 46 for the front card, 32 while you write, 27 in the menu bar, 15.5 for the cards behind. A long text on the front card gets smaller, and shows up to six lines.
 - **The stack:** 18 points from the edge of the window. The cards behind are 7.5, 13, 17, 20, 22 and 23 points narrower on each side. Each shows 42 points of itself. All words begin on one line, 31 points inside the front card.
 - **The quick window looks the same by day and by night:** dark around, light where you write. Blue is only an accent there: the caret, the chosen day, and ↩.
-- **Movement:** a card slides to its new place in about a third of a second. Nothing else moves. With Reduce Motion, nothing does.
+- **Movement:** on the phone, a card also follows your finger: see "The phone". A card slides to its new place in about a third of a second. Nothing else moves. With Reduce Motion, nothing does.
 - Everything works from the keyboard, with a ring around what it acts on, and with a screen reader.
 
 ## The window
@@ -51,14 +51,15 @@ The colours are in `pkg/look/palette.blood`, by role. Light and dark follow the 
 │   ╭┴────────────────────────────┴╮
 │   │ Pay for the internet         │   the front card: 46
 │   │ Since yesterday              │
-│   │ Done                Tomorrow │
+│   │ Tomorrow                Done │
 │   ╰──────────────────────────────╯
 │     New                       ⌘N │
 ╰──────────────────────────────────╯
 ```
 
 - **Order:** by time, the front card first. Pressing a card brings it to the front, without changing the order. It goes back when you finish it, put it off, or filter.
-- **Done** finishes the front card, **Tomorrow** puts it off. An item without a date, or one that is for tomorrow already, has only Done.
+- **Done** finishes the front card, **Tomorrow** puts it off. Done is always on the right, and Tomorrow on the left. An item without a date, or one that is for tomorrow already, has only Done.
+- **Undo** is there for 5 seconds after either of them, between the two ends of New, so that nothing moves. It puts the item back exactly as it was, in front again. This matters most for a repeating item, which the archive can't bring back. In the menu bar it is a last command.
 - Pressing the large words opens the item in the quick window.
 - Up to six cards stand behind the front one. More share the last card: "3 any time" leads to that filter, "8 more" opens the whole stack, which then scrolls.
 - The filters are words in the title bar. Archive and settings replace the stack, and pressing them again, or esc, leads back.
@@ -85,6 +86,13 @@ A small stack as the icon, in the colour of the menu bar, without a number. Clic
 
 `apps/android` follows its page. What the page doesn't say:
 
+- **Swipe the front card: right is Done, left is Tomorrow.** The buttons say which side is which, and send the card off to that side too, so whoever taps them learns to swipe.
+  - The card follows the finger. The word for that side stays where it is on the screen, the other fades. From a third of the width on, the word is larger, and letting go counts. So does a quick flick.
+  - A card that can't go to tomorrow gives way only a little to the left.
+  - The next card lies behind it as an empty sheet, and that same sheet becomes the front card. With Undo, the card comes back from the side it left to.
+  - No tilt and no coloured stamps, as other apps have.
+  - Android's Back also starts at the edges of the screen. In the lowest 200 points of the card, the most Android allows, the swipe wins. Above, Back does.
+  - Tapping again while a card still flies off does nothing, so that a double tap on Done can't finish two.
 - **The keyboard's return key begins a new line.** On the Mac that is ⇧↩, which a phone doesn't have. Save is right above the keyboard.
 - **The sheet stands on the keyboard and moves with it.** "Another day" puts the calendar where the keyboard was, and pressing the text brings the keyboard back.
 - Login has one button until there is a server, and the settings no "Log in…".
@@ -105,7 +113,8 @@ A small stack as the icon, in the colour of the menu bar, without a number. Clic
 |---|---|
 | 1 2 3 4 | All, Today, Later, Any time |
 | space | done |
-| → | tomorrow |
+| ← | tomorrow. → does nothing, since it once meant this |
+| ⌘Z | undo that, for 5 seconds |
 | ↩ | open the front card |
 | ⌘N ⌘, | new item, settings, in every window |
 | esc | back, or close |

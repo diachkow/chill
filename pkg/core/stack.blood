@@ -20,6 +20,16 @@ pub fn Groups.stack(g: Groups, filter: Filter, raised: Option<u64>) -> Vec<Item>
     front
 }
 
+/// Whether the item is in the stack with this filter.
+pub fn Filter.fits(f: Filter, item: Item, today: std.time.Date) -> bool {
+    match f {
+        .All => true
+        .Today => item.is_now(today)
+        .Later => item.remind is .Some(_) && !item.is_now(today)
+        .AnyTime => item.remind is .None
+    }
+}
+
 /// How many cards of its own kind, due or not, stand in front of each. The first card of all counts for neither.
 pub fn depths(items: Vec<Item>, today: std.time.Date) -> Vec<u64> {
     let (due, waiting): (u64, u64) = (0, 0)

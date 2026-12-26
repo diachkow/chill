@@ -11,7 +11,8 @@ const COMMAND: f32 = 29.0
 priv fn panel_height(s: State) -> f32 {
     let card = if s.first() is .Some(_) { PANEL_EDGE + PANEL_CARD } else { 0.0 }
     let commands: f32 = if s.is_in() { 4.0 } else { 2.0 }
-    card + 10.0 + commands * COMMAND + 10.0
+    let undo: f32 = if s.undo is .Some(_) { 1.0 } else { 0.0 }
+    card + 10.0 + (commands + undo) * COMMAND + 10.0
 }
 
 pub fn draw_panel(s: State, mut v: ui.View<Msg>) {
@@ -29,6 +30,8 @@ pub fn draw_panel(s: State, mut v: ui.View<Msg>) {
         command(s, p, "Open app", "⌘O", false, .OpenMain(.Stack), mut v)
         if s.is_in() { command(s, p, "Settings", "⌘,", false, .OpenMain(.Settings), mut v) }
         command(s, p, "Quit", "⌘Q", false, .Quit, mut v)
+        // At the end, so that nothing moves under the mouse.
+        if s.undo is .Some(_) { command(s, p, "Undo", "⌘Z", false, .Undo, mut v) }
     }
     let held = ui.Mods { cmd: true }
     v.key(.Escape, ui.Mods {}, .Close(.Panel))
@@ -36,6 +39,7 @@ pub fn draw_panel(s: State, mut v: ui.View<Msg>) {
     v.key(.Char { ch: 'o' }, held, .OpenMain(.Stack))
     v.key(.Char { ch: ',' }, held, .OpenMain(.Settings))
     v.key(.Char { ch: 'q' }, held, .Quit)
+    if s.undo is .Some(_) { v.key(.Char { ch: 'z' }, held, .Undo) }
 }
 
 priv fn command(s: State, p: chill.look.Palette, words: str, keys: str, is_first: bool, move msg: Msg, mut v: ui.View<Msg>) {

@@ -49,6 +49,8 @@ mise run phone adb push /tmp/chill-phone/data/chill/{items.db,account} $app/
 mise run phone adb shell "chown -R \$(stat -c %u $app):\$(stat -c %u $app) $app; restorecon -R $app"
 ```
 
+Swipes: `swipe 400 1500 900 1500 300` is Done, and the other way round Tomorrow. Undo is there for only 5 seconds, less than two calls of `tree` take, so tap it by its place. Android's Back as a gesture is off on this phone: `adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural`, and `…navbar.threebutton` to undo it.
+
 Other screens: `adb shell wm size 1080x1920` with `wm density 480` is a small phone. `wm size reset` and `wm density reset` undo it.
 
 ## Reminders

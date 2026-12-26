@@ -41,6 +41,10 @@ pub struct State {
     priv had_keyboard: bool = false
     /// The archived item that Delete was pressed for once.
     pub deleting: Option<u64> = .None
+    /// The item you just finished or put off, as it was before. For a moment you can take that back.
+    pub undo: Option<chill.Item> = .None
+    /// Tells one such moment from the next.
+    priv undos: u64 = 0
     /// The time in the settings, as typed.
     pub remind_at: ui.TextField = ui.TextField {}
     pub opens_at_login: bool
@@ -87,6 +91,9 @@ pub enum Msg {
     Finish(u64)
     PutOff(u64)
     Act { id: u64, deed: chill.Deed }
+    Undo
+    /// The moment to undo it is over.
+    Forget(u64)
     /// Asks first, or no longer.
     Delete(u64)
     RemindAt(ui.FieldChange)
@@ -172,6 +179,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
         .Enter => s.asks.push(.Enter)
         .Leave => {
             s.asks.push(.Leave)
+            s.undo = .None
             s.page = .Stack
             // What you were writing is not for whoever comes next.
             s.old = .None
@@ -186,13 +194,22 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
         .Edit(edit) => change(mut s, edit)
         .Save => save(mut s)
         .PutAway => if s.old is .Some(old) && old.id is .Some(id) {
+            s.undo = .None
             s.asks.push(.Act { id, deed: .PutAway })
             s.old = .None
             close(mut s, .Quick)
         }
-        .Finish(id) => act(mut s, id, .Finish)
-        .PutOff(id) => act(mut s, id, .PutOff)
-        .Act { id, deed } => act(mut s, id, move deed)
+        .Finish(id) => act(mut s, id, .Finish, mut cmds)
+        .PutOff(id) => act(mut s, id, .PutOff, mut cmds)
+        .Act { id, deed } => act(mut s, id, move deed, mut cmds)
+        .Undo => if s.undo is .Some(was) {
+            s.asks.push(.Act { id: was.id, deed: .Undo(was.clone()) })
+            // In front again, where you left it.
+            s.raised = .Some(was.id)
+            if !s.filter.fits(was, s.today()) { s.filter = .All }
+            s.undo = .None
+        }
+        .Forget(which) => if s.undos == which { s.undo = .None }
         .Delete(id) => s.deleting = if s.deleting == .Some(id) { .None } else { .Some(id) }
         .RemindAt(change) => {
             let _ = s.remind_at.apply_change(change)
@@ -212,7 +229,13 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>)
 }
 
 /// The front goes back to what matters most.
-priv fn act(mut s: State, id: u64, move deed: chill.Deed) {
+priv fn act(mut s: State, id: u64, move deed: chill.Deed, mut cmds: ui.Cmds<Msg>) {
+    s.undo = .None
+    if deed is .Finish | .PutOff && s.news is .Some(news) {
+        s.undo = news.active_item(id)
+        s.undos += 1
+        cmds.after(std.time.seconds(chill.UNDO_SECONDS), .Forget(s.undos))
+    }
     if s.raised == .Some(id) { s.raised = .None }
     if deed is .Delete { s.deleting = .None }
     s.asks.push(.Act { id, deed })
@@ -237,6 +260,8 @@ priv fn receive(mut s: State, move answer: chill.Answer) {
             s.old = .Some(move kept)
         } else { s.fresh.problem = problem.clone() }
     }
+    // What didn't work can't be undone.
+    if !problem.is_empty() { s.undo = .None }
     s.problem = if is_save { "" } else { problem }
     if news is .Some(latest) {
         if s.news is .None { s.remind_at.set(latest.settings.remind_at.text()) }
@@ -258,7 +283,7 @@ priv fn react(mut s: State, event: chill.mac.Event, mut cmds: ui.Cmds<Msg>) need
             open_quick(mut s)
         }
         .Open(id) => open_item(mut s, id)
-        .Done(id) => act(mut s, id, .Finish)
+        .Done(id) => act(mut s, id, .Finish, mut cmds)
         .Away => {
             close(mut s, .Panel)
             close(mut s, .Quick)
@@ -350,6 +375,8 @@ priv fn save(mut s: State) {
     } else { "" }
     if refused.is_empty() {
         s.is_saving = true
+        // Undoing would bring back its old date.
+        s.undo = .None
         s.asks.push(.Save { id: editor.id, draft: editor.draft() })
         return
     }

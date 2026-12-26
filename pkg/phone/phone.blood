@@ -14,6 +14,8 @@ pub shareable extern service Phone {
     fn open_notification_settings() = "chill_phone_open_settings";
     /// Tells the open app, if there is one, that something may have changed.
     fn changed() = "chill_phone_changed";
+    /// Where a swipe from the left or right edge of the screen is for the app and not for Back, in points from the top.
+    fn reserve_edges(top: i32, bottom: i32) = "chill_phone_reserve_edges";
     priv fn folder_into(mut out: [u8]) -> u64 = "chill_phone_folder";
     priv fn show(item: u64, text: [u8]) = "chill_phone_show";
     priv fn keep(items: [u64]) = "chill_phone_keep";

@@ -66,6 +66,8 @@ public final class Phone extends Application {
 
     static void changed() { onScreen(MainActivity::look); }
 
+    static void reserveEdges(int top, int bottom) { onScreen(activity -> activity.reserveEdges(top, bottom)); }
+
     private interface Deed { void on(MainActivity activity); }
 
     private static void onScreen(Deed deed) {

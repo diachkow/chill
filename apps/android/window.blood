@@ -100,11 +100,19 @@ priv fn blank(p: chill.look.Palette, wide: f32, high: f32, mut v: ui.View<Msg>) 
 
 priv fn foot(s: State, mut v: ui.View<Msg>) {
     let p = s.colors()
-    v.row("new", ui.Box { h: .Fixed { pt: s.high(FOOT) }, align: .Center, pad: ui.Insets.xy(EDGE + WORDS, 0.0) }) { mut v =>
-        v.on_click(.New)
-        pressable(mut v, "words", "New", s.sp(18.0), chill.look.BOLD, p.ink)
-        v.space()
-        draw_icon(mut v, .Plus, 24.0, p.ink)
+    v.stack("foot", ui.Box { h: .Fixed { pt: s.high(FOOT) } }) { mut v =>
+        v.row("new", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(EDGE + WORDS, 0.0) }) { mut v =>
+            v.on_click(.New)
+            pressable(mut v, "words", "New", s.sp(18.0), chill.look.BOLD, p.ink)
+            v.space()
+            draw_icon(mut v, .Plus, 24.0, p.ink)
+        }
+        if s.undo is .Some(_) {
+            // Between the two ends of `New`, so that neither moves.
+            v.row("undo", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                button(s, "button", "Undo", 0.0, 48.0, .Undo, mut v)
+            }
+        }
     }
 }
 

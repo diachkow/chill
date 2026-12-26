@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.Region;
 import android.os.Build;
 import android.os.Bundle;
@@ -15,6 +16,7 @@ import android.view.Window;
 import android.widget.FrameLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.List;
 import org.bloodlang.ui.BloodView;
 
 /** Shows the view that Blood draws, and tells it what happens around it. */
@@ -71,6 +73,13 @@ public final class MainActivity extends Activity {
         if (item == 0) return;
         byte[] data = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(item).array();
         view.post(() -> view.postEvent(OPEN, data)); // waits until the view is there
+    }
+
+    void reserveEdges(int top, int bottom) {
+        if (Build.VERSION.SDK_INT < 29) return; // Back was a button until then
+        float density = getResources().getDisplayMetrics().density;
+        view.setSystemGestureExclusionRects(top == bottom ? List.of()
+            : List.of(new Rect(0, Math.round(top * density), view.getWidth(), Math.round(bottom * density))));
     }
 
     void look() { view.postEvent(LOOK, null); }

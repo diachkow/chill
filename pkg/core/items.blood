@@ -40,6 +40,8 @@ pub enum Deed {
     Restore
     /// For good.
     Delete
+    /// Takes back `Finish` or `PutOff`, with the item as it was before. Its text stays as it is now.
+    Undo(Item)
 }
 
 /// Applies the rules to what is in `Storage`.
@@ -70,6 +72,14 @@ priv fn act(id: u64, deed: Deed, now: Moment) -> Item needs { Storage } fails { 
         .Restore => {
             check_room()?
             edit(id) { mut item => item.archived = false }?
+        }
+        .Undo(was) => {
+            if find(id)?.archived { check_room()? }
+            edit(id) { mut item =>
+                item.remind = was.remind.clone()
+                item.reminded = was.reminded
+                item.archived = was.archived
+            }?
         }
         .Delete => {
             let item = find(id)?

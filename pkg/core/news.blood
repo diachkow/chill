@@ -21,6 +21,14 @@ pub struct News {
     pub now: Moment
 }
 
+/// How long you can take back what you did with a card.
+pub const UNDO_SECONDS: i64 = 5
+
+pub fn News.active_item(n: News, id: u64) -> Option<Item> {
+    for item in n.active { if item.id == id { return .Some(item.clone()) } }
+    .None
+}
+
 pub struct Answer {
     /// Whether it was a `Save`, for which whoever writes is waiting.
     pub is_save: bool

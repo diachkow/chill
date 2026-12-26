@@ -19,6 +19,13 @@ pub struct State {
     pub is_new_spread: bool = false
     /// The archived item that Delete was pressed for once.
     pub deleting: Option<u64> = .None
+    /// The front card, while it isn't in its place.
+    pub swipe: Option<Swipe> = .None
+    pub change: Option<Change> = .None
+    /// The item you just finished or put off, as it was before, and where its card went. For a moment you can take that back.
+    pub undo: Option<Undo> = .None
+    /// Tells one such moment from the next.
+    priv undos: u64 = 0
     /// The sheet writes a new item, or changes `old` if there is one. A text you haven't saved stays in either.
     pub is_writing: bool = false
     pub fresh: Note
@@ -31,10 +38,17 @@ pub struct State {
     pub phone: Around = Around {}
 }
 
+pub struct Undo { pub was: chill.Item, pub went: Side }
+
 /// What Android says about itself.
 pub struct Around {
     pub is_dark: bool = false
     pub may_notify: bool = true
+    /// Whether a screen reader is there.
+    pub is_read: bool = false
+    pub less_motion: bool = false
+    /// The width of the screen.
+    pub wide: f32 = 0.0
     pub bars: ui.android.Insets = ui.android.Insets.zero()
     /// How high the keyboard is, with the bar below it.
     pub keyboard: f32 = 0.0
@@ -75,6 +89,11 @@ pub enum Msg {
     /// Shows the cards that have no room.
     Spread
     Act { id: u64, deed: chill.Deed }
+    /// The front card.
+    Throw(Side)
+    Undo
+    /// The moment to undo it is over.
+    Forget(u64)
     /// Asks first, or no longer.
     Delete(u64)
     New
@@ -156,8 +175,13 @@ pub fn on(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .Act { id, deed } => {
             if s.raised == .Some(id) { s.raised = .None }
             if deed is .Delete { s.deleting = .None }
+            remember(mut s, id, deed, mut cmds)
             s.asks.push(.Act { id, deed: deed.clone() })
         }
+        .Throw(to) => throw(mut s, to)
+        .Undo => undo(mut s)
+        // Whoever has it read out needs longer.
+        .Forget(which) => if s.undos == which && !s.phone.is_read { s.undo = .None }
         .Delete(id) => s.deleting = if s.deleting == .Some(id) { .None } else { .Some(id) }
         .New => {
             s.old = .None
@@ -167,6 +191,7 @@ pub fn on(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .Plan(step) => plan(mut s, step, mut cmds)
         .Save => save(mut s)
         .PutAway => if s.old is .Some(old) && old.id is .Some(id) {
+            s.undo = .None
             s.asks.push(.Act { id, deed: .PutAway })
             s.old = .None
             shut(mut s, mut cmds)
@@ -186,6 +211,34 @@ pub fn on(mut s: State, msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .TurnOn => s.wishes.push(.OpenNotificationSettings)
     }
+}
+
+/// So that it can be undone.
+priv fn remember(mut s: State, id: u64, deed: chill.Deed, mut cmds: ui.Cmds<Msg>) {
+    s.undo = .None
+    let went: Side = match deed {
+        .Finish => .Right
+        .PutOff => .Left
+        .Change(_) | .PutAway | .Restore | .Delete | .Undo(_) => return
+    }
+    let .Some(news) = s.news else { return }
+    let .Some(was) = news.active_item(id) else { return }
+    s.undo = .Some(Undo { was, went })
+    s.undos += 1
+    cmds.after(std.time.seconds(chill.UNDO_SECONDS), .Forget(s.undos))
+}
+
+/// The card comes back from where it went.
+priv fn undo(mut s: State) {
+    let .Some(Undo { was, went }) = s.undo else { return }
+    if s.page != .Stack { turn(mut s, .Stack) }
+    if !s.filter.fits(was, s.today()) { s.filter = .All }
+    s.raised = .Some(was.id)
+    s.is_spread = false
+    s.asks.push(.Act { id: was.id, deed: .Undo(was.clone()) })
+    s.swipe = .Some(Swipe.back(was.id, went, s.phone.wide))
+    if !s.phone.less_motion { s.change = .Some(Change { is_rising: false }) }
+    s.undo = .None
 }
 
 priv fn turn(mut s: State, page: Page) {
@@ -267,6 +320,8 @@ priv fn save(mut s: State) {
         keep(mut s, move note)
         return
     }
+    // Undoing would bring back its old date.
+    s.undo = .None
     s.asks.push(.Save { id: note.id, draft: chill.Draft { text: note.text.value.clone(), remind: note.plan.remind.clone() } })
 }
 
@@ -309,6 +364,8 @@ pub fn State.receive(mut s: State, move answer: chill.Answer) -> bool {
             keep(mut s, move note)
         }
     }
+    // What didn't work can't be undone.
+    if !problem.is_empty() { s.undo = .None }
     s.problem = if is_save { "" } else { problem }
     if news is .Some(latest) {
         // An untouched one opens its calendar on today.

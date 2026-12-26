@@ -120,11 +120,11 @@ priv fn front_card(s: State, item: chill.Item, paper: chill.look.Paper, room: Ro
         }
         v.space()
         v.row("deeds", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center }) { mut v =>
-            deed(s, paper, "done", "Done", "Done: ${item.text}", .Finish(item.id), mut v)
-            v.space()
             if !is_small && item.can_wait(s.today()) {
                 deed(s, paper, "tomorrow", "Tomorrow", "Tomorrow: ${item.text}", .PutOff(item.id), mut v)
             }
+            v.space()
+            deed(s, paper, "done", "Done", "Done: ${item.text}", .Finish(item.id), mut v)
         }
     }
 }

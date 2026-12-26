@@ -13,6 +13,12 @@ const FRONT: f32 = 250.0
 
 // Found by the path of its keys, so it has to follow the names below.
 pub fn behind_id() -> ui.Id { ui.key("root").child("page").child("stack").child("behind") }
+pub fn front_id(item: u64) -> ui.Id { ui.key("root").child("page").child("stack").child("place").child("front-$item") }
+
+pub fn State.band(s: State) -> f32 { s.high(BAND) }
+
+/// How much of its change is still to come for the card that rises or sinks.
+priv fn State.left(s: State, is_rising: bool) -> f32 { if s.change is .Some(c) && c.is_rising == is_rising { c.left } else { 0.0 } }
 
 /// How a card behind is drawn: what it says, and what pressing it does.
 priv struct Behind { key: str, words: str, when: str, late: bool, paper: chill.look.Paper, back: u64 }
@@ -21,7 +27,7 @@ priv struct Behind { key: str, words: str, when: str, late: bool, paper: chill.l
 priv fn stack(s: State, items: Vec<chill.Item>, wide: f32, high: f32, mut v: ui.View<Msg>) {
     let p = s.colors()
     let today = s.today()
-    let band = s.high(BAND)
+    let band = s.band()
     let behind = items.len() - 1
     let fit = std.num.clamp(((high - FRONT) / band).floor().to_i64(), 1, MOST.to_i64()).to_u64()
     let is_cut = behind > fit && !s.is_spread
@@ -32,41 +38,47 @@ priv fn stack(s: State, items: Vec<chill.Item>, wide: f32, high: f32, mut v: ui.
     let above = std.num.min(behind, fit).to_f32() * band
     v.stack("stack", ui.Box { h: .Fixed { pt: high } }) { mut v =>
         if behind > 0 {
-            // It reaches below the front card, so that something is behind its round corners.
-            v.scroll("behind", ui.Box { h: .Fixed { pt: above + UNDER }, pad: chill.look.sides(0.0, 0.0, 0.0, UNDER) }) { mut v =>
+            // It reaches all the way down behind the front card, which may be pulled away.
+            v.scroll("behind", ui.Box { h: .Fixed { pt: high }, pad: chill.look.sides(0.0, 0.0, 0.0, high - above) }) { mut v =>
                 if is_cut {
                     let (count, are_notes) = chill.hidden(items, shown)
                     let (words, msg) = if s.filter is .All && are_notes { ("$count any time", Msg.Show(.AnyTime)) } else {
                         ("$count more", Msg.Spread)
                     }
                     let card = Behind { key: "rest", words, when: "", late: false, paper: colors[shown + 1], back: shown + 1 }
-                    behind_card(s, card, wide, move msg, mut v)
+                    behind_card(s, card, wide, high - above, move msg, mut v)
                 }
                 for j in 0..shown {
                     let i = shown - j
                     let item = items[i].clone()
                     let (words, when) = (item.first_line(), item.short_when(today))
-                    let card = Behind { key: "item-${item.id}", words, when, late: item.is_late(today), paper: colors[i], back: i }
-                    behind_card(s, card, wide, .Raise(item.id), mut v)
+                    let front = if item.is_now(today) { p.due(0) } else { p.waits(0) }
+                    let paper = if i == 1 { colors[i].toward(front, s.left(false)) } else { colors[i] }
+                    let card = Behind { key: "item-${item.id}", words, when, late: item.is_late(today), paper, back: i }
+                    behind_card(s, card, wide, high - above, .Raise(item.id), mut v)
                 }
             }
         }
         v.col("place", ui.Box { pad: chill.look.sides(0.0, above, 0.0, 0.0) }) { mut v =>
-            front_card(s, items[0], colors[0], wide, high - above, mut v)
+            let sheet = if items[0].is_now(today) { p.due(1) } else { p.waits(1) }
+            front_card(s, items[0], colors[0], sheet, wide, high - above, mut v)
         }
     }
 }
 
-priv fn behind_card(s: State, c: Behind, wide: f32, move msg: Msg, mut v: ui.View<Msg>) {
-    let inset = INSET[std.num.min(c.back, 6)]
-    let band = s.high(BAND)
+/// `under` is how far the first of them reaches below what you see of it.
+priv fn behind_card(s: State, c: Behind, wide: f32, under: f32, move msg: Msg, mut v: ui.View<Msg>) {
+    let inset = INSET[std.num.min(c.back, 6)] * (if c.back == 1 { 1.0 - s.left(false) } else { 1.0 })
+    let band = s.band()
     let box = ui.Box {
         style: v.style(ui.Style { animate: true }), h: .Fixed { pt: band }, align: .Center, gap: 6.0, pad: ui.Insets.xy(EDGE + WORDS, 0.0)
     }
     v.row(c.key, box) { mut v =>
         v.on_click(move msg)
         let line = c.paper.fill.mix_srgb(c.paper.ink, 0.22)
-        chill.look.paint(mut v, ui.Rect.new(EDGE + inset, 0.0, wide - 2.0 * inset, band + UNDER), c.paper.fill, ROUND, .Some(line))
+        // One band further than you see, or there would be a gap while the cards make room for one that comes back.
+        let below = if c.back == 1 { under } else { band + UNDER }
+        chill.look.paint(mut v, ui.Rect.new(EDGE + inset, 0.0, wide - 2.0 * inset, band + below), c.paper.fill, ROUND, .Some(line))
         let (large, small) = (s.sp(17.0), s.sp(15.0))
         let face = if c.late { chill.look.BOLD } else { chill.look.PLAIN }
         // The gap in the row, on both sides of the space in the middle.
@@ -78,13 +90,20 @@ priv fn behind_card(s: State, c: Behind, wide: f32, move msg: Msg, mut v: ui.Vie
     }
 }
 
-priv fn front_card(s: State, item: chill.Item, paper: chill.look.Paper, wide: f32, high: f32, mut v: ui.View<Msg>) {
+/// `sheet` is what it was made of while it was behind.
+priv fn front_card(s: State, item: chill.Item, front: chill.look.Paper, sheet: chill.look.Paper, wide: f32, high: f32, mut v: ui.View<Msg>) {
     let deeds = s.high(60.0)
     let words_wide = wide - 2.0 * WORDS
+    let left = s.left(true)
+    let lift = if s.change is .Some(c) { c.lift * left } else { 0.0 }
+    let fill = front.fill.mix_srgb(sheet.fill, left)
+    // The words come out of the empty sheet.
+    let paper = chill.look.Paper { fill, ink: front.ink.mix_srgb(fill, left) }
     let slides = v.style(ui.Style { animate: true })
     let pad = chill.look.sides(EDGE + WORDS, 24.0, EDGE + WORDS, 8.0)
     v.col("front-${item.id}", ui.Box { style: slides, h: .Fixed { pt: high }, pad }) { mut v =>
-        chill.look.paint(mut v, ui.Rect.new(EDGE, 0.0, wide, high), paper.fill, ROUND)
+        let inset = INSET[1] * left
+        chill.look.paint(mut v, ui.Rect.new(EDGE + inset, -lift, wide - 2.0 * inset, high + lift), paper.fill, ROUND)
         let when = item.long_when(s.today())
         let small = s.sp(18.0)
         let free = high - 32.0 - deeds - (if when.is_empty() { 0.0 } else { small * 1.5 + 8.0 })
@@ -99,17 +118,42 @@ priv fn front_card(s: State, item: chill.Item, paper: chill.look.Paper, wide: f3
             }
         }
         v.space()
-        v.row("deeds", ui.Box { h: .Fixed { pt: deeds } }) { mut v =>
-            let (half, size) = (words_wide * 0.45, s.sp(18.0))
-            let (ink, quiet) = (paper.ink, paper.ink)
-            let done = Word { key: "done", label: "Done", said: "Done: ${item.text}", is_choice: false, ink, quiet, size, high: deeds, min: half }
-            word(done, .Act { id: item.id, deed: .Finish }, mut v)
-            v.space()
-            if item.can_wait(s.today()) {
-                let said = "Tomorrow: ${item.text}"
-                let later = Word { key: "later", label: "Tomorrow", said, is_choice: false, ink, quiet, size, high: deeds, min: half, align: .End }
-                word(later, .Act { id: item.id, deed: .PutOff }, mut v)
-            }
+        deeds_of(s, item, paper, words_wide, deeds, mut v)
+    }
+}
+
+/// Tomorrow on the left and Done on the right, as you swipe. While you pull the card, the word for that side stays where it is on
+/// the screen, or it would leave with the edge of the card, and the other one fades.
+priv fn deeds_of(s: State, item: chill.Item, paper: chill.look.Paper, wide: f32, high: f32, mut v: ui.View<Msg>) {
+    let screen = v.vp().w
+    let (pull, meaning): (f32, f32) = if s.swipe is .Some(w) && w.id == item.id { (w.shown(), w.meaning(screen)) } else { (0.0, 0.0) }
+    let can_wait = item.can_wait(s.today())
+    let is_still = pull == 0.0
+    let size = s.sp(18.0)
+    // Larger from the point on where letting go counts.
+    let done_size = size * (1.0 + 0.25 * v.spring("done", if meaning >= 1.0 { 1.0 } else { 0.0 }, ui.motion.SNAP))
+    let later_size = size * (1.0 + 0.25 * v.spring("later", if meaning <= -1.0 { 1.0 } else { 0.0 }, ui.motion.SNAP))
+    let min = if is_still { wide * 0.45 } else { 0.0 }
+    let done_wide = v.measure_text("Done", chill.look.font(done_size, chill.look.BOLD)) + 1.0
+    let later_wide = v.measure_text("Tomorrow", chill.look.font(later_size, chill.look.BOLD)) + 1.0
+    let left = if can_wait { std.num.clamp(-pull, 0.0, wide - later_wide) } else { 0.0 }
+    let right = std.num.clamp(pull, 0.0, wide - done_wide)
+    v.row("deeds", ui.Box { h: .Fixed { pt: high }, pad: chill.look.sides(left, 0.0, right, 0.0) }) { mut v =>
+        // Gone before the words could meet.
+        let later_ink = paper.ink.mix_srgb(paper.fill, std.num.clamp(meaning * 2.0, 0.0, 1.0))
+        let done_ink = paper.ink.mix_srgb(paper.fill, std.num.clamp(-meaning * 2.0, 0.0, 1.0))
+        if can_wait && meaning < 0.5 {
+            let said = "Tomorrow: ${item.text}"
+            let (ink, quiet, size) = (later_ink, later_ink, later_size)
+            let later = Word { key: "later", label: "Tomorrow", said, is_choice: false, ink, quiet, size, high, min }
+            word(later, .Throw(.Left), mut v)
+        }
+        v.space()
+        if meaning > -0.5 {
+            let said = "Done: ${item.text}"
+            let (ink, quiet, size) = (done_ink, done_ink, done_size)
+            let done = Word { key: "done", label: "Done", said, is_choice: false, ink, quiet, size, high, min, align: .End }
+            word(done, .Throw(.Right), mut v)
         }
     }
 }
