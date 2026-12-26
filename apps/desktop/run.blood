@@ -1,5 +1,7 @@
 namespace chill_desktop
 
+const MAIN_TITLE: str = "chill"
+
 /// Shows the windows and the icon until you quit, and gives the exit code.
 pub fn run() -> u8
     needs {
@@ -34,7 +36,7 @@ priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<Ask>, answers: std.
     let in_dock = true
     while r.next(mut s
         , { s, sh =>
-            sh.window_with(.Main, "chill", main_window(s))
+            sh.window_with(.Main, MAIN_TITLE, main_window(s))
             sh.on_close(.Close(.Main))
             // With more than one window, even a hidden one, pkg/ui wakes up 60 times a second. So these two exist only while they
             // are open. The main one always does, or it couldn't watch `wake`.
@@ -88,6 +90,11 @@ priv fn show(mut s: State, wake: i32, asks: std.sync.Channel<Ask>, answers: std.
             in_dock = s.main_open
             chill.mac.Mac.set_in_dock(in_dock)
         }
+        // Once the panel is gone, or that would give the keyboard back to the app you came from.
+        if s.is_wanted && !r.is_open(.Panel) {
+            s.is_wanted = false
+            chill.mac.to_front(MAIN_TITLE)
+        } else if s.is_wanted { chill.mac.Mac.wake() }
         for ask in std.mem.take(mut s.asks) { let _ = asks.try_send(ask.clone()) }
         move_keyboard(mut s, mut r)
         show_nearest(mut s, mut r)

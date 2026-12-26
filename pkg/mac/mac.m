@@ -188,6 +188,20 @@ void chill_mac_dress(const uint8_t *title, size_t length) {
     }
 }
 
+// Brings the open window called `title` in front of every other app, with the keyboard. pkg/ui does it only for one that was
+// hidden.
+void chill_mac_to_front(const uint8_t *title, size_t length) {
+    NSString *wanted = [[NSString alloc] initWithBytes:title length:length encoding:NSUTF8StringEncoding];
+    for (NSWindow *window in NSApp.windows) {
+        if (![window.title isEqual:wanted]) continue;
+        if (window.isMiniaturized) [window deminiaturize:nil];
+        [NSApp activateIgnoringOtherApps:YES];
+        [window makeKeyAndOrderFront:nil];
+        // Even if macOS doesn't let the app become the active one.
+        [window orderFrontRegardless];
+    }
+}
+
 // An app with a window belongs in the Dock and in Command-Tab. One with only an icon doesn't.
 void chill_mac_set_in_dock(bool on) {
     [NSApp setActivationPolicy:on ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory];

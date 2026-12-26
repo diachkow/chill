@@ -15,6 +15,7 @@ pub shareable extern service Mac {
     priv fn place_under_icon(width: f32, mut x: f32, mut top: f32) = "chill_mac_place_under_icon";
     priv fn place_in_middle(width: f32, mut x: f32, mut top: f32) = "chill_mac_place_in_middle";
     priv fn dress_window(title: [u8]) = "chill_mac_dress";
+    priv fn window_to_front(title: [u8]) = "chill_mac_to_front";
     priv fn opens_at_login() -> bool = "chill_mac_opens_at_login";
     priv fn open_at_login(on: bool) -> bool = "chill_mac_open_at_login";
 }
@@ -87,6 +88,9 @@ pub fn in_middle(width: f32) -> Corner needs { Mac } {
 
 /// Gives the panel called `title` round corners. Once is enough.
 pub fn dress(title: str) needs { Mac } { Mac.dress_window(std.bytes.of_str(title)) }
+
+/// Brings an open window in front of every other app.
+pub fn to_front(title: str) needs { Mac } { Mac.window_to_front(std.bytes.of_str(title)) }
 
 /// Whether the app opens when you log in to the Mac.
 pub shareable service AtLogin {

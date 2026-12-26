@@ -30,6 +30,8 @@ pub struct State {
     /// Whether it still has to scroll to its lower end, where the nearest cards are.
     pub is_new_spread: bool = false
     pub main_open: bool
+    /// Whether it has to come in front of the other apps. It may be open, but behind them.
+    pub is_wanted: bool = false
     /// The quick window writes a new item, or changes `old` if there is one. A text you haven't saved stays in either.
     pub quick_open: bool = false
     pub fresh: Editor
@@ -314,6 +316,7 @@ priv fn close(mut s: State, place: Place) {
 priv fn open_main(mut s: State, page: Page) {
     close(mut s, .Panel)
     s.main_open = true
+    s.is_wanted = true
     s.page = page
     s.deleting = .None
     s.remind_at.set(s.settings().remind_at.text())

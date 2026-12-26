@@ -69,6 +69,11 @@ static BOOL prohibit(id self, SEL cmd, NSInteger policy) {
     return g_set_policy(self, cmd, NSApplicationActivationPolicyProhibited);
 }
 
+static void activate(id self, SEL cmd, BOOL others) {
+    (void)self; (void)cmd; (void)others;
+    fprintf(stderr, "would come to the front\n");
+}
+
 static NSPasteboard *own_pasteboard(id self, SEL cmd) {
     (void)self; (void)cmd;
     return [NSPasteboard pasteboardWithName:@"dev.diachkow.chill.debug"];
@@ -176,7 +181,7 @@ bool chill_drive_start(const char *path) {
     // lock that exit() wants, and the app would hang when it quits.
     int pipe = open(path, O_RDWR | O_CLOEXEC);
     if (pipe < 0) return false;
-    replace(NSApplication.class, @selector(activateIgnoringOtherApps:), (IMP)nothing);
+    replace(NSApplication.class, @selector(activateIgnoringOtherApps:), (IMP)activate);
     replace(NSApplication.class, @selector(activate), (IMP)nothing);
     // The menu has them, on keys that `press` can send too: they hide other apps or change the desktop.
     replace(NSApplication.class, @selector(hide:), (IMP)nothing);
